@@ -9,8 +9,10 @@ import { Box } from "../geometry/side"
 import { Extent, Outline, Point } from "../truetype/outline"
 import { Accents } from "./accents"
 import { Capitals, ForeignCapitals } from "./capitals"
+import { Currency } from "./currency"
 import { Figures, SlashedFigures } from "./figures"
 import { ForeignLowercase, Lowercase, RoundLowercase } from "./lowercase"
+import { Operators } from "./operators"
 import { Punctuation } from "./punctuation"
 import { Alphabet, Sign } from "./sign"
 import { Symbols } from "./symbols"
@@ -18,7 +20,9 @@ import { Symbols } from "./symbols"
 // The shapes a variant of the family chooses.
 export type Choice(roundA: bool, slashedZero: bool)
 
-function blank(name: string, advance: int, chars: string) { new Sign(name, Path(), Outline(), 0.0, 0.0, advance, chars) }
+function blank(name: string, advance: int, chars: string) {
+    new Sign(name, Path(), Outline(), 0.0, 0.0, advance, chars)
+}
 
 function spaceOf(b: Bearings): int { return roundEven(0.205 * 1000.0 + 0.35 * b.stem) }
 
@@ -28,8 +32,18 @@ class First(): Pen, Alphabet {
         let stem = int(self.stem)
         let cap = int(Level.cap)
         let frame = Outline([
-            [Point(540, 0, true), Point(540, cap, true), Point(60, cap, true), Point(60, 0, true)],
-            [Point(540 - stem, stem, true), Point(60 + stem, stem, true), Point(60 + stem, cap - stem, true), Point(540 - stem, cap - stem, true)],
+            [
+                Point(540, 0, true),
+                Point(540, cap, true),
+                Point(60, cap, true),
+                Point(60, 0, true),
+            ],
+            [
+                Point(540 - stem, stem, true),
+                Point(60 + stem, stem, true),
+                Point(60 + stem, cap - stem, true),
+                Point(540 - stem, cap - stem, true),
+            ],
         ])
         new Sign(".notdef", Path(), frame, 0.0, 0.0, 600, "")
         blank("space", spaceOf(b), " \u{A0}")
@@ -53,9 +67,13 @@ export function draw(w: Weight, choice: Choice) {
     let n = w.pen.counter
     let alphabets: Array<Alphabet> = [
         First(stem: s, contrast: c, counter: n),
-        choice.roundA ? RoundLowercase(stem: s, contrast: c, counter: n) : Lowercase(stem: s, contrast: c, counter: n),
+        choice.roundA
+            ? RoundLowercase(stem: s, contrast: c, counter: n)
+            : Lowercase(stem: s, contrast: c, counter: n),
         Capitals(stem: s, contrast: c, counter: n),
-        choice.slashedZero ? SlashedFigures(stem: s, contrast: c, counter: n) : Figures(stem: s, contrast: c, counter: n),
+        choice.slashedZero
+            ? SlashedFigures(stem: s, contrast: c, counter: n)
+            : Figures(stem: s, contrast: c, counter: n),
         ForeignLowercase(stem: s, contrast: c, counter: n),
         ForeignCapitals(stem: s, contrast: c, counter: n),
         Symbols(stem: s, contrast: c, counter: n),

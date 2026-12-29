@@ -12,10 +12,21 @@ import { Extent, Outline, Point, outline } from "../truetype/outline"
 import { Punctuation } from "./punctuation"
 import { Alphabet, Sign } from "./sign"
 
-export type Mark { Acute, Grave, Circumflex, Caron, Dieresis, Dot, Tilde, Ring, Macron, Breve, Hungarumlaut, Cedilla, Comma, Ogonek }
+export type Mark {
+    Acute, Grave, Circumflex, Caron, Dieresis, Dot, Tilde, Ring, Macron, Breve, Hungarumlaut,
+    Cedilla, Comma, Ogonek,
+}
 
 // Whether the mark hangs under its letter.
 function hangs(m: Mark): bool { return m == Cedilla || m == Comma || m == Ogonek }
+
+function bareName(base: string): string {
+    return match base {
+        "i" => "dotlessi",
+        "j" => "dotlessj",
+        _ => base,
+    }
+}
 
 export class Marks(): Pen {
     function draw(self, m: Mark): Path {
@@ -38,26 +49,41 @@ export class Marks(): Pen {
 
     private function acuteWidth(self): float { return 158.0 + self.stem * 0.45 }
 
-    private function acute(self): Path { return self.shard(self.acuteWidth(), 0.98 * self.stem + 8.0).move(-self.acuteWidth() * 0.42, 0.0) }
+    private function acute(self): Path {
+        return self.shard(self.acuteWidth(), 0.98 * self.stem + 8.0).move(-self.acuteWidth() * 0.42, 0.0)
+    }
 
     private function circumflex(self): Path {
         let w = 132.0 + self.stem * 0.42
         let rise = Logo.slope * w
         let thick = 0.95 * self.stem + 4.0
-        return polygon([Vertex(-w, 0.0), Vertex(0.0, rise), Vertex(w, 0.0), Vertex(w, thick), Vertex(0.0, rise + thick), Vertex(-w, thick)])
+        return polygon([
+            Vertex(-w, 0.0),
+            Vertex(0.0, rise),
+            Vertex(w, 0.0),
+            Vertex(w, thick),
+            Vertex(0.0, rise + thick),
+            Vertex(-w, thick),
+        ])
     }
 
     private function dieresis(self): Path {
         let w = self.stem * 0.96
         let gap = 62.0 + self.stem * 0.46
         let dot = self.shard(w, self.pieceHeight() * 0.92)
-        return union([dot.move(-gap / 2.0 - w, 0.0), dot.move(gap / 2.0, 0.0)])
+        return [dot.move(-gap / 2.0 - w, 0.0), dot.move(gap / 2.0, 0.0)].union()
     }
 
     private function tilde(self): Path {
         let w = 172.0 + self.stem * 0.3
         let k = 162.0 / (0.56 * w + 40.0)
-        let wave = self.flat(0.86).line([Vertex(-w - 240.0, -40.0 - 200.0 * k), Vertex(-w * 0.44, 122.0, 60.0), Vertex(w * 0.44, 18.0, 60.0), Vertex(w + 240.0, 180.0 + 200.0 * k)]).within(rect(-w, -900.0, w, 1200.0))
+        let arms = [
+            Vertex(-w - 240.0, -40.0 - 200.0 * k),
+            Vertex(-w * 0.44, 122.0, 60.0),
+            Vertex(w * 0.44, 18.0, 60.0),
+            Vertex(w + 240.0, 180.0 + 200.0 * k),
+        ]
+        let wave = self.flat(0.86).line(arms).within(rect(-w, -900.0, w, 1200.0))
         return wave.move(0.0, -wave.bounds().y0 + 14.0)
     }
 
@@ -75,13 +101,19 @@ export class Marks(): Pen {
         let w = 142.0 + self.stem * 0.3
         let pen = self.flat(0.84)
         let y = pen.halfBar()
-        return pen.line([Vertex(-w, 230.0), Vertex(-w, y, Arc.largest), Vertex(w, y, Arc.largest), Vertex(w, 230.0)]).within(rect(-400.0, 0.0, 400.0, 168.0))
+        let cup = pen.line([
+            Vertex(-w, 230.0),
+            Vertex(-w, y, Arc.largest),
+            Vertex(w, y, Arc.largest),
+            Vertex(w, 230.0),
+        ])
+        return cup.within(rect(-400.0, 0.0, 400.0, 168.0))
     }
 
     private function hungarumlaut(self): Path {
         let one = self.acute().scale(0.72, 1.0)
         let apart = 0.72 * self.acuteWidth() + 34.0 + self.stem * 0.2
-        return union([one, one.move(apart, 0.0)]).move(-apart / 2.0, 0.0)
+        return [one, one.move(apart, 0.0)].union().move(-apart / 2.0, 0.0)
     }
 
     // The logo's shard, hung under the letter as it hangs under the m.
@@ -90,7 +122,12 @@ export class Marks(): Pen {
         let top = -0.72 * self.slit()
         let low = -140.0 - 0.1 * self.stem
         let half = Logo.slope * w / 2.0
-        return polygon([Vertex(-w / 2.0, top - half), Vertex(w / 2.0, top + half), Vertex(w / 2.0, low), Vertex(-w / 2.0, low - Logo.slope * w)])
+        return polygon([
+            Vertex(-w / 2.0, top - half),
+            Vertex(w / 2.0, top + half),
+            Vertex(w / 2.0, low),
+            Vertex(-w / 2.0, low - Logo.slope * w),
+        ])
     }
 
     // Leaves the letter flush with its right edge, turns once, ends flat.
@@ -100,7 +137,12 @@ export class Marks(): Pen {
         let t = math.min(0.26 * self.stem + 32.6, self.stem / length)
         let x = self.halfStem() - t / 2.0 * length
         let y = -218.0 + t / 2.0
-        return Pen(t, 1.0, self.counter).line([Vertex(x + 26.0 * k, 26.0), Vertex(x - 92.0 * k, -92.0, 60.0), Vertex(x - 92.0 * k, y, 74.0), Vertex(x + 62.0, y)])
+        return Pen(t, 1.0, self.counter).line([
+            Vertex(x + 26.0 * k, 26.0),
+            Vertex(x - 92.0 * k, -92.0, 60.0),
+            Vertex(x - 92.0 * k, y, 74.0),
+            Vertex(x + 62.0, y),
+        ])
     }
 }
 
@@ -144,29 +186,46 @@ export class Accents(): Marks, Alphabet {
     }
 
     private function accented(self, char: string, base: string, mark: Mark): Sign? {
-        let bare = Sign.get(base == "i" ? "dotlessi" : (base == "j" ? "dotlessj" : base))?
+        let bare = Sign.get(bareName(base))?
         let letter = mark.hangs() ? Sign.get(base)? : bare
         let name = "uni" .. hex4(char.codeAt(0))
         // An accent never moves the letters after it: the sign advances as the bare letter does.
         let advance = bare.exactAdvance()
         if mark == Caron && "dtlL".contains(base) {
-            let path = self.besideCaron(letter.path, base)
-            let more = "dl".contains(base) ? 0.9 * self.punctuation().dotWidth() : 0.0
-            return new Sign(name, path, path.outline(), letter.left, 0.55 * letter.right, roundEven(advance + more), char)
+            return self.quotedCaron(name, char, letter, base, advance)
         }
         let path = self.marked(letter.path, base, mark)
         let sign = new Sign(name, path, path.outline(), letter.left, letter.right, roundEven(advance), char)
         // A caron leans on the letters after it in its own way: the sign does not kern like its letter.
         if mark != Caron { sign.base = base }
-        if base == "a" {
-            let other = Sign.get("a.ss01")?
-            let twin = self.marked(other.path, base, mark)
-            new Sign(name .. ".ss01", twin, twin.outline(), other.left, other.right, other.advance, "", base)
-        }
+        if base == "a" && self.roundTwin(name, base, mark) == nil { return nil }
         return sign
     }
 
-    private function punctuation(self): Punctuation { return Punctuation(stem: self.stem, contrast: self.contrast, counter: self.counter) }
+    private function quotedCaron(
+        self,
+        name: string,
+        char: string,
+        letter: Sign,
+        base: string,
+        advance: float,
+    ): Sign {
+        let path = self.besideCaron(letter.path, base)
+        let more = "dl".contains(base) ? 0.9 * self.punctuation().dotWidth() : 0.0
+        let right = 0.55 * letter.right
+        return new Sign(name, path, path.outline(), letter.left, right, roundEven(advance + more), char)
+    }
+
+    private function roundTwin(self, name: string, base: string, mark: Mark): Sign? {
+        let other = Sign.get("a.ss01")?
+        let path = self.marked(other.path, base, mark)
+        let twin = name .. ".ss01"
+        return new Sign(twin, path, path.outline(), other.left, other.right, other.advance, "", base)
+    }
+
+    private function punctuation(self): Punctuation {
+        return Punctuation(stem: self.stem, contrast: self.contrast, counter: self.counter)
+    }
 
     // On a tall letter the caron becomes a quote at its side.
     private function besideCaron(self, letter: Path, base: string): Path {
@@ -179,43 +238,57 @@ export class Accents(): Marks, Alphabet {
             _ => box.x1 + 0.26 * self.stem + 14.0,
         }
         let y = base == "t" ? math.max(24.0, Level.x + 36.0 - quote.bounds().y0) : 24.0
-        return union([letter, quote.move(x - quote.bounds().x0, y)])
+        return [letter, quote.move(x - quote.bounds().x0, y)].union()
     }
 
     private function marked(self, letter: Path, base: string, mark: Mark): Path {
-        let box = letter.bounds()
-        var x = base == "j" ? box.x1 - self.halfStem() : box.centre().x
-        var y = 0.0
-        var drawing = self.draw(mark)
-        if mark == Ogonek {
-            if "aAuUiI".contains(base) {
-                // It grows out of the stem on the right.
-                drawing = drawing.within(rect(-400.0, -400.0, 400.0, 0.0))
-                x = box.x1 - self.halfStem()
-            } else {
-                x = box.x1 - (base == "e" ? 0.42 : 0.30) * box.width()
-            }
-        } else if mark.hangs() {
-            if base == "g" {
-                // The g has no room below: its comma stands on its head.
-                drawing = drawing.turn(0.0, 0.0)
-                drawing = drawing.move(-drawing.bounds().centre().x, 0.0)
-                y = Level.x - 30.0
-            }
-        } else if base == "l" {
-            x = box.x0 + self.halfStem()
-            y = Level.ascender + 46.0
-        } else if base == "h" {
-            y = Level.ascender + 40.0
-        } else if base.toLower() != base {
-            drawing = drawing.scale(1.0, 0.90)
-            y = Level.cap + 52.0
-        } else {
-            y = Level.x + 84.0
-        }
-        let placed = drawing.move(x, y)
-        if mark.hangs() { return union([letter, placed]) }
+        let spot = self.spot(letter.bounds(), base, mark)
+        let placed = self.shaped(base, mark).move(spot.x, spot.y)
+        if mark.hangs() { return [letter, placed].union() }
         // A mark above stands clear of its letter: both are clean, and so are the two together.
         return placed.clean().beside(letter)
     }
+
+    private function shaped(self, base: string, mark: Mark): Path {
+        let drawing = self.draw(mark)
+        if mark == Ogonek {
+            // It grows out of the stem on the right.
+            if growsFromStem(base) { return drawing.within(rect(-400.0, -400.0, 400.0, 0.0)) }
+            return drawing
+        }
+        if mark.hangs() {
+            if base == "g" { return onHead(drawing) }
+            return drawing
+        }
+        let isCapital = base.toLower() != base
+        if isCapital { return drawing.scale(1.0, 0.90) }
+        return drawing
+    }
+
+    private function spot(self, box: Box, base: string, mark: Mark): Vec2 {
+        if mark == Ogonek { return Vec2(self.ogonekFoot(box, base), 0.0) }
+        let x = base == "j" ? box.x1 - self.halfStem() : box.centre().x
+        // The g has no room below: its comma stands on its head.
+        if mark.hangs() { return Vec2(x, base == "g" ? Level.x - 30.0 : 0.0) }
+        if base == "l" { return Vec2(box.x0 + self.halfStem(), Level.ascender + 46.0) }
+        return Vec2(x, heightAbove(base))
+    }
+
+    private function ogonekFoot(self, box: Box, base: string): float {
+        if growsFromStem(base) { return box.x1 - self.halfStem() }
+        return box.x1 - (base == "e" ? 0.42 : 0.30) * box.width()
+    }
+}
+
+function growsFromStem(base: string): bool { return "aAuUiI".contains(base) }
+
+function heightAbove(base: string): float {
+    if base == "h" { return Level.ascender + 40.0 }
+    let isCapital = base.toLower() != base
+    return isCapital ? Level.cap + 52.0 : Level.x + 84.0
+}
+
+function onHead(drawing: Path): Path {
+    let turned = drawing.turn(0.0, 0.0)
+    return turned.move(-turned.bounds().centre().x, 0.0)
 }
