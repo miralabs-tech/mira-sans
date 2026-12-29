@@ -51,8 +51,8 @@ body { margin: 0; }
 :root[data-snav-input="gamepad"] label:has([data-snav-focused]) { outline: 3px solid var(--sui-color-ring); outline-offset: 3px; }
 
 /* the cut again, for a result the visitor asked for: shorter, and never under repeated keys */
-.page .again { animation-duration: var(--sui-duration-300); }
-:root:is([data-snav-input="keyboard"], [data-snav-input="gamepad"]) .page .again { animation: none; }
+@media (prefers-reduced-motion: no-preference) { .page [data-mira~="again"] { animation-duration: var(--sui-duration-300); } }
+:root:is([data-snav-input="keyboard"], [data-snav-input="gamepad"]) .page [data-mira~="again"] { animation: none; }
 
 /* the shard follows the chosen line of its group */
 :is(.weights, .rules) > [data-mira] { position: absolute; inset-block-start: 0; transform: translateY(calc(var(--sui-indicator-offset) + var(--at))); transition: transform var(--sui-spring-snappy-duration) var(--sui-spring-snappy); }
