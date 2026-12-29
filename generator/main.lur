@@ -1,73 +1,75 @@
-# Builds the family: mirasans [--name "Mira Sans Web"] [--a round] [--zero slashed] [--weights Regular,Bold] [--finish <program>]
-# Fonts go to fonts/, a variant to variants/<Name>/. The finisher, in C, hints each file and writes its WOFF2.
-import { args, exit } from "std:os"
+// Builds the family: mirasans [--name "Mira Sans Web"] [--a round] [--zero slashed] [--weights Regular,Bold] [--finish <program>]
+// Fonts go to fonts/, a variant to variants/<Name>/. The finisher, in C, hints each file and writes its WOFF2.
 import { mkdir } from "std:fs"
+import { args, exit } from "std:os"
 import { processExitCode, processStderr, run } from "std:process"
-import { Path, Pt, Side } from "./path"
-import { Sign, Weight, weights } from "./sign"
-import { signs } from "./set"
-import { simplify } from "./ops"
 import { writeFont } from "./font"
+import { simplified } from "./ops"
+import { Contour, Path, Side } from "./path"
+import { drawn } from "./set"
+import { Choice, Sign, Weight, weights } from "./signs"
 
 let released = "Mira Sans"
+
+class Options(family: string = released, choice: Choice = Choice(false, false), weights: Array<string> = [], finisher: string = "finisher/build/finish") {
+    function read(self, given: Array<string>) {
+        for i = 0, given.length() - 1, 2 {
+            let value = given.get(i + 1)
+            if value == nil {
+                stop("a value is missing after " .. given[i])
+            } else {
+                self.set(given[i], value)
+            }
+        }
+        if self.family == released && self.choice != Choice(false, false) { stop("a variant needs a name of its own: --name \"Mira Sans Web\"") }
+    }
+
+    private function set(self, key: string, value: string) {
+        match key {
+            "--name" => { self.family = value },
+            "--a" if value == "round" || value == "double" => { self.choice.roundA = value == "round" },
+            "--zero" if value == "slashed" || value == "open" => { self.choice.slashedZero = value == "slashed" },
+            "--weights" => { self.weights = value.split(",") },
+            "--finish" => { self.finisher = value },
+            _ => { stop("unknown option: " .. key .. " " .. value) },
+        }
+    }
+
+    // The family name in a file name.
+    function slug(self): string { return self.family.split(" ").join("") }
+
+    function folder(self): string { return self.family == released ? "fonts" : "variants/" .. self.slug() }
+
+    function build(self, w: Weight) {
+        let signs = w.drawn(self.choice)
+        let shapes: Array<Path> = []
+        for s in signs { shapes.push(s.path.simplified()) }
+        let file = self.slug() .. "-" .. w.name
+        let raw = "build/" .. file .. ".ttf"
+        writeFont(raw, self.family, w, signs, shapes)
+        let finish = run(self.finisher, [raw, self.folder() .. "/" .. file])
+        if finish.exitCode() != 0 {
+            print("finish: " .. finish.stderr())
+            exit(1)
+        }
+        print(w.name .. ": " .. signs.length() .. " signs")
+    }
+}
 
 function stop(text: string) {
     print(text)
     exit(2)
 }
 
-var family = released
-var roundA = false
-var slashedZero = false
-var wanted = ""
-var finisher = "finisher/build/finish"
-let argv = args()
-var i = 0
-while i < argv.len() {
-    let key = argv[i]
-    if i + 1 >= argv.len() { stop("a value is missing after " .. key) }
-    let value = argv[i + 1]
-    if key == "--name" {
-        family = value
-    } else if key == "--a" && (value == "round" || value == "double") {
-        roundA = value == "round"
-    } else if key == "--zero" && (value == "slashed" || value == "open") {
-        slashedZero = value == "slashed"
-    } else if key == "--weights" {
-        wanted = value
-    } else if key == "--finish" {
-        finisher = value
-    } else {
-        stop("unknown option: " .. key .. " " .. value)
-    }
-    i = i + 2
-}
-if (roundA || slashedZero) && family == released { stop("a variant needs a name of its own: --name \"Mira Sans Web\"") }
-
-let slug = family.split(" ").join("")
-var folder = "fonts"
-if family != released {
-    mkdir("variants")
-    folder = "variants/" .. slug
-}
-mkdir(folder)
+let options = Options()
+options.read(args())
+mkdir(options.folder())
 mkdir("build")
-
-let chosen = wanted.split(",")
 var built = 0
 for w in weights() {
-    if wanted != "" && !chosen.contains(w.name) { continue }
-    let drawn = signs(w, roundA, slashedZero)
-    let clean: Array<Path> = []
-    for s in drawn { clean.push(simplify(s.path)) }
-    let raw = "build/" .. slug .. "-" .. w.name .. ".ttf"
-    writeFont(raw, family, w, drawn, clean, roundA, slashedZero)
-    let done = run(finisher, [raw, folder .. "/" .. slug .. "-" .. w.name])
-    if done.exitCode() != 0 {
-        print("finish: " .. done.stderr())
-        exit(1)
+    if options.weights.length() == 0 || options.weights.contains(w.name) {
+        options.build(w)
+        built++
     }
-    print(w.name .. ": " .. drawn.len() .. " signs")
-    built = built + 1
 }
-if built == 0 { stop("no such weight: " .. wanted) }
+if built == 0 { stop("no such weight: " .. options.weights.join(",")) }

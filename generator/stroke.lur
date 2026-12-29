@@ -1,87 +1,80 @@
-# A line given by its centre becomes an outline: straight sides and true arcs only.
+// A line given by its centre becomes an outline: straight sides and true arcs only.
 import { abs, max, min, tan } from "std:math"
-import { Corner, Path, Pt, Side, Vertex, area, contour, corner, hypot, vertex } from "./path"
-import { sub } from "./ops"
+import { Box, Contour, Corner, Path, Side, Vertex, bounds, contour, corner, leftOf, lengths, scale, width } from "./path"
+import { without } from "./ops"
 
-function offset(pts: Array<Vertex>, h: float, closed: bool): Array<Vertex> {
-    let n = pts.len()
+export class Arc {
+    // A radius no side can hold: the arc takes all the room there is.
+    let largest = 9999.0
+}
+
+// The line moved h to its left, its arcs around the same centres.
+function beside(line: Array<Vertex>, h: float, closed: bool): Array<Vertex> {
+    let last = line.length() - 1
     let out: Array<Vertex> = []
-    for i = 0, n - 1 {
-        let p = pts[i]
-        if !closed && (i == 0 || i == n - 1) {
-            var a = p
-            var b = pts[1]
-            if i > 0 {
-                a = pts[n - 2]
-                b = p
-            }
-            let d = hypot(b.x - a.x, b.y - a.y)
-            out.push(vertex(p.x - (b.y - a.y) / d * h, p.y + (b.x - a.x) / d * h, 0.0))
+    for i, v in line.indexed() {
+        let k = line.corner(i)
+        let here = Vec2(v.x, v.y)
+        if !closed && (i == 0 || i == last) {
+            let end = here + leftOf(i == 0 ? k.out : k.into) * h
+            out.push(Vertex(end.x, end.y))
             continue
         }
-        let a = pts[(i + n - 1) % n]
-        let b = pts[(i + 1) % n]
-        let c = corner(a.x, a.y, p.x, p.y, b.x, b.y)
-        let k = tan(c.turn / 2.0)
-        var side = 1.0
-        if c.turn <= 0.0 { side = -1.0 }
-        var r = 0.0
-        if p.r > 0.0 { r = max(0.0, p.r - h * side) }
-        out.push(vertex(p.x - h * c.uy - h * k * c.ux, p.y + h * c.ux - h * k * c.uy, r))
+        let to = here + leftOf(k.into) * h - k.into * (h * tan(k.turn / 2.0))
+        let r = v.r ?? 0.0
+        out.push(Vertex(to.x, to.y, r > 0.0 ? max(0.0, k.turn > 0.0 ? r - h : r + h) : 0.0))
     }
     return out
 }
 
-# Largest radii that fit the centre line: neighbours share a side, a smaller one leaves the rest to the other.
-function clamp(pts: Array<Vertex>, closed: bool): Array<Vertex> {
-    let n = pts.len()
-    let length: Array<float> = []
-    let k: Array<float> = []
-    var t: Array<float> = []
-    for i = 0, n - 1 {
-        let a = pts[(i + n - 1) % n]
-        let b = pts[(i + 1) % n]
-        length.push(hypot(b.x - pts[i].x, b.y - pts[i].y))
-        var f = 0.0
-        if (closed || i > 0 && i < n - 1) && pts[i].r != 0.0 { f = abs(tan(corner(a.x, a.y, pts[i].x, pts[i].y, b.x, b.y).turn / 2.0)) }
-        k.push(f)
-        t.push(pts[i].r * f)
+// The largest radii that fit: two arcs share the side between them, and a small one leaves the rest to the other.
+function fitted(line: Array<Vertex>, closed: bool): Array<Vertex> {
+    let n = line.length()
+    let length = line.lengths()
+    // What an arc of radius 1 takes of its sides, then what each arc takes.
+    let share: Array<float> = []
+    var taken: Array<float> = []
+    for i, v in line.indexed() {
+        let r = v.r ?? 0.0
+        let round = r != 0.0 && (closed || i > 0 && i < n - 1)
+        share.push(round ? abs(tan(line.corner(i).turn / 2.0)) : 0.0)
+        taken.push(r * share[i])
     }
-    for pass = 0, 5 {
+    for pass in 0..<6 {
         let next: Array<float> = []
-        for i = 0, n - 1 {
-            var v = t[i]
-            if v != 0.0 {
-                let l = (i + n - 1) % n
-                v = min(v, max(length[i] / 2.0, length[i] - t[(i + 1) % n]))
-                v = min(v, max(length[l] / 2.0, length[l] - t[l]))
-            }
-            next.push(v)
+        for i, t in taken.indexed() {
+            let before = (i + n - 1) % n
+            let after = (i + 1) % n
+            let room = min(max(length[i] / 2.0, length[i] - taken[after]), max(length[before] / 2.0, length[before] - taken[before]))
+            next.push(min(t, room))
         }
-        t = next
+        taken = next
     }
     let out: Array<Vertex> = []
-    for i = 0, n - 1 {
-        var r = 0.0
-        if k[i] > 0.000000001 { r = t[i] / k[i] }
-        out.push(vertex(pts[i].x, pts[i].y, r))
-    }
+    for i, v in line.indexed() { out.push(Vertex(v.x, v.y, share[i] > 0.000000001 ? taken[i] / share[i] : 0.0)) }
     return out
 }
 
-# c < 1 thins the level parts: a stem is w wide, a bar c * w high.
-export function stroke(pts: Array<Vertex>, w: float, c: float, closed: bool): Path {
-    let flat: Array<Vertex> = []
-    for p in pts { flat.push(vertex(p.x, p.y / c, p.r)) }
-    let centre = clamp(flat, closed)
-    let left = offset(centre, w / 2.0, closed)
-    let right = offset(centre, -w / 2.0, closed)
-    if closed {
-        let a = contour(left, c)
-        let b = contour(right, c)
-        if abs(area(a)) > abs(area(b)) { return sub(Path(rings: [a]), Path(rings: [b])) }
-        return sub(Path(rings: [b]), Path(rings: [a]))
-    }
-    for i = 0, right.len() - 1 { left.push(right[right.len() - 1 - i]) }
-    return Path(rings: [contour(left, c)])
+// A contrast under 1 thins the level parts: the pen draws on a page as much taller, scaled back at the end.
+function stretched(line: Array<Vertex>, contrast: float): Array<Vertex> {
+    let out: Array<Vertex> = []
+    for v in line { out.push(Vertex(v.x, v.y / contrast, v.r)) }
+    return out
+}
+
+// A stem is w wide, a bar contrast * w high.
+export function stroke(line: Array<Vertex>, w: float, contrast: float): Path {
+    let middle = line.stretched(contrast).fitted(false)
+    let around = middle.beside(w / 2.0, false)
+    let right = middle.beside(-w / 2.0, false)
+    for i = right.length() - 1, 0, -1 { around.push(right[i]) }
+    return [contour(around)].scale(1.0, contrast)
+}
+
+// The same pen on a closed line.
+export function loop(line: Array<Vertex>, w: float, contrast: float): Path {
+    let middle = line.stretched(contrast).fitted(true)
+    let left = [contour(middle.beside(w / 2.0, true))].scale(1.0, contrast)
+    let right = [contour(middle.beside(-w / 2.0, true))].scale(1.0, contrast)
+    return left.bounds().width() > right.bounds().width() ? left.without(right) : right.without(left)
 }

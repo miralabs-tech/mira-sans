@@ -1,0 +1,51 @@
+// What the standard library does not have yet.
+import { cos, floor, sin } from "std:math"
+
+// A half goes to the even neighbour.
+export function roundEven(x: float): int {
+    let below = floor(x)
+    let n = int(below)
+    let rest = x - below
+    return rest > 0.5 || rest == 0.5 && n % 2 != 0 ? n + 1 : n
+}
+
+// The angle of v from the x axis, in radians: Newton on the sine of what is left to turn.
+export function angle(v: Vec2): float {
+    let size = v.length()
+    if size == 0.0 { return 0.0 }
+    let c = v.x / size
+    let s = v.y / size
+    var t = c < 0.0 ? 2.4 : 0.8
+    if s < 0.0 { t = -t }
+    for step in 0..<8 {
+        let e = s * cos(t) - c * sin(t)
+        t += e * (1.0 + e * e / 6.0)
+    }
+    return t
+}
+
+export function hex4(n: int): string {
+    var out = ""
+    for shift = 12, 0, -4 { out ..= "0123456789ABCDEF".charAt((n >> shift) & 15) }
+    return out
+}
+
+// Smallest key first; equal keys keep their order.
+export function sortedBy<T>(items: Array<T>, key: function(T): float): Array<T> {
+    let out: Array<T> = []
+    let keys: Array<float> = []
+    for item in items {
+        let k = key(item)
+        var i = out.length()
+        out.push(item)
+        keys.push(k)
+        while i > 0 && keys[i - 1] > k {
+            out[i] = out[i - 1]
+            keys[i] = keys[i - 1]
+            i--
+        }
+        out[i] = item
+        keys[i] = k
+    }
+    return out
+}

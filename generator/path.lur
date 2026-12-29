@@ -1,240 +1,269 @@
-# Outlines: closed rings of straight and cubic sides, and the ways to build and move them.
-import { abs, cos, floor, max, min, sin, sqrt, tan } from "std:math"
+// Outlines: contours of straight and cubic sides, and the ways to build and move them.
+import { abs, cos, floor, sin, sqrt, tan } from "std:math"
+import { angle } from "./helpers"
 
-export type Pt(x: float, y: float)
+// A side runs from a to d; a curve leaves towards b and arrives from c.
+export type Side(a: Vec2, d: Vec2) { Line, Curve(b: Vec2, c: Vec2) }
 
-# A straight side keeps its handles on its ends: b = a and c = d.
-export type Side(a: Pt, b: Pt, c: Pt, d: Pt, curved: bool)
+export type Contour = Array<Side>
 
-# Rings are filled by the nonzero rule, whatever their direction.
-export type Path(rings: Array<Array<Side>>)
+// Filled by the nonzero rule, whatever the direction of its contours.
+export type Path = Array<Contour>
 
-# A corner of a polygon, rounded by a true arc of radius r.
-export type Vertex(x: float, y: float, r: float)
+// A corner of a polygon: square, or rounded by a true arc of radius r.
+export type Vertex(x: float, y: float, r?: float)
 
 export type Box(x0: float, y0: float, x1: float, y1: float)
 
-let halfTurn = 3.141592653589793
+let quarterTurn = 3.141592653589793 / 2.0
 
-export function hypot(x: float, y: float): float { return sqrt(x * x + y * y) }
-
-export function atan2(y: float, x: float): float {
-    let d = hypot(x, y)
-    if d == 0.0 { return 0.0 }
-    let c = x / d
-    let s = y / d
-    var t = 0.8
-    if c < 0.0 { t = 2.4 }
-    if s < 0.0 { t = -t }
-    for i = 0, 7 {
-        let e = s * cos(t) - c * sin(t)
-        t = t + e * (1.0 + e * e / 6.0)
-    }
-    return t
-}
-
-export function pt(x: float, y: float): Pt { return Pt(x: x, y: y) }
-export function vertex(x: float, y: float, r: float): Vertex { return Vertex(x: x, y: y, r: r) }
-export function line(a: Pt, d: Pt): Side { return Side(a: a, b: a, c: d, d: d, curved: false) }
-export function curve(a: Pt, b: Pt, c: Pt, d: Pt): Side { return Side(a: a, b: b, c: c, d: d, curved: true) }
-
-export function at(s: Side, t: float): Pt {
+// By components rather than with the operators of Vec2, each of which allocates: every operation on outlines comes here.
+export function at(s: Side, t: float): Vec2 {
     let u = 1.0 - t
-    if !s.curved { return pt(u * s.a.x + t * s.d.x, u * s.a.y + t * s.d.y) }
-    let a = u * u * u
-    let b = 3.0 * u * u * t
-    let c = 3.0 * u * t * t
-    let d = t * t * t
-    return pt(a * s.a.x + b * s.b.x + c * s.c.x + d * s.d.x, a * s.a.y + b * s.b.y + c * s.c.y + d * s.d.y)
+    if s is Curve {
+        let a = u * u * u
+        let b = 3.0 * u * u * t
+        let c = 3.0 * u * t * t
+        let d = t * t * t
+        return Vec2(a * s.a.x + b * s.b.x + c * s.c.x + d * s.d.x, a * s.a.y + b * s.b.y + c * s.c.y + d * s.d.y)
+    }
+    return Vec2(u * s.a.x + t * s.d.x, u * s.a.y + t * s.d.y)
 }
 
-export function reversed(ring: Array<Side>): Array<Side> {
-    let out: Array<Side> = []
-    for i = 0, ring.len() - 1 {
-        let s = ring[ring.len() - 1 - i]
-        out.push(Side(a: s.d, b: s.c, c: s.b, d: s.a, curved: s.curved))
+// The derivative of `at`.
+export function speed(s: Side, t: float): Vec2 {
+    if s is Curve {
+        let u = 1.0 - t
+        let a = 3.0 * u * u
+        let b = 6.0 * u * t
+        let c = 3.0 * t * t
+        return Vec2(a * (s.b.x - s.a.x) + b * (s.c.x - s.b.x) + c * (s.d.x - s.c.x), a * (s.b.y - s.a.y) + b * (s.c.y - s.b.y) + c * (s.d.y - s.c.y))
+    }
+    return s.d - s.a
+}
+
+export function reversed(s: Side): Side {
+    return match s {
+        Line => Line(a: s.d, d: s.a),
+        Curve => Curve(s.c, s.b, a: s.d, d: s.a),
+    }
+}
+
+export function flip(contour: Contour): Contour {
+    let out: Contour = []
+    for i = contour.length() - 1, 0, -1 { out.push(contour[i].reversed()) }
+    return out
+}
+
+function place(p: Path, spot: function(Vec2): Vec2): Path {
+    let out: Path = []
+    for contour in p {
+        let placed: Contour = []
+        for s in contour {
+            placed.push(match s {
+                Line => Line(a: spot(s.a), d: spot(s.d)),
+                Curve => Curve(spot(s.b), spot(s.c), a: spot(s.a), d: spot(s.d)),
+            })
+        }
+        out.push(placed)
     }
     return out
 }
 
-# x' = a x + c y + e and y' = b x + d y + f, the order of Skia's transform.
-export function tr(p: Path, a: float, b: float, c: float, d: float, e: float, f: float): Path {
-    let rings: Array<Array<Side>> = []
-    for ring in p.rings {
-        let out: Array<Side> = []
-        for s in ring {
-            out.push(Side(
-                a: pt(a * s.a.x + c * s.a.y + e, b * s.a.x + d * s.a.y + f),
-                b: pt(a * s.b.x + c * s.b.y + e, b * s.b.x + d * s.b.y + f),
-                c: pt(a * s.c.x + c * s.c.y + e, b * s.c.x + d * s.c.y + f),
-                d: pt(a * s.d.x + c * s.d.y + e, b * s.d.x + d * s.d.y + f),
-                curved: s.curved))
-        }
-        rings.push(out)
-    }
-    return Path(rings: rings)
-}
+export function move(p: Path, dx: float, dy: float): Path { return p.place(function(v: Vec2): Vec2 { return Vec2(v.x + dx, v.y + dy) }) }
 
-export function move(p: Path, dx: float, dy: float): Path { return tr(p, 1.0, 0.0, 0.0, 1.0, dx, dy) }
-export function flipx(p: Path, w: float): Path { return tr(p, -1.0, 0.0, 0.0, 1.0, w, 0.0) }
-export function flipy(p: Path, h: float): Path { return tr(p, 1.0, 0.0, 0.0, -1.0, 0.0, h) }
-export function turn(p: Path, w: float, h: float): Path { return tr(p, -1.0, 0.0, 0.0, -1.0, w, h) }
+export function scale(p: Path, kx: float, ky: float): Path { return p.place(function(v: Vec2): Vec2 { return Vec2(kx * v.x, ky * v.y) }) }
 
-export function speed(s: Side, t: float): Pt {
-    if !s.curved { return pt(s.d.x - s.a.x, s.d.y - s.a.y) }
-    let u = 1.0 - t
-    let a = 3.0 * u * u
-    let b = 6.0 * u * t
-    let c = 3.0 * t * t
-    return pt(a * (s.b.x - s.a.x) + b * (s.c.x - s.b.x) + c * (s.d.x - s.c.x), a * (s.b.y - s.a.y) + b * (s.c.y - s.b.y) + c * (s.d.y - s.c.y))
+// Left becomes right: x = 0 goes to x = wide.
+export function mirror(p: Path, wide: float): Path { return p.place(function(v: Vec2): Vec2 { return Vec2(wide - v.x, v.y) }) }
+
+// Top becomes bottom: y = 0 goes to y = high.
+export function upend(p: Path, high: float): Path { return p.place(function(v: Vec2): Vec2 { return Vec2(v.x, high - v.y) }) }
+
+export function turn(p: Path, wide: float, high: float): Path { return p.place(function(v: Vec2): Vec2 { return Vec2(wide - v.x, high - v.y) }) }
+
+// A quarter of a turn to the left, around a point.
+export function quarter(p: Path, centre: Vec2): Path {
+    return p.place(function(v: Vec2): Vec2 { return Vec2(centre.x + centre.y - v.y, v.x + (centre.y - centre.x)) })
 }
 
 function level(a: float, b: float, c: float, d: float, out: Array<float>) {
     let i = -a + 3.0 * b - 3.0 * c + d
     let j = a - 2.0 * b + c
     let k = b - a
-    let found: Array<float> = []
     let q = j * j - i * k
     if q < 0.0 { return }
-    # Written without a subtraction of near values, so that a cubic close to a parabola keeps its extreme.
+    // Written without a subtraction of near values, so that a cubic close to a parabola keeps its extreme.
     let m = j >= 0.0 ? -j - sqrt(q) : -j + sqrt(q)
-    if i != 0.0 { found.push(m / i) }
-    if m != 0.0 { found.push(k / m) }
-    for t in found { if t > 0.0 && t < 1.0 { out.push(t) } }
+    let first = i == 0.0 ? 0.0 : m / i
+    let second = m == 0.0 ? 0.0 : k / m
+    if first > 0.0 && first < 1.0 { out.push(first) }
+    if second > 0.0 && second < 1.0 { out.push(second) }
 }
 
-# Where a cubic turns back in x or in y: between two such points it is monotone.
-export function turns(s: Side): Array<float> {
+// Where a curve turns back in x or in y: between two such points it is monotone.
+export function turns(s: Side.Curve): Array<float> {
     let out: Array<float> = []
     level(s.a.x, s.b.x, s.c.x, s.d.x, out)
     level(s.a.y, s.b.y, s.c.y, s.d.y, out)
     return out
 }
 
-# The box of the ink, not of the handles.
+function hold(box: Box, v: Vec2) {
+    if v.x < box.x0 { box.x0 = v.x }
+    if v.y < box.y0 { box.y0 = v.y }
+    if v.x > box.x1 { box.x1 = v.x }
+    if v.y > box.y1 { box.y1 = v.y }
+}
+
+// The box of the ink, not of the handles.
 export function bounds(p: Path): Box {
-    var x0 = 1000000000.0
-    var y0 = x0
-    var x1 = -x0
-    var y1 = -x0
-    for ring in p.rings {
-        for s in ring {
-            let seen: Array<Pt> = [s.a, s.d]
-            if s.curved {
-                for t in turns(s) { seen.push(at(s, t)) }
-            }
-            for v in seen {
-                x0 = min(x0, v.x)
-                y0 = min(y0, v.y)
-                x1 = max(x1, v.x)
-                y1 = max(y1, v.y)
+    let start = p[0][0].a
+    let box = Box(start.x, start.y, start.x, start.y)
+    for contour in p {
+        for s in contour {
+            box.hold(s.a)
+            box.hold(s.d)
+            if s is Curve {
+                for t in s.turns() { box.hold(s.at(t)) }
             }
         }
     }
-    return Box(x0: x0, y0: y0, x1: x1, y1: y1)
+    return box
 }
 
-# Signed: positive when the ring runs counterclockwise.
-export function area(ring: Array<Side>): float {
-    var sum = 0.0
-    for s in ring {
-        if s.curved {
-            sum = sum + (s.a.x * (6.0 * s.b.y + 3.0 * s.c.y + s.d.y) + 3.0 * s.b.x * (-2.0 * s.a.y + s.c.y + s.d.y) + 3.0 * s.c.x * (-s.a.y - s.b.y + 2.0 * s.d.y) + s.d.x * (-s.a.y - 3.0 * s.b.y - 6.0 * s.c.y)) / 20.0
-        } else {
-            sum = sum + (s.a.x * s.d.y - s.d.x * s.a.y) / 2.0
-        }
+// The box of a side and its handles.
+export function hull(s: Side): Box {
+    let box = Box(s.a.x, s.a.y, s.a.x, s.a.y)
+    box.hold(s.d)
+    if s is Curve {
+        box.hold(s.b)
+        box.hold(s.c)
     }
-    return sum
+    return box
 }
 
-export type Corner(ux: float, uy: float, vx: float, vy: float, turn: float)
-
-export function corner(ax: float, ay: float, bx: float, by: float, cx: float, cy: float): Corner {
-    let d = hypot(bx - ax, by - ay)
-    let e = hypot(cx - bx, cy - by)
-    let ux = (bx - ax) / d
-    let uy = (by - ay) / d
-    let vx = (cx - bx) / e
-    let vy = (cy - by) / e
-    return Corner(ux: ux, uy: uy, vx: vx, vy: vy, turn: atan2(ux * vy - uy * vx, ux * vx + uy * vy))
+export function near(p: Box, q: Box, gap: float): bool {
+    return p.x0 <= q.x1 + gap && q.x0 <= p.x1 + gap && p.y0 <= q.y1 + gap && q.y0 <= p.y1 + gap
 }
 
-function straight(ring: Array<Side>, a: Pt, d: Pt) { if hypot(d.x - a.x, d.y - a.y) > 0.0 { ring.push(line(a, d)) } }
+export function width(box: Box): float { return box.x1 - box.x0 }
 
-# Closed ring through the vertices, each rounded by its own arc; y is scaled by sy at the end.
-export function contour(pts: Array<Vertex>, sy: float): Array<Side> {
-    let n = pts.len()
-    let info: Array<Corner> = []
-    let t: Array<float> = []
-    for i = 0, n - 1 {
-        let p = pts[(i + n - 1) % n]
-        let q = pts[(i + 1) % n]
-        let k = corner(p.x, p.y, pts[i].x, pts[i].y, q.x, q.y)
-        info.push(k)
-        var back = 0.0
-        if pts[i].r > 0.0 { back = pts[i].r * abs(tan(k.turn / 2.0)) }
-        t.push(back)
+export function height(box: Box): float { return box.y1 - box.y0 }
+
+export function centre(box: Box): Vec2 { return Vec2((box.x0 + box.x1) / 2.0, (box.y0 + box.y1) / 2.0) }
+
+// Moved so that its left edge is at 0.
+export function atLeft(p: Path): Path { return p.move(-p.bounds().x0, 0.0) }
+
+// Draws a contour side after side, from the point where the last one ended.
+export class Tracer(at: Vec2, sides: Contour = []) {
+    function lineTo(self, d: Vec2) {
+        if d != self.at { self.sides.push(Line(a: self.at, d: d)) }
+        self.at = d
     }
-    for pass = 0, 3 {
-        for i = 0, n - 1 {
+    function curveTo(self, b: Vec2, c: Vec2, d: Vec2) {
+        self.sides.push(Curve(b, c, a: self.at, d: d))
+        self.at = d
+    }
+    function follow(self, sides: Contour) {
+        self.lineTo(sides[0].a)
+        for s in sides { self.sides.push(s) }
+        self.at = sides[sides.length() - 1].d
+    }
+}
+
+// The directions before and after a vertex, and the angle between them, positive to the left.
+export type Corner(into: Vec2, out: Vec2, turn: float)
+
+// The corner of a closed line at its vertex i.
+export function corner(line: Array<Vertex>, i: int): Corner {
+    let n = line.length()
+    let a = line[(i + n - 1) % n]
+    let b = line[i]
+    let c = line[(i + 1) % n]
+    let ab = Vec2(b.x - a.x, b.y - a.y)
+    let bc = Vec2(c.x - b.x, c.y - b.y)
+    let u = ab / ab.length()
+    let v = bc / bc.length()
+    return Corner(u, v, angle(Vec2(u.x * v.x + u.y * v.y, u.x * v.y - u.y * v.x)))
+}
+
+export function leftOf(v: Vec2): Vec2 { return Vec2(-v.y, v.x) }
+
+// The length of each side of a closed line.
+export function lengths(line: Array<Vertex>): Array<float> {
+    let out: Array<float> = []
+    for i, v in line.indexed() {
+        let next = line[(i + 1) % line.length()]
+        out.push(Vec2(next.x - v.x, next.y - v.y).length())
+    }
+    return out
+}
+
+// The arc of radius r that turns by `turn`, from where the tracer stands and in the direction `into`.
+function arc(tracer: Tracer, into: Vec2, turn: float, r: float) {
+    let way = turn < 0.0 ? -1.0 : 1.0
+    let centre = tracer.at + leftOf(into) * r * way
+    let start = angle(tracer.at - centre)
+    let quarters = floor(start / quarterTurn)
+    // An arc is cut where it crosses an axis, so that its extremes are points of the outline.
+    let cuts: Array<float> = [0.0]
+    for m = -8, 8 {
+        let cut = ((quarters + m * way) * quarterTurn - start) * way
+        if cut > 0.001 && cut < abs(turn) - 0.001 { cuts.push(cut) }
+    }
+    cuts.push(abs(turn))
+    for i in 1..<cuts.length() {
+        let u = start + cuts[i - 1] * way
+        let v = start + cuts[i] * way
+        let h = 4.0 / 3.0 * tan((cuts[i] - cuts[i - 1]) / 4.0) * r * way
+        let leaving = Vec2(cos(u), sin(u))
+        let arriving = Vec2(cos(v), sin(v))
+        let end = centre + arriving * r
+        tracer.curveTo(centre + leaving * r + leftOf(leaving) * h, end - leftOf(arriving) * h, end)
+    }
+}
+
+// The closed contour through the vertices, each rounded by its own arc.
+export function contour(line: Array<Vertex>): Contour {
+    let n = line.length()
+    let corners: Array<Corner> = []
+    // What each arc takes of the two sides it joins.
+    let taken: Array<float> = []
+    for i, v in line.indexed() {
+        let k = line.corner(i)
+        let r = v.r ?? 0.0
+        corners.push(k)
+        taken.push(r > 0.0 && abs(k.turn) > 0.000001 ? r * abs(tan(k.turn / 2.0)) : 0.0)
+    }
+    let length = line.lengths()
+    for pass in 0..<4 {
+        for i in 0..<n {
             let j = (i + 1) % n
-            let length = hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y)
-            let taken = t[i] + t[j]
-            if taken > length + 0.000000001 {
-                t[i] = t[i] * length / taken
-                t[j] = t[j] * length / taken
+            let both = taken[i] + taken[j]
+            if both > length[i] + 0.000000001 {
+                taken[i] = taken[i] * length[i] / both
+                taken[j] = taken[j] * length[i] / both
             }
         }
     }
-    let ring: Array<Side> = []
-    var first = pt(0.0, 0.0)
-    var cur = first
-    var started = false
-    for i = 0, n - 1 {
-        let p = pts[i]
-        let k = info[i]
-        let sharp = t[i] < 0.000001 || abs(k.turn) < 0.000001
-        var sx = p.x
-        var sv = p.y
-        if !sharp {
-            sx = p.x - k.ux * t[i]
-            sv = p.y - k.uy * t[i]
-        }
-        let to = pt(sx, sv * sy)
-        if started { straight(ring, cur, to) } else { first = to }
-        started = true
-        cur = to
-        if sharp { continue }
-        let r = t[i] / abs(tan(k.turn / 2.0))
-        var s = 1.0
-        if k.turn < 0.0 { s = -1.0 }
-        let ox = sx - k.uy * r * s
-        let oy = sv + k.ux * r * s
-        let start = atan2(sv - oy, sx - ox)
-        let quarter = halfTurn / 2.0
-        let base = floor(start / quarter)
-        # An arc is cut where it crosses an axis, so that its extremes are points of the outline.
-        let cuts: Array<float> = [0.0]
-        for m = -8, 8 {
-            let a = ((base + float(m) * s) * quarter - start) * s
-            if a > 0.001 && a < abs(k.turn) - 0.001 { cuts.push(a) }
-        }
-        cuts.push(abs(k.turn))
-        for c = 0, cuts.len() - 2 {
-            let u = start + cuts[c] * s
-            let v = start + cuts[c + 1] * s
-            let h = 4.0 / 3.0 * tan((cuts[c + 1] - cuts[c]) / 4.0) * r * s
-            let end = pt(ox + r * cos(v), (oy + r * sin(v)) * sy)
-            ring.push(curve(cur, pt(ox + r * cos(u) - h * sin(u), (oy + r * sin(u) + h * cos(u)) * sy), pt(ox + r * cos(v) + h * sin(v), (oy + r * sin(v) - h * cos(v)) * sy), end))
-            cur = end
-        }
+    let starts: Array<Vec2> = []
+    for i, v in line.indexed() {
+        let here = Vec2(v.x, v.y)
+        starts.push(taken[i] > 0.0 ? here - corners[i].into * taken[i] : here)
     }
-    straight(ring, cur, first)
-    return ring
+    let tracer = Tracer(starts[0])
+    for i, k in corners.indexed() {
+        tracer.lineTo(starts[i])
+        if taken[i] > 0.0 { tracer.arc(k.into, k.turn, taken[i] / abs(tan(k.turn / 2.0))) }
+    }
+    tracer.lineTo(starts[0])
+    return tracer.sides
 }
 
-export function poly(pts: Array<Vertex>): Path { return Path(rings: [contour(pts, 1.0)]) }
+export function polygon(line: Array<Vertex>): Path { return [contour(line)] }
 
 export function rect(x0: float, y0: float, x1: float, y1: float): Path {
-    return poly([vertex(x0, y0, 0.0), vertex(x1, y0, 0.0), vertex(x1, y1, 0.0), vertex(x0, y1, 0.0)])
+    return polygon([Vertex(x0, y0), Vertex(x1, y0), Vertex(x1, y1), Vertex(x0, y1)])
 }

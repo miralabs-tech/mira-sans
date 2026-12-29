@@ -1,34 +1,24 @@
-# draw.exe <Weight> [round] [slashed]: prints the signs in the .glyphs format of compare/dump.py.
+// draw.exe <Weight> [round] [slashed]: prints the signs in the .glyphs format of compare/dump.py.
 import { args, exit } from "std:os"
-import { Path, Pt, Side } from "./path"
-import { Sign, Weight, weights } from "./sign"
-import { lines } from "./dump"
-import { hex4, signs } from "./set"
+import { hex4 } from "./helpers"
+import { drawn } from "./set"
+import { Choice, Sign, Weight, weightNamed } from "./signs"
+import { lines } from "./text"
 
-function codes(list: Array<int>): string {
-    if list.len() == 0 { return "-" }
+function codePoints(chars: string): string {
     let out: Array<string> = []
-    for u in list { out.push(hex4(u)) }
-    return out.join(",")
+    for code in chars.codes() { out.push(hex4(code)) }
+    return out.length() == 0 ? "-" : out.join(",")
 }
 
-let argv = args()
-var drawn = false
-var roundA = false
-var slashedZero = false
-for a in argv {
-    if a == "round" { roundA = true }
-    if a == "slashed" { slashedZero = true }
-}
-for w in weights() {
-    if argv.len() == 0 || w.name != argv[0] { continue }
-    drawn = true
-    for s in signs(w, roundA, slashedZero) {
-        print("G " .. s.name .. " " .. s.left .. " " .. s.right .. " " .. s.advance .. " " .. codes(s.codes))
-        for row in lines(s.path) { print(row) }
-    }
-}
-if !drawn {
+let options = args()
+let weight = weightNamed(options.get(0) ?? "")
+if weight == nil {
     print("usage: draw <Light|Regular|Medium|SemiBold|Bold> [round] [slashed]")
     exit(2)
+} else {
+    for s in weight.drawn(Choice(roundA: options.contains("round"), slashedZero: options.contains("slashed"))) {
+        print("G " .. s.name .. " " .. s.left .. " " .. s.right .. " " .. s.advance .. " " .. codePoints(s.chars))
+        for row in s.path.lines() { print(row) }
+    }
 }

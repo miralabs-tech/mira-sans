@@ -1,189 +1,138 @@
-import { abs, floor, max, min, pow } from "std:math"
-import { Path, Pt, Side, pt } from "./path"
-import { Sign, Weight } from "./sign"
-import { implied, quadControl } from "./outline"
+// Kerning from the white between two signs, measured level by level.
+import { abs, max, min } from "std:math"
+import { roundEven } from "./helpers"
+import { Level } from "./logo"
+import { control, implied } from "./outline"
+import { Contour, Side, Tracer, at } from "./path"
+import { Sign } from "./signs"
 
-export type Pair(a: string, b: string, k: int)
+// The letters or signs `left` and `right`, brought together by a negative amount.
+export type Pair(left: string, right: string, amount: int)
 
-type Profile(advance: int, has: Array<bool>, lo: Array<float>, hi: Array<float>)
+// What a sign covers of one level.
+type Ink(left: float, right: float)
 
-type Gap(mean: float, least: float)
+// The ink at the levels 0, 20, 40... of a sign, nil where there is none.
+type Profile(name: string, advance: int, levels: Array<Ink?>)
 
-let xHeight = 532.0
-let capHeight = 728.0
+// The mean white between two signs, and the least where they face each other.
+type White(mean: float, least?: float)
 
-# Python's round: a half goes to the even neighbour.
-export function roundEven(x: float): int {
-    let f = floor(x)
-    var n = int(f)
-    let d = x - f
-    if d > 0.5 || d == 0.5 && n % 2 != 0 { n = n + 1 }
-    return n
-}
+let step = 20
+let lowercase = "abcdefghijklmnopqrstuvwxyz"
+let capitals = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-function add(out: Array<float>, a: Pt, b: Pt) {
-    out.push(a.x)
-    out.push(a.y)
-    out.push(b.x)
-    out.push(b.y)
-}
-
-# Straight segments, four numbers each; a quadratic gives its control polygon.
-function flat(p: Path): Array<float> {
-    let out: Array<float> = []
-    for ring in p.rings {
-        if ring.len() == 0 { continue }
-        let start = ring[0].a
-        var cur = start
-        for i = 0, ring.len() - 1 {
-            let s = ring[i]
-            let q = quadControl(s)
-            if q.len() > 0 {
-                add(out, cur, q[0])
-                cur = q[0]
-                var skip = false
-                if i + 1 < ring.len() {
-                    let next = quadControl(ring[i + 1])
-                    if next.len() > 0 { skip = implied(s.d, q[0], next[0]) }
-                }
-                if !skip {
-                    add(out, cur, s.d)
-                    cur = s.d
-                }
-            } else if s.curved {
-                var prev = cur
-                for j = 1, 10 {
-                    let t = float(j) / 10.0
-                    let u = 1.0 - t
-                    let a = pow(u, 3.0)
-                    let b = 3.0 * pow(u, 2.0) * t
-                    let c = 3.0 * u * t * t
-                    let d = pow(t, 3.0)
-                    let next = pt(a * s.a.x + b * s.b.x + c * s.c.x + d * s.d.x, a * s.a.y + b * s.b.y + c * s.c.y + d * s.d.y)
-                    add(out, prev, next)
-                    prev = next
-                }
-                cur = s.d
-            } else {
-                add(out, cur, s.d)
-                cur = s.d
-            }
+// A contour as straight sides; a quadratic gives its control polygon.
+function flattened(contour: Contour): Contour {
+    let tracer = Tracer(contour[0].a)
+    for i, s in contour.indexed() {
+        let q = s.control()
+        if q != nil {
+            tracer.lineTo(q)
+            let next = i + 1 < contour.length() ? contour[i + 1].control() : nil
+            if next != nil && implied(s.d, q, next) { continue }
+        } else if s is Curve {
+            for j in 1..<10 { tracer.lineTo(s.at(j / 10.0)) }
         }
-        if cur.x != start.x || cur.y != start.y { add(out, cur, start) }
+        tracer.lineTo(s.d)
     }
-    return out
+    tracer.lineTo(contour[0].a)
+    return tracer.sides
 }
 
 function profile(sign: Sign): Profile {
-    let has: Array<bool> = []
-    let lo: Array<float> = []
-    let hi: Array<float> = []
-    let segs = flat(sign.path)
-    for level = 0, 46 {
-        let yy = float(-180 + 20 * level) + 0.37
-        var found = false
-        var least = 0.0
-        var most = 0.0
-        for i = 0, segs.len() - 1, 4 {
-            let ax = segs[i]
-            let ay = segs[i + 1]
-            let bx = segs[i + 2]
-            let by = segs[i + 3]
-            if (ay > yy) != (by > yy) {
-                let x = ax + (yy - ay) / (by - ay) * (bx - ax)
-                if !found || x < least { least = x }
-                if !found || x > most { most = x }
-                found = true
+    let levels: Array<Ink?> = []
+    let sides: Contour = []
+    for contour in sign.path {
+        for s in contour.flattened() { sides.push(s) }
+    }
+    for i = 0, int(Level.cap) / step {
+        // Just over the level, where no side lies.
+        let y = i * step + 0.37
+        var ink: Ink? = nil
+        for s in sides {
+            if (s.a.y > y) == (s.d.y > y) { continue }
+            let x = s.a.x + (y - s.a.y) / (s.d.y - s.a.y) * (s.d.x - s.a.x)
+            if ink == nil {
+                ink = Ink(x, x)
+            } else if x < ink.left {
+                ink.left = x
+            } else if x > ink.right {
+                ink.right = x
             }
         }
-        has.push(found)
-        lo.push(least)
-        hi.push(most)
+        levels.push(ink)
     }
-    return Profile(advance: sign.advance, has: has, lo: lo, hi: hi)
+    return Profile(sign.name, sign.advance, levels)
 }
 
-function metric(a: Profile, b: Profile, top: float, cap: float): Gap {
+// The white after a and before b up to the height `top`; no level counts for more than `most`.
+function white(a: Profile, b: Profile, top: float, most: float): White {
     var sum = 0.0
-    var count = 0
-    var least = 1000000000.0
-    for level = 0, 46 {
-        let y = -180 + 20 * level
-        if y < 0 || float(y) > top { continue }
-        var ga = cap
-        if a.has[level] { ga = float(a.advance) - a.hi[level] }
-        var gb = cap
-        if b.has[level] { gb = b.lo[level] }
-        if a.has[level] && b.has[level] { least = min(least, ga + gb) }
-        sum = sum + min(ga + gb, cap)
-        count = count + 1
+    var least: float? = nil
+    let count = int(top) / step + 1
+    for i in 0..<count {
+        let left = a.levels[i]
+        let right = b.levels[i]
+        let after = left == nil ? most : a.advance - left.right
+        let before = right == nil ? most : right.left
+        if left != nil && right != nil { least = min(least ?? after + before, after + before) }
+        sum += min(after + before, most)
     }
-    return Gap(mean: sum / float(count), least: least)
+    return White(sum / count, least)
 }
 
-function among(name: string, letters: string): bool { return name.len() == 1 && letters.contains(name) }
+// The white to reach: the one between two straight letters, two round ones, and one of each.
+function wanted(straight: Profile, round: Profile, top: float, most: float): float {
+    return (white(straight, straight, top, most).mean + white(round, round, top, most).mean + white(straight, round, top, most).mean) / 3.0
+}
 
-export function kernPairs(signs: Array<Sign>, w: Weight): Array<Pair> {
-    let lower = "abcdefghijklmnopqrstuvwxyz"
-    let upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    let punctuation: Array<string> = ["period", "comma", "hyphen", "quoteright", "quoteleft", "colon", "slash", "parenright", "guillemotright", "guillemotleft"]
-    let names: Array<string> = []
-    for i = 0, 25 { names.push(lower.slice(i, i + 1)) }
-    for i = 0, 25 { names.push(upper.slice(i, i + 1)) }
-    for n in punctuation { names.push(n) }
+function among(name: string, letters: string): bool { return name.length() == 1 && letters.contains(name) }
 
-    let byName: HashMap<string, int> = {}
-    for i = 0, signs.len() - 1 { byName[signs[i].name] = i }
-    let prof: Array<Profile> = []
-    for n in names { prof.push(profile(signs[byName[n]])) }
-    let at: HashMap<string, int> = {}
-    for i = 0, names.len() - 1 { at[names[i]] = i }
+// The pairs worth measuring: one of the two at least has a side that opens, and the two can follow each other.
+function meets(a: string, b: string, punctuation: Array<string>): bool {
+    let aSign = punctuation.contains(a)
+    let bSign = punctuation.contains(b)
+    let aOpens = among(a, "rvwyxkftzcLTVWYAPFKXRDOQUJ") || ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotleft"].contains(a)
+    let bOpens = among(b, "vwyxTVWYAXJjz") || ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotright"].contains(b)
+    if !aOpens && !bOpens || aSign && bSign || among(a, lowercase) && among(b, capitals) { return false }
+    return !(bSign && !among(a, "rvwyTVWYPFDOQAL")) && !(aSign && !among(b, "vwyTVWYAXJ"))
+}
 
-    let cap = 2.0 * w.bearing * 1.75
-    let n1 = prof[at["n"]]
-    let o1 = prof[at["o"]]
-    let h2 = prof[at["H"]]
-    let o2 = prof[at["O"]]
-    let refX = (metric(n1, n1, xHeight, cap).mean + metric(o1, o1, xHeight, cap).mean + metric(n1, o1, xHeight, cap).mean) / 3.0
-    let refC = (metric(h2, h2, capHeight, cap).mean + metric(o2, o2, capHeight, cap).mean + metric(h2, o2, capHeight, cap).mean) / 3.0
+export function kernPairs(signs: Array<Sign>, bearing: float): Array<Pair> {
+    let punctuation = ["period", "comma", "hyphen", "quoteright", "quoteleft", "colon", "slash", "parenright", "guillemotright", "guillemotleft"]
+    let byName: HashMap<string, Profile> = {}
+    for sign in signs {
+        if among(sign.name, lowercase .. capitals) || punctuation.contains(sign.name) { byName[sign.name] = sign.profile() }
+    }
+    let profiles: Array<Profile> = []
+    for letter in (lowercase .. capitals).split("") { profiles.push(byName[letter]) }
+    for name in punctuation { profiles.push(byName[name]) }
 
-    let hotLeft: Array<string> = ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotleft"]
-    let hotRight: Array<string> = ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotright"]
+    let most = 2.0 * bearing * 1.75
+    let wantedLow = wanted(byName["n"], byName["o"], Level.x, most)
+    let wantedTall = wanted(byName["H"], byName["O"], Level.cap, most)
+
     let pairs: Array<Pair> = []
-    for i = 0, names.len() - 1 {
-        let a = names[i]
-        let aPunct = punctuation.contains(a)
-        let aLower = among(a, lower)
-        let aUpper = among(a, upper)
-        let aHot = among(a, "rvwyxkftzcLTVWYAPFKXRDOQUJ") || hotLeft.contains(a)
-        for j = 0, names.len() - 1 {
-            let b = names[j]
-            let bPunct = punctuation.contains(b)
-            let bUpper = among(b, upper)
-            if !aHot && !(among(b, "vwyxTVWYAXJjz") || hotRight.contains(b)) || aPunct && bPunct { continue }
-            if aLower && bUpper { continue }
-            if bPunct && !among(a, "rvwyTVWYPFDOQAL") || aPunct && !among(b, "vwyTVWYAXJ") { continue }
-            let bothUpper = aUpper && (bUpper || bPunct)
-            var top = xHeight
-            var reference = refX
-            if bothUpper || bUpper {
-                top = capHeight
-                reference = refC
-            }
-            let got = metric(prof[i], prof[j], top, cap)
-            var factor = 0.80
-            if top == xHeight { factor = 0.95 }
-            var k = (reference - got.mean) * factor
+    for left in profiles {
+        for right in profiles {
+            let a = left.name
+            let b = right.name
+            if !meets(a, b, punctuation) { continue }
+            let aSign = punctuation.contains(a)
+            let bSign = punctuation.contains(b)
+            let tall = among(b, capitals) || among(a, capitals) && bSign
+            let found = white(left, right, tall ? Level.cap : Level.x, most)
+            var k = ((tall ? wantedTall : wantedLow) - found.mean) * (tall ? 0.80 : 0.95)
             if k > 0.0 { k = k * 0.35 }
-            if got.least < 1000000000.0 {
-                let upright = among(a, "kvwxyKRVWXY") && !bPunct || among(b, "vwxyVWXY") && !aPunct
-                var room = 0.62
-                if upright { room = 1.35 }
-                k = max(k, room * w.bearing - got.least)
+            let least = found.least
+            if least != nil {
+                let diagonal = among(a, "kvwxyKRVWXY") && !bSign || among(b, "vwxyVWXY") && !aSign
+                k = max(k, (diagonal ? 1.35 : 0.62) * bearing - least)
             }
-            if aPunct || bPunct { k = k * 0.72 }
-            k = max(k, -0.115 * 1000.0)
-            if abs(k) >= 7.0 { pairs.push(Pair(a: a, b: b, k: roundEven(k))) }
+            if aSign || bSign { k = k * 0.72 }
+            k = max(k, -115.0)
+            if abs(k) >= 7.0 { pairs.push(Pair(a, b, roundEven(k))) }
         }
     }
     return pairs

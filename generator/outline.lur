@@ -1,246 +1,171 @@
+// An outline as TrueType holds it: integer points, and quadratics in place of the cubics.
 import { abs, floor, max, sqrt } from "std:math"
-import { Box, Path, Pt, Side, bounds, pt } from "./path"
+import { sortedBy } from "./helpers"
+import { Box, Contour, Path, Side, bounds, height, leftOf, width } from "./path"
 
-export type Glyph(xs: Array<int>, ys: Array<int>, onCurve: Array<bool>, ends: Array<int>)
+// A point is on the outline, or the control of a quadratic; the end of two quadratics in line is left out.
+export type Point(x: int, y: int, on: bool)
 
+export type Outline = Array<Array<Point>>
+
+// How far a quadratic may stand from its cubic.
 let tolerance = 0.6
 
-function plus(a: Pt, b: Pt): Pt { return pt(a.x + b.x, a.y + b.y) }
-function minus(a: Pt, b: Pt): Pt { return pt(a.x - b.x, a.y - b.y) }
-function times(a: Pt, k: float): Pt { return pt(a.x * k, a.y * k) }
-function over(a: Pt, k: float): Pt { return pt(a.x / k, a.y / k) }
-function size(a: Pt): float { return sqrt(a.x * a.x + a.y * a.y) }
+// Skia holds binary32 coordinates: this recovers the exact one.
+function single(v: Vec2): Vec2 { return Vec2(float(f32(v.x)), float(f32(v.y))) }
 
-function dot(a: Pt, b: Pt): float {
-    let out = a.x * b.x + a.y * b.y
-    if abs(out) < 0.000000000000001 { return 0.0 }
-    return out
+function thirdDifference(s: Side.Curve): float { return (s.d - s.c * 3.0 + s.b * 3.0 - s.a).length() }
+
+// The control of a side that is a quadratic written as a cubic.
+export function control(s: Side): Vec2? {
+    if s is Curve && thirdDifference(s) <= 0.000001 {
+        return single((s.a + (s.b - s.a) * 1.5 + (s.d + (s.c - s.d) * 1.5)) * 0.5)
+    }
+    return nil
 }
 
-function thirdDifference(a: Pt, b: Pt, c: Pt, d: Pt): float {
-    return size(minus(plus(minus(d, times(c, 3.0)), times(b, 3.0)), a))
-}
-
-export function quadControl(s: Side): Array<Pt> {
-    let out: Array<Pt> = []
-    if !s.curved || thirdDifference(s.a, s.b, s.c, s.d) > 0.000001 { return out }
-    let q = times(plus(plus(s.a, times(minus(s.b, s.a), 1.5)), plus(s.d, times(minus(s.c, s.d), 1.5))), 0.5)
-    # Skia holds binary32 coordinates: this recovers the exact one.
-    out.push(pt(float(f32(q.x)), float(f32(q.y))))
-    return out
-}
-
-# Whether the on-curve point between two quadratics is the implied one, which pathops leaves out.
-export function implied(on: Pt, before: Pt, after: Pt): bool {
+// Whether the point between two quadratics is the middle of their controls.
+export function implied(on: Vec2, before: Vec2, after: Vec2): bool {
     return abs(on.x - (before.x + after.x) * 0.5) < 0.000002 && abs(on.y - (before.y + after.y) * 0.5) < 0.000002
 }
 
-function fits(p0: Pt, p1: Pt, p2: Pt, p3: Pt, depth: int): bool {
-    if size(p2) <= tolerance && size(p1) <= tolerance { return true }
-    let mid = times(plus(plus(p0, times(plus(p1, p2), 3.0)), p3), 0.125)
-    if !(size(mid) <= tolerance) { return false }
-    if depth == 64 { return true }
-    let slope = times(minus(minus(plus(p3, p2), p1), p0), 0.125)
-    return fits(p0, times(plus(p0, p1), 0.5), minus(mid, slope), mid, depth + 1) && fits(mid, plus(mid, slope), times(plus(p2, p3), 0.5), p3, depth + 1)
+function halves(s: Side.Curve): Array<Side.Curve> {
+    let mid = (s.a + (s.b + s.c) * 3.0 + s.d) * 0.125
+    let slope = (s.d + s.c - s.b - s.a) * 0.125
+    return [Curve((s.a + s.b) * 0.5, mid - slope, a: s.a, d: mid), Curve(mid + slope, (s.c + s.d) * 0.5, a: mid, d: s.d)]
 }
 
-function single(a: Pt, b: Pt, c: Pt, d: Pt): Array<Pt> {
-    let none: Array<Pt> = []
-    if !(thirdDifference(a, b, c, d) <= tolerance * 21.0) { return none }
-    let ab = minus(b, a)
-    let cd = minus(d, c)
-    let normal = pt(-ab.y, ab.x)
-    let den = dot(normal, cd)
-    var q = b
-    if den == 0.0 {
-        if !(b.x == c.x && b.y == c.y && (a.x == b.x && a.y == b.y || c.x == d.x && c.y == d.y)) { return none }
-    } else {
-        q = plus(c, times(cd, dot(normal, minus(a, c)) / den))
-    }
-    let c1 = plus(a, times(minus(q, a), 2.0 / 3.0))
-    let c2 = plus(d, times(minus(q, d), 2.0 / 3.0))
-    let zero = pt(0.0, 0.0)
-    if !fits(zero, minus(c1, b), minus(c2, c), zero, 0) { return none }
-    return [q, d]
-}
-
-function errorFactor(n: int): float {
-    let g = float(n - 2) / float(4 * (n - 1))
-    var error = (4.0 / 27.0) * (1.0 + g) * (1.0 + g) * (1.0 + g)
-    if n > 3 {
-        let c = float(n - 3) / float(4 * (n - 1))
-        let w = c / 3.0
-        error = max(error, c + 2.0 * w * sqrt(w))
-    }
-    return error
-}
-
-function halves(p0: Pt, p1: Pt, p2: Pt, p3: Pt): Array<Array<Pt>> {
-    let mid = times(plus(plus(p0, times(plus(p1, p2), 3.0)), p3), 0.125)
-    let slope = times(minus(minus(plus(p3, p2), p1), p0), 0.125)
-    return [[p0, times(plus(p0, p1), 0.5), minus(mid, slope), mid], [mid, plus(mid, slope), times(plus(p2, p3), 0.5), p3]]
-}
-
-function thirds(p0: Pt, p1: Pt, p2: Pt, p3: Pt): Array<Array<Pt>> {
+function thirds(s: Side.Curve): Array<Side.Curve> {
     let k = 1.0 / 27.0
-    let mid1 = times(plus(plus(plus(times(p0, 8.0), times(p1, 12.0)), times(p2, 6.0)), p3), k)
-    let slope1 = times(minus(plus(p3, times(p2, 3.0)), times(p0, 4.0)), k)
-    let mid2 = times(plus(plus(plus(p0, times(p1, 6.0)), times(p2, 12.0)), times(p3, 8.0)), k)
-    let slope2 = times(minus(minus(times(p3, 4.0), times(p1, 3.0)), p0), k)
+    let mid1 = (s.a * 8.0 + s.b * 12.0 + s.c * 6.0 + s.d) * k
+    let slope1 = (s.d + s.c * 3.0 - s.a * 4.0) * k
+    let mid2 = (s.a + s.b * 6.0 + s.c * 12.0 + s.d * 8.0) * k
+    let slope2 = (s.d * 4.0 - s.b * 3.0 - s.a) * k
     return [
-        [p0, over(plus(times(p0, 2.0), p1), 3.0), minus(mid1, slope1), mid1],
-        [mid1, plus(mid1, slope1), minus(mid2, slope2), mid2],
-        [mid2, plus(mid2, slope2), over(plus(p2, times(p3, 2.0)), 3.0), p3],
+        Curve((s.a * 2.0 + s.b) / 3.0, mid1 - slope1, a: s.a, d: mid1),
+        Curve(mid1 + slope1, mid2 - slope2, a: mid1, d: mid2),
+        Curve(mid2 + slope2, (s.c + s.d * 2.0) / 3.0, a: mid2, d: s.d),
     ]
 }
 
-function pieces(p0: Pt, p1: Pt, p2: Pt, p3: Pt, n: int): Array<Array<Pt>> {
-    if n == 2 { return halves(p0, p1, p2, p3) }
-    if n == 3 { return thirds(p0, p1, p2, p3) }
-    let out: Array<Array<Pt>> = []
+// The curve cut in n equal stretches.
+function pieces(s: Side.Curve, n: int): Array<Side.Curve> {
+    if n == 2 { return s.halves() }
+    if n == 3 { return s.thirds() }
+    let out: Array<Side.Curve> = []
     if n == 4 || n == 6 {
-        for h in halves(p0, p1, p2, p3) {
-            var parts = halves(h[0], h[1], h[2], h[3])
-            if n == 6 { parts = thirds(h[0], h[1], h[2], h[3]) }
-            for part in parts { out.push(part) }
+        for half in s.halves() {
+            for part in half.pieces(n / 2) { out.push(part) }
         }
         return out
     }
-    let c = times(minus(p1, p0), 3.0)
-    let b = minus(times(minus(p2, p1), 3.0), c)
-    let d = p0
-    let a = minus(minus(minus(p3, d), c), b)
-    let dt = 1.0 / float(n)
-    let delta2 = dt * dt
-    let delta3 = dt * delta2
-    for i = 0, n - 1 {
-        let t = float(i) * dt
-        let t2 = t * t
-        let a1 = times(a, delta3)
-        let b1 = times(plus(times(times(a, 3.0), t), b), delta2)
-        let c1 = times(plus(plus(times(times(b, 2.0), t), c), times(times(a, 3.0), t2)), dt)
-        let d1 = plus(plus(plus(times(times(a, t), t2), times(b, t2)), times(c, t)), d)
-        let e2 = plus(over(c1, 3.0), d1)
-        let e3 = plus(over(plus(b1, c1), 3.0), e2)
-        let e4 = plus(plus(plus(a1, d1), c1), b1)
-        out.push([d1, e2, e3, e4])
+    let c = (s.b - s.a) * 3.0
+    let b = (s.c - s.b) * 3.0 - c
+    let a = s.d - s.a - c - b
+    let step = 1.0 / n
+    for i in 0..<n {
+        let t = i * step
+        let cubic = a * (step * (step * step))
+        let square = (a * 3.0 * t + b) * (step * step)
+        let linear = (b * 2.0 * t + c + a * 3.0 * (t * t)) * step
+        let start = a * t * (t * t) + b * (t * t) + c * t + s.a
+        let first = linear / 3.0 + start
+        out.push(Curve(first, (square + linear) / 3.0 + first, a: start, d: cubic + start + linear + square))
     }
     return out
 }
 
-function quadratics(a: Pt, b: Pt, c: Pt, d: Pt): Array<Pt> {
-    let one = single(a, b, c, d)
-    if one.len() > 0 { return one }
-    let d3 = thirdDifference(a, b, c, d)
-    var n = 0
-    for i = 2, 100 {
-        if d3 <= tolerance * (float(i * i * i) / errorFactor(i)) {
-            n = i
-            break
-        }
+// Whether a curve stays within the tolerance of the origin.
+function fits(s: Side.Curve, depth: int): bool {
+    if s.c.length() <= tolerance && s.b.length() <= tolerance { return true }
+    let cut = s.halves()
+    if !(cut[0].d.length() <= tolerance) { return false }
+    return depth == 64 || cut[0].fits(depth + 1) && cut[1].fits(depth + 1)
+}
+
+function dot(a: Vec2, b: Vec2): float {
+    let sum = a.dot(b)
+    return abs(sum) < 0.000000000000001 ? 0.0 : sum
+}
+
+// The control of the one quadratic that follows the curve, where its handles meet.
+function whole(s: Side.Curve): Vec2? {
+    if !(thirdDifference(s) <= tolerance * 21.0) { return nil }
+    let into = s.d - s.c
+    let normal = leftOf(s.b - s.a)
+    let den = dot(normal, into)
+    if den == 0.0 && (s.b != s.c || s.a != s.b && s.c != s.d) { return nil }
+    let q = den == 0.0 ? s.b : s.c + into * (dot(normal, s.a - s.c) / den)
+    let b = s.a + (q - s.a) * (2.0 / 3.0)
+    let c = s.d + (q - s.d) * (2.0 / 3.0)
+    let origin = Vec2(0.0, 0.0)
+    return Curve(b - s.b, c - s.c, a: origin, d: origin).fits(0) ? q : nil
+}
+
+function errorFactor(n: int): float {
+    let g = (n - 2.0) / (4 * (n - 1))
+    let error = 4.0 / 27.0 * (1.0 + g) * (1.0 + g) * (1.0 + g)
+    if n <= 3 { return error }
+    let c = (n - 3.0) / (4 * (n - 1))
+    let w = c / 3.0
+    return max(error, c + 2.0 * w * sqrt(w))
+}
+
+// The controls of the quadratics that follow a cubic, as few as the tolerance allows.
+function controls(s: Side.Curve): Array<Vec2> {
+    let one = s.whole()
+    if one != nil { return [one] }
+    let error = thirdDifference(s)
+    var n = 2
+    while error > tolerance * (1.0 * (n * n * n) / errorFactor(n)) { n++ }
+    let out: Array<Vec2> = []
+    for i, part in s.pieces(n).indexed() {
+        let first = part.a + (part.b - part.a) * 1.5
+        let last = part.d + (part.c - part.d) * 1.5
+        out.push(first + (last - first) * (1.0 * i / (n - 1.0)))
     }
-    let out: Array<Pt> = []
-    if n == 0 { return out }
-    let parts = pieces(a, b, c, d, n)
-    for i = 0, n - 1 {
-        let s = parts[i]
-        let first = plus(s[0], times(minus(s[1], s[0]), 1.5))
-        let last = plus(s[3], times(minus(s[2], s[3]), 1.5))
-        out.push(plus(first, times(minus(last, first), float(i) / float(n - 1))))
-    }
-    out.push(d)
     return out
 }
 
-# A half that arrives as 42.49999999999998 is still a half: it rounds up.
-function round(v: float): int { return int(floor(v + 0.5 + 0.000001)) }
+// A half that arrives as 42.49999999999998 is still a half: it rounds up.
+function rounded(v: float): int { return int(floor(v + 0.5 + 0.000001)) }
 
-export function emptyGlyph(): Glyph { return Glyph(xs: [], ys: [], onCurve: [], ends: []) }
+function point(v: Vec2, on: bool): Point { return Point(rounded(v.x), rounded(v.y), on) }
 
-function contourInto(g: Glyph, points: Array<Pt>, onCurve: Array<bool>) {
-    let n = points.len()
-    if n <= 1 { return }
-    var last = n - 1
-    if points[0].x == points[last].x && points[0].y == points[last].y { last = last - 1 }
-    for i = 0, last {
-        g.xs.push(round(points[i].x))
-        g.ys.push(round(points[i].y))
-        g.onCurve.push(onCurve[i])
-    }
-    g.ends.push(g.xs.len() - 1)
-}
-
-function spread(ring: Array<Side>): float {
-    let b = bounds(Path(rings: [ring]))
-    return (b.x1 - b.x0) * (b.y1 - b.y0)
-}
-
-# Largest ring first, each from its rightmost point: ttfautohint pairs stems in the order it meets them,
-# and with any other start a sign and its mirror, ← and →, can get bars of different weights.
-function settled(p: Path): Array<Array<Side>> {
-    let out: Array<Array<Side>> = []
-    for ring in p.rings {
-        let n = ring.len()
-        if n == 0 { continue }
+// Largest contour first, each from its rightmost point: ttfautohint pairs stems in the order it meets them,
+// and with any other start a sign and its mirror, ← and →, can get bars of different weights.
+function settled(p: Path): Path {
+    let out: Path = []
+    for contour in p {
         var first = 0
-        for i = 1, n - 1 {
-            let a = ring[i].a
-            let b = ring[first].a
-            if round(a.x) > round(b.x) || round(a.x) == round(b.x) && round(a.y) > round(b.y) { first = i }
+        for i, s in contour.indexed() {
+            let a = point(s.a, true)
+            let b = point(contour[first].a, true)
+            if a.x > b.x || a.x == b.x && a.y > b.y { first = i }
         }
-        let turned: Array<Side> = []
-        for i = 0, n - 1 { turned.push(ring[(first + i) % n]) }
+        let turned: Contour = []
+        for i in 0..<contour.length() { turned.push(contour[(first + i) % contour.length()]) }
         out.push(turned)
-        var j = out.len() - 1
-        while j > 0 && spread(out[j - 1]) < spread(out[j]) {
-            let larger = out[j]
-            out[j] = out[j - 1]
-            out[j - 1] = larger
-            j = j - 1
-        }
     }
-    return out
+    return out.sortedBy(function(c: Contour): float { return -[c].bounds().width() * [c].bounds().height() })
 }
 
-export function glyph(p: Path): Glyph {
-    let out = emptyGlyph()
-    for ring in settled(p) {
-        let points: Array<Pt> = [ring[0].a]
-        let onCurve: Array<bool> = [true]
-        var before: Array<Pt> = []
-        for s in ring {
-            let q = quadControl(s)
-            if q.len() > 0 {
-                if before.len() > 0 && implied(s.a, before[0], q[0]) {
-                    points.pop()
-                    onCurve.pop()
-                }
-                points.push(q[0])
-                onCurve.push(false)
-                points.push(s.d)
-                onCurve.push(true)
-            } else if s.curved {
-                let added = quadratics(s.a, s.b, s.c, s.d)
-                for i = 0, added.len() - 1 {
-                    points.push(added[i])
-                    onCurve.push(i == added.len() - 1)
-                }
-            } else {
-                points.push(s.d)
-                onCurve.push(true)
+export function outline(p: Path): Outline {
+    let out: Outline = []
+    for contour in p.settled() {
+        let points: Array<Point> = []
+        var before: Vec2? = nil
+        for s in contour {
+            let q = s.control()
+            if before == nil || q == nil || !implied(s.a, before, q) { points.push(point(s.a, true)) }
+            if q != nil {
+                points.push(point(q, false))
+            } else if s is Curve {
+                for c in s.controls() { points.push(point(c, false)) }
             }
             before = q
         }
-        contourInto(out, points, onCurve)
+        out.push(points)
     }
-    return out
-}
-
-# The missing glyph: a frame, in the order pathops leaves the difference of two rectangles.
-export function notdef(stem: float, cap: float): Glyph {
-    let out = emptyGlyph()
-    let square: Array<bool> = [true, true, true, true]
-    contourInto(out, [pt(540.0, 0.0), pt(540.0, cap), pt(60.0, cap), pt(60.0, 0.0)], square)
-    contourInto(out, [pt(540.0 - stem, stem), pt(60.0 + stem, stem), pt(60.0 + stem, cap - stem), pt(540.0 - stem, cap - stem)], square)
     return out
 }

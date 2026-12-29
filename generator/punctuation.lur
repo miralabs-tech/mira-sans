@@ -1,0 +1,130 @@
+// Punctuation: every dot, comma and quote comes from the logo's detached piece.
+import { max } from "std:math"
+import { Level, Logo } from "./logo"
+import { union, within, without } from "./ops"
+import { Contour, Path, Side, Vertex, atLeft, mirror, move, polygon, rect } from "./path"
+import { Pen, cutFoot, endLeft, flush, halfBar, halfStem, line, over, piece, pieceHeight, shard, slit, span } from "./pen"
+import { Arc, stroke } from "./stroke"
+
+// Brackets go a little over the ascenders and under the descenders.
+let top = Level.ascender + 24.0
+let low = Level.descender + 24.0
+let middle = (top + low) / 2.0
+
+export function paren(p: Pen): Path {
+    let a = p.halfStem()
+    let x = 0.18 * 720.0 + p.stem - a
+    return [Vertex(x, top), Vertex(a - 62.0, middle, Arc.largest), Vertex(x, low)].stroke(p.stem * 0.92, 1.0)
+}
+
+export function bracket(p: Pen): Path {
+    let wide = 150.0 + p.stem
+    let bar = p.halfBar() * 1.8
+    return union([rect(0.0, low, p.stem * 0.94, top), rect(0.0, low, wide, low + bar), rect(0.0, top - bar, wide, top)])
+}
+
+export function brace(p: Pen): Path {
+    let x = 92.0 + p.halfStem()
+    let wide = x + 118.0 + p.halfStem()
+    let k = p.stem * 0.92
+    let up = top - k / 2.0 * p.contrast
+    let down = low + k / 2.0 * p.contrast
+    return union([
+        [Vertex(wide, up), Vertex(x, up, 70.0), Vertex(x, middle, 90.0), Vertex(0.0, middle)].stroke(k, p.contrast),
+        [Vertex(wide, down), Vertex(x, down, 70.0), Vertex(x, middle, 90.0), Vertex(0.0, middle)].stroke(k, p.contrast),
+    ])
+}
+
+// A dot overshoots the baseline by a quarter of a stem at its foot.
+function dotFoot(p: Pen): float { return -0.25 * p.stem }
+
+export function dotWidth(p: Pen): float { return 1.2 * p.stem + 5.6 }
+
+export function dotHeight(p: Pen): float { return 0.9 * p.stem + 11.2 }
+
+// Where the high dot of the colon starts.
+export function highDot(p: Pen): float { return Level.x + 0.10 * p.stem - p.dotHeight() - Logo.slope * p.dotWidth() }
+
+export function dotAt(p: Pen, y: float): Path { return shard(p.dotWidth(), p.dotHeight()).move(0.0, y) }
+
+export function period(p: Pen): Path { return p.dotAt(p.dotFoot()) }
+
+function disc(cx: float, cy: float, r: float): Path {
+    return polygon([Vertex(cx - r, cy - r, r), Vertex(cx + r, cy - r, r), Vertex(cx + r, cy + r, r), Vertex(cx - r, cy + r, r)])
+}
+
+// The whole dot, and a horn under its right half: two true arcs that leave it upright, stopped by the logo's cut as the arm
+// of the r is.
+export function comma(p: Pen): Path {
+    let w = p.dotWidth()
+    let foot = p.dotFoot()
+    let outer = foot + Logo.slope * w - 0.25 * p.stem
+    let x = 0.44 * w
+    let inner = foot + Logo.slope * x
+    let tipX = 0.12 * p.stem
+    let tipY = foot - 0.6 * p.stem - 56.0
+    let r1 = ((w - tipX) * (w - tipX) + (outer - tipY) * (outer - tipY)) / (2.0 * (w - tipX))
+    let r2 = ((x - tipX) * (x - tipX) + (inner - tipY) * (inner - tipY)) / (2.0 * (x - tipX))
+    let hook = union([rect(x, outer, w, foot + Logo.slope * w), disc(w - r1, outer, r1).within(rect(x - 900.0, tipY - 9.0, w, outer))])
+    let horn = hook.without(disc(x - r2, inner, r2)).without(rect(x - 1900.0, tipY - 99.0, x - r2, outer + 99.0))
+    return union([p.period(), horn]).within(over(tipX, tipY + 0.16 * p.stem + 8.0))
+}
+
+export function exclamation(p: Pen): Path {
+    let foot = p.dotFoot() + p.pieceHeight() + p.slit()
+    return union([p.piece().move(0.0, p.dotFoot()), rect(0.0, -200.0, p.stem, Level.cap).cutFoot(0.0, p.stem, foot)])
+}
+
+export function question(p: Pen): Path {
+    let wide = p.span(2.0, 2.25)
+    let a = p.halfStem()
+    let h = p.halfBar()
+    let cx = wide / 2.0
+    let r = cx - a
+    let crown = Level.cap - h
+    let foot = p.dotFoot() + p.pieceHeight() + p.slit()
+    let y = max(3.0 * Logo.unit, foot + Logo.slope * p.stem + h + 26.0)
+    let q = p.flush(cx)
+    let hook = p.line([Vertex(cx, crown), Vertex(wide - a, crown, r), Vertex(wide - a, y, r), Vertex(cx, y), Vertex(cx, -200.0)])
+    return union([hook.cutFoot(cx - a, cx + a, foot), p.endLeft(cx - q, crown, q, cx + 2.0), p.piece().move(cx - a, p.dotFoot())])
+}
+
+// Between the upright tick and the acute: the left flank of the one, the slanted top of the other, and a right flank that
+// leans to a foot on the logo's cut.
+export function apostrophe(p: Pen): Path {
+    let w = p.dotWidth()
+    let foot = 0.42 * w
+    let top = Level.cap + 26.0
+    let low = top - (93.0 + 1.475 * p.stem)
+    return polygon([Vertex(0.0, low), Vertex(foot, low + Logo.slope * foot), Vertex(w, top), Vertex(0.0, top - Logo.slope * w)])
+}
+
+// One tick of the straight double quote.
+export function tick(p: Pen): Path {
+    let w = p.dotWidth() * 0.88
+    let y = Level.cap - 0.95 * p.stem - 128.0
+    return polygon([Vertex(0.0, y), Vertex(w, y + Logo.slope * w), Vertex(w, Level.cap + 14.0), Vertex(0.0, Level.cap + 14.0)])
+}
+
+export function highQuote(p: Pen): Path {
+    let w = p.dotWidth() * 0.94
+    let high = 1.05 * p.stem + 62.0
+    return shard(w, high).move(0.0, Level.cap + 26.0 - high - Logo.slope * w)
+}
+
+export function openQuote(p: Pen): Path { return p.highQuote().mirror(p.dotWidth() * 0.94) }
+
+export function lowQuote(p: Pen): Path {
+    let tail = 0.84 * p.stem + 14.0
+    return shard(p.dotWidth(), p.dotHeight() + tail).move(0.0, p.dotFoot() - tail)
+}
+
+function chevron(p: Pen, w: float, y0: float, y1: float): Path {
+    let m = (y0 + y1) / 2.0
+    let k = (y1 - y0) / 2.0 / w
+    return [Vertex(3.0 * w, m + 3.0 * w * k), Vertex(0.0, m), Vertex(3.0 * w, m - 3.0 * w * k)].stroke(p.stem * 0.92, 1.0).within(rect(-300.0, y0, 4.0 * w, y1)).atLeft()
+}
+
+export function guillemet(p: Pen): Path { return p.chevron(0.225 * 720.0, 0.115 * Level.x, 0.885 * Level.x) }
+
+export function guillemets(p: Pen): Path { return union([p.guillemet(), p.guillemet().move(0.165 * 720.0 + p.stem, 0.0)]) }

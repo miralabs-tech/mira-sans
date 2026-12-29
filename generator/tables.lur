@@ -1,633 +1,503 @@
+// The tables of a TrueType font and the file that holds them.
+import { abs, max, min } from "std:math"
 import { exit } from "std:os"
-import { Glyph } from "./outline"
-import { macNames, unicodeRanges } from "./data"
+import { Block, macNames, unicodeBlocks } from "./data"
+import { Outline, Point } from "./outline"
+import { Writer } from "./writer"
 
-export type Label(id: int, text: string, mac: bool)
+export type Glyph(name: string, advance: int, outline: Outline)
+
+// A character and the number of its glyph.
+export type Character(code: int, glyph: int)
+
 export type Kern(left: int, right: int, value: int)
-export type Swap(src: int, dst: int)
 
+// A substitution of one glyph by another.
+export type Swap(before: int, after: int)
+
+// `characters`, `kerns` and the swaps are sorted.
 export type Face(
-    names: Array<string>,
-    glyphs: Array<Glyph>,
-    advances: Array<int>,
-    codes: Array<int>,
-    ids: Array<int>,
-    labels: Array<Label>,
-    kerns: Array<Kern>,
-    stylistic: Array<Swap>,
-    stylisticName: int,
-    zeros: Array<Swap>,
-    revision: int,
-    time: int,
+    family: string,
+    style: string,
     weight: int,
-    macStyle: int,
-    selection: int,
-    ascent: int,
-    descent: int,
-    winAscent: int,
-    winDescent: int,
-    xHeight: int,
-    capHeight: int,
-    strikeSize: int,
-    strikePosition: int,
-    underlinePosition: int,
-    underlineThickness: int,
-    vendor: string,
+    stem: int,
+    glyphs: Array<Glyph>,
+    characters: Array<Character>,
+    kerns: Array<Kern>,
+    alternates: Array<Swap>,
+    alternateName: string,
+    zeros: Array<Swap>,
+    time: int,
 )
 
-type Box(x0: int, y0: int, x1: int, y1: int)
+type Extent(x0: int, y0: int, x1: int, y1: int)
 
-function put1(b: Bytes, v: int) { b.push(v & 255) }
-function put2(b: Bytes, v: int) {
-    put1(b, v >> 8)
-    put1(b, v)
-}
-function put4(b: Bytes, v: int) {
-    put2(b, v >> 16)
-    put2(b, v)
-}
-function put8(b: Bytes, v: int) {
-    put4(b, v >> 32)
-    put4(b, v)
-}
-function set2(b: Bytes, at: int, v: int) {
-    b[at] = (v >> 8) & 255
-    b[at + 1] = v & 255
-}
-function set4(b: Bytes, at: int, v: int) {
-    set2(b, at, v >> 16)
-    set2(b, at + 2, v)
+type Table(tag: string, data: Writer)
+
+// The number of the first name a font defines for itself.
+let ownName = 256
+
+function stop(text: string) {
+    print(text)
+    exit(1)
 }
 
-function boxOf(g: Glyph): Box {
-    if g.ends.len() == 0 { return Box(x0: 0, y0: 0, x1: 0, y1: 0) }
-    var x0 = g.xs[0]
-    var y0 = g.ys[0]
-    var x1 = x0
-    var y1 = y0
-    for i = 0, g.xs.len() - 1 {
-        if g.xs[i] < x0 { x0 = g.xs[i] }
-        if g.ys[i] < y0 { y0 = g.ys[i] }
-        if g.xs[i] > x1 { x1 = g.xs[i] }
-        if g.ys[i] > y1 { y1 = g.ys[i] }
+// The box of the points; nil for an empty glyph.
+function extent(g: Glyph): Extent? {
+    if g.outline.length() == 0 { return nil }
+    let first = g.outline[0][0]
+    let box = Extent(first.x, first.y, first.x, first.y)
+    for contour in g.outline {
+        for p in contour {
+            box.x0 = min(box.x0, p.x)
+            box.y0 = min(box.y0, p.y)
+            box.x1 = max(box.x1, p.x)
+            box.y1 = max(box.y1, p.y)
+        }
     }
-    return Box(x0: x0, y0: y0, x1: x1, y1: y1)
+    return box
 }
 
-function glyphBytes(g: Glyph): Bytes {
-    let b = bytes(0)
-    if g.ends.len() == 0 { return b }
-    put2(b, g.ends.len())
-    let box = boxOf(g)
-    put2(b, box.x0)
-    put2(b, box.y0)
-    put2(b, box.x1)
-    put2(b, box.y1)
-    for e in g.ends { put2(b, e) }
-    put2(b, 0)
-    let flags = bytes(0)
-    let xs = bytes(0)
-    let ys = bytes(0)
+function with(a: Extent, b: Extent): Extent { return Extent(min(a.x0, b.x0), min(a.y0, b.y0), max(a.x1, b.x1), max(a.y1, b.y1)) }
+
+// Writes a move along one axis and gives its flags: `short` for one byte, `same` for no move, or for a short one upwards.
+function delta(w: Writer, d: int, short: int, same: int): int {
+    if d == 0 { return same }
+    if abs(d) > 255 {
+        w.u16(d)
+        return 0
+    }
+    w.u8(abs(d))
+    return d > 0 ? short | same : short
+}
+
+function writeGlyph(w: Writer, g: Glyph) {
+    let box = g.extent()
+    if box == nil { return }
+    w.words([g.outline.length(), box.x0, box.y0, box.x1, box.y1])
+    let flags: Array<int> = []
+    let xs = Writer()
+    let ys = Writer()
     var x = 0
     var y = 0
-    for i = 0, g.xs.len() - 1 {
-        var flag = 0
-        if g.onCurve[i] { flag = 1 }
-        let dx = g.xs[i] - x
-        let dy = g.ys[i] - y
-        x = g.xs[i]
-        y = g.ys[i]
-        if dx == 0 {
-            flag = flag | 0x10
-        } else if dx >= -255 && dx <= 255 {
-            flag = flag | 0x02
-            if dx > 0 { flag = flag | 0x10 }
-            var size = dx
-            if size < 0 { size = -size }
-            put1(xs, size)
-        } else {
-            put2(xs, dx)
+    var last = -1
+    for contour in g.outline {
+        for p in contour {
+            flags.push((p.on ? 0x01 : 0) | xs.delta(p.x - x, 0x02, 0x10) | ys.delta(p.y - y, 0x04, 0x20))
+            x = p.x
+            y = p.y
         }
-        if dy == 0 {
-            flag = flag | 0x20
-        } else if dy >= -255 && dy <= 255 {
-            flag = flag | 0x04
-            if dy > 0 { flag = flag | 0x20 }
-            var size = dy
-            if size < 0 { size = -size }
-            put1(ys, size)
-        } else {
-            put2(ys, dy)
-        }
-        put1(flags, flag)
+        last += contour.length()
+        w.u16(last)
     }
+    w.u16(0)
     var i = 0
-    while i < flags.len() {
-        var run = 0
-        while run < 255 && i + run + 1 < flags.len() && flags[i + run + 1] == flags[i] { run = run + 1 }
-        if run > 1 {
-            put1(b, flags[i] | 0x08)
-            put1(b, run)
+    while i < flags.length() {
+        var again = 0
+        while again < 255 && i + again + 1 < flags.length() && flags[i + again + 1] == flags[i] { again++ }
+        if again > 1 {
+            w.u8(flags[i] | 0x08)
+            w.u8(again)
         } else {
-            for k = 0, run { put1(b, flags[i]) }
+            for k in 0..<again + 1 { w.u8(flags[i]) }
         }
-        i = i + run + 1
+        i += again + 1
     }
-    b.append(xs)
-    b.append(ys)
-    if b.len() % 2 != 0 { put1(b, 0) }
-    return b
+    w.append(xs)
+    w.append(ys)
+    w.pad(2)
 }
 
-function hhea(f: Face, long: int): Bytes {
-    var most = 0
-    var lsb = 1000000
-    var rsb = 1000000
-    var extent = -1000000
-    for i = 0, f.glyphs.len() - 1 {
-        if f.advances[i] > most { most = f.advances[i] }
-        if f.glyphs[i].ends.len() == 0 { continue }
-        let box = boxOf(f.glyphs[i])
-        if box.x0 < lsb { lsb = box.x0 }
-        if f.advances[i] - box.x1 < rsb { rsb = f.advances[i] - box.x1 }
-        if box.x1 > extent { extent = box.x1 }
-    }
-    let b = bytes(0)
-    put4(b, 0x00010000)
-    put2(b, f.ascent)
-    put2(b, f.descent)
-    put2(b, 0)
-    put2(b, most)
-    put2(b, lsb)
-    put2(b, rsb)
-    put2(b, extent)
-    put2(b, 1)
-    for i = 0, 6 { put2(b, 0) }
-    put2(b, long)
-    return b
-}
-
-function head(f: Face, longLoca: bool): Bytes {
-    var x0 = 1000000
-    var y0 = 1000000
-    var x1 = -1000000
-    var y1 = -1000000
+function hhea(f: Face): Writer {
+    let first = f.glyphs[0]
+    // The missing glyph comes first and is never empty.
+    var all = first.extent() ?? Extent(0, 0, 0, 0)
+    var widest = first.advance
+    var right = first.advance - all.x1
     for g in f.glyphs {
-        if g.ends.len() == 0 { continue }
-        let box = boxOf(g)
-        if box.x0 < x0 { x0 = box.x0 }
-        if box.y0 < y0 { y0 = box.y0 }
-        if box.x1 > x1 { x1 = box.x1 }
-        if box.y1 > y1 { y1 = box.y1 }
+        widest = max(widest, g.advance)
+        let box = g.extent()
+        if box != nil {
+            all = all.with(box)
+            right = min(right, g.advance - box.x1)
+        }
     }
-    let b = bytes(0)
-    put4(b, 0x00010000)
-    put4(b, f.revision)
-    put4(b, 0)
-    put4(b, 0x5F0F3CF5)
-    put2(b, 3)
-    put2(b, 1000)
-    put8(b, f.time)
-    put8(b, f.time)
-    put2(b, x0)
-    put2(b, y0)
-    put2(b, x1)
-    put2(b, y1)
-    put2(b, f.macStyle)
-    put2(b, 3)
-    put2(b, 2)
-    var format = 0
-    if longLoca { format = 1 }
-    put2(b, format)
-    put2(b, 0)
-    return b
+    let w = Writer()
+    w.u32(0x00010000)
+    w.words([960, -240, 0, widest, all.x0, right, all.x1, 1])
+    w.words([0, 0, 0, 0, 0, 0, 0, f.longMetrics()])
+    return w
 }
 
-function maxp(f: Face): Bytes {
+function head(f: Face, longLoca: bool): Writer {
+    var all = f.glyphs[0].extent() ?? Extent(0, 0, 0, 0)
+    for g in f.glyphs {
+        let box = g.extent()
+        if box != nil { all = all.with(box) }
+    }
+    let bold = f.style == "Bold"
+    let w = Writer()
+    w.u32(0x00010000)
+    // Version 0.100, in sixteenths of bits.
+    w.u32(6554)
+    w.u32(0)
+    w.u32(0x5F0F3CF5)
+    w.words([3, 1000])
+    w.u64(f.time)
+    w.u64(f.time)
+    w.words([all.x0, all.y0, all.x1, all.y1, bold ? 1 : 0, 3, 2, longLoca ? 1 : 0, 0])
+    return w
+}
+
+function maxp(f: Face): Writer {
     var points = 0
     var contours = 0
     for g in f.glyphs {
-        if g.xs.len() > points { points = g.xs.len() }
-        if g.ends.len() > contours { contours = g.ends.len() }
+        var count = 0
+        for contour in g.outline { count += contour.length() }
+        points = max(points, count)
+        contours = max(contours, g.outline.length())
     }
-    let b = bytes(0)
-    put4(b, 0x00010000)
-    put2(b, f.glyphs.len())
-    put2(b, points)
-    put2(b, contours)
-    put2(b, 0)
-    put2(b, 0)
-    put2(b, 2)
-    for i = 0, 7 { put2(b, 0) }
-    return b
+    let w = Writer()
+    w.u32(0x00010000)
+    w.words([f.glyphs.length(), points, contours, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0])
+    return w
 }
 
-function ranges(codes: Array<int>): Array<int> {
-    let words: Array<int> = [0, 0, 0, 0]
-    for entry in unicodeRanges().split(" ") {
-        let parts = entry.split(":")
-        let ends = parts[1].split("-")
-        let bit = parts[0].toInt() ?? 0
-        let first = hex(ends[0])
-        let last = hex(ends[1])
-        for c in codes {
-            if c >= first && c <= last {
-                words[bit / 32] = words[bit / 32] | (1 << (bit % 32))
+// One bit for each block of Unicode the font enters.
+function unicodeBits(characters: Array<Character>): Array<int> {
+    let words = [0, 0, 0, 0]
+    for block in unicodeBlocks() {
+        for c in characters {
+            if c.code >= block.first && c.code <= block.last {
+                words[block.bit / 32] |= 1 << (block.bit % 32)
                 break
             }
-        }
-    }
-    for c in codes {
-        if c > 0xFFFF {
-            words[1] = words[1] | (1 << 25)
-            break
         }
     }
     return words
 }
 
-export function hex(s: string): int {
-    var v = 0
-    for c in s.codes() {
-        var d = c - 48
-        if c >= 65 { d = c - 55 }
-        v = v * 16 + d
-    }
-    return v
-}
-
-function os2(f: Face): Bytes {
+function os2(f: Face): Writer {
     var sum = 0
     var count = 0
-    for a in f.advances {
-        if a > 0 {
-            sum = sum + a
-            count = count + 1
+    for g in f.glyphs {
+        if g.advance > 0 {
+            sum += g.advance
+            count++
         }
     }
-    let b = bytes(0)
-    put2(b, 4)
-    put2(b, (2 * sum + count) / (2 * count))
-    put2(b, f.weight)
-    put2(b, 5)
-    put2(b, 0)
-    for i = 0, 7 { put2(b, 0) }
-    put2(b, f.strikeSize)
-    put2(b, f.strikePosition)
-    put2(b, 0)
-    for i = 0, 9 { put1(b, 0) }
-    for word in ranges(f.codes) { put4(b, word) }
-    b.append(f.vendor.toBytes())
-    put2(b, f.selection)
-    var first = f.codes[0]
-    var last = f.codes[f.codes.len() - 1]
-    if first > 0xFFFF { first = 0xFFFF }
-    if last > 0xFFFF { last = 0xFFFF }
-    put2(b, first)
-    put2(b, last)
-    put2(b, f.ascent)
-    put2(b, f.descent)
-    put2(b, 0)
-    put2(b, f.winAscent)
-    put2(b, f.winDescent)
-    put4(b, 0)
-    put4(b, 0)
-    put2(b, f.xHeight)
-    put2(b, f.capHeight)
-    put2(b, 0)
-    put2(b, 32)
-    var context = 0
-    if f.stylistic.len() > 0 || f.zeros.len() > 0 { context = 1 }
-    if f.kerns.len() > 0 { context = 2 }
-    put2(b, context)
-    return b
+    let context = f.kerns.length() > 0 ? 2 : 1
+    let w = Writer()
+    w.words([4, (2 * sum + count) / (2 * count), f.weight, 5, 0])
+    w.words([0, 0, 0, 0, 0, 0, 0, 0, f.stem, 300, 0])
+    for i in 0..<10 { w.u8(0) }
+    for word in f.characters.unicodeBits() { w.u32(word) }
+    w.tag("MIRA")
+    w.u16(f.style == "Bold" ? 0xA0 : 0xC0)
+    w.words([f.characters[0].code, f.characters[f.characters.length() - 1].code])
+    w.words([960, -240, 0, 1120, 270])
+    w.u32(0)
+    w.u32(0)
+    w.words([532, 728, 0, 32, context])
+    return w
 }
 
+// Glyphs of one width at the end of the font share its last number.
 function longMetrics(f: Face): int {
-    var n = f.advances.len()
-    while n > 1 && f.advances[n - 1] == f.advances[n - 2] { n = n - 1 }
+    var n = f.glyphs.length()
+    while n > 1 && f.glyphs[n - 1].advance == f.glyphs[n - 2].advance { n-- }
     return n
 }
 
-function hmtx(f: Face): Bytes {
-    let b = bytes(0)
-    let long = longMetrics(f)
-    for i = 0, f.advances.len() - 1 {
-        if i < long { put2(b, f.advances[i]) }
-        put2(b, boxOf(f.glyphs[i]).x0)
+function hmtx(f: Face): Writer {
+    let w = Writer()
+    let long = f.longMetrics()
+    for i, g in f.glyphs.indexed() {
+        if i < long { w.u16(g.advance) }
+        w.u16(g.extent()?.x0 ?? 0)
     }
-    return b
+    return w
 }
 
-function searchFields(b: Bytes, n: int, unit: int) {
+// What a reader needs to search n records of a size by halves.
+function searchFields(w: Writer, n: int, size: int) {
     var power = 1
     var log = 0
     while power * 2 <= n {
-        power = power * 2
-        log = log + 1
+        power *= 2
+        log++
     }
-    put2(b, power * unit)
-    put2(b, log)
-    put2(b, n * unit - power * unit)
+    w.words([power * size, log, (n - power) * size])
 }
 
-function cmap(f: Face): Bytes {
-    let first: Array<int> = []
-    let last: Array<int> = []
-    let delta: Array<int> = []
-    for i = 0, f.codes.len() - 1 {
-        let c = f.codes[i]
-        if c >= 0xFFFF {
-            print("cmap: characters beyond the basic plane are not supported")
-            exit(1)
-        }
-        let d = f.ids[i] - c
-        let n = first.len()
-        if n > 0 && last[n - 1] == c - 1 && delta[n - 1] == d {
-            last[n - 1] = c
+// Characters that follow each other as their glyphs do.
+type Segment(first: int, last: int, delta: int)
+
+function cmap(f: Face): Writer {
+    let segments: Array<Segment> = []
+    for c in f.characters {
+        if c.code >= 0xFFFF { stop("cmap: characters beyond the basic plane are not supported") }
+        let last = segments.get(segments.length() - 1)
+        if last != nil && last.last == c.code - 1 && last.delta == c.glyph - c.code {
+            last.last = c.code
         } else {
-            first.push(c)
-            last.push(c)
-            delta.push(d)
+            segments.push(Segment(c.code, c.code, c.glyph - c.code))
         }
     }
-    first.push(0xFFFF)
-    last.push(0xFFFF)
-    delta.push(1)
-    let n = first.len()
-    let sub = bytes(0)
-    put2(sub, 4)
-    put2(sub, 16 + 8 * n)
-    put2(sub, 0)
-    put2(sub, 2 * n)
-    searchFields(sub, n, 2)
-    for c in last { put2(sub, c) }
-    put2(sub, 0)
-    for c in first { put2(sub, c) }
-    for d in delta { put2(sub, d) }
-    for i = 0, n - 1 { put2(sub, 0) }
-    let b = bytes(0)
-    put2(b, 0)
-    put2(b, 2)
-    put2(b, 0)
-    put2(b, 3)
-    put4(b, 20)
-    put2(b, 3)
-    put2(b, 1)
-    put4(b, 20)
-    b.append(sub)
-    return b
+    segments.push(Segment(0xFFFF, 0xFFFF, 1))
+    let n = segments.length()
+    let w = Writer()
+    w.words([0, 2, 0, 3])
+    w.u32(20)
+    w.words([3, 1])
+    w.u32(20)
+    w.words([4, 16 + 8 * n, 0, 2 * n])
+    w.searchFields(n, 2)
+    for s in segments { w.u16(s.last) }
+    w.u16(0)
+    for s in segments { w.u16(s.first) }
+    for s in segments { w.u16(s.delta) }
+    for s in segments { w.u16(0) }
+    return w
 }
 
-function name(f: Face): Bytes {
-    let records = bytes(0)
-    let strings = bytes(0)
-    var count = 0
-    for platform in [1, 3] {
-        for label in f.labels {
-            if platform == 1 && !label.mac { continue }
-            let text = bytes(0)
-            for c in label.text.codes() {
-                if c > 0xFFFF || platform == 1 && c > 127 {
-                    print("name: unsupported character in " .. label.text)
-                    exit(1)
-                }
-                if platform == 1 { put1(text, c) } else { put2(text, c) }
-            }
-            put2(records, platform)
-            if platform == 1 {
-                put2(records, 0)
-                put2(records, 0)
-            } else {
-                put2(records, 1)
-                put2(records, 0x409)
-            }
-            put2(records, label.id)
-            put2(records, text.len())
-            put2(records, strings.len())
-            strings.append(text)
-            count = count + 1
-        }
+type Label(id: int, text: string)
+
+function labels(f: Face): Array<Label> {
+    let full = f.family .. " " .. f.style
+    // Old programs know four styles in a family: any other is a family of its own.
+    let plain = f.style == "Regular" || f.style == "Bold"
+    return [
+        Label(0, "Copyright 2026 The Mira Sans Project Authors (https://github.com/miralabs-tech/mira-sans)"),
+        Label(1, plain ? f.family : full),
+        Label(2, plain ? f.style : "Regular"),
+        Label(3, "0.100;" .. full),
+        Label(4, full),
+        Label(5, "Version 0.100"),
+        Label(6, f.family.split(" ").join("") .. "-" .. f.style),
+        Label(8, "miralabs-tech"),
+        Label(11, "https://www.miralabs.tech"),
+        Label(13, "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org"),
+        Label(14, "https://openfontlicense.org"),
+        Label(16, f.family),
+        Label(17, f.style),
+    ]
+}
+
+function name(f: Face): Writer {
+    let labels = f.labels()
+    let count = 2 * labels.length() + 1
+    let records = Writer()
+    let strings = Writer()
+    for label in labels {
+        if label.text.byteLen() != label.text.length() { stop("name: only plain letters in " .. label.text) }
+        records.words([1, 0, 0, label.id, label.text.length(), strings.size()])
+        strings.tag(label.text)
     }
-    let b = bytes(0)
-    put2(b, 0)
-    put2(b, count)
-    put2(b, 6 + 12 * count)
-    b.append(records)
-    b.append(strings)
-    return b
+    labels.push(Label(ownName, f.alternateName))
+    for label in labels {
+        records.words([3, 1, 0x409, label.id, 2 * label.text.length(), strings.size()])
+        strings.words(label.text.codes())
+    }
+    let w = Writer()
+    w.words([0, count, 6 + 12 * count])
+    w.append(records)
+    w.append(strings)
+    return w
 }
 
-function post(f: Face): Bytes {
+function post(f: Face): Writer {
     let standard: HashMap<string, int> = {}
-    let list = macNames().split(" ")
-    for i = 0, list.len() - 1 { standard[list[i]] = i }
-    let b = bytes(0)
-    put4(b, 0x00020000)
-    put4(b, 0)
-    put2(b, f.underlinePosition)
-    put2(b, f.underlineThickness)
-    for i = 0, 4 { put4(b, 0) }
-    put2(b, f.names.len())
-    let extra = bytes(0)
+    for i, name in macNames().indexed() { standard[name] = i }
+    let w = Writer()
+    w.u32(0x00020000)
+    w.u32(0)
+    w.words([-110, f.stem])
+    for i in 0..<5 { w.u32(0) }
+    w.u16(f.glyphs.length())
+    let own = Writer()
     var added = 0
-    for n in f.names {
-        let known = standard.get(n) ?? -1
-        if known >= 0 {
-            put2(b, known)
+    for g in f.glyphs {
+        let known = standard.get(g.name)
+        if known != nil {
+            w.u16(known)
         } else {
-            put2(b, 258 + added)
-            added = added + 1
-            put1(extra, n.byteLen())
-            extra.append(n.toBytes())
+            w.u16(258 + added)
+            added++
+            own.u8(g.name.byteLen())
+            own.tag(g.name)
         }
     }
-    b.append(extra)
-    return b
+    w.append(own)
+    return w
 }
 
-function short(b: Bytes, v: int) {
-    if v > 0xFFFF {
-        print("layout: an offset does not fit in 16 bits")
-        exit(1)
-    }
-    put2(b, v)
+// A distance inside a layout table.
+function offset(w: Writer, v: int) {
+    if v > 0xFFFF { stop("layout: an offset does not fit in 16 bits") }
+    w.u16(v)
 }
 
-function coverage(glyphs: Array<int>): Bytes {
-    let b = bytes(0)
-    put2(b, 1)
-    put2(b, glyphs.len())
-    for g in glyphs { put2(b, g) }
-    return b
+function coverage(glyphs: Array<int>): Writer {
+    let w = Writer()
+    w.words([1, glyphs.length()])
+    w.words(glyphs)
+    return w
 }
 
-function pairPositions(kerns: Array<Kern>): Bytes {
+function pairPositions(kerns: Array<Kern>): Writer {
     let lefts: Array<int> = []
-    let starts: Array<int> = []
-    for i = 0, kerns.len() - 1 {
-        if i == 0 || kerns[i].left != kerns[i - 1].left {
-            lefts.push(kerns[i].left)
-            starts.push(i)
+    let sets: Array<Writer> = []
+    for i, k in kerns.indexed() {
+        if i == 0 || k.left != kerns[i - 1].left {
+            lefts.push(k.left)
+            sets.push(Writer())
         }
+        sets[sets.length() - 1].words([k.right, k.value])
     }
-    starts.push(kerns.len())
-    let head = 10 + 2 * lefts.len()
+    let head = 10 + 2 * lefts.length()
     let covered = coverage(lefts)
-    let sets = bytes(0)
-    let b = bytes(0)
-    put2(b, 1)
-    short(b, head)
-    put2(b, 4)
-    put2(b, 0)
-    put2(b, lefts.len())
-    # Identical pair sets are written once: accented letters repeat their base's.
+    let w = Writer()
+    w.u16(1)
+    w.offset(head)
+    w.words([4, 0, lefts.length()])
+    // Identical sets are written once: accented letters repeat the one of their base.
     let written: HashMap<string, int> = {}
-    for s = 0, lefts.len() - 1 {
-        let set = bytes(0)
-        put2(set, starts[s + 1] - starts[s])
-        for i = starts[s], starts[s + 1] - 1 {
-            put2(set, kerns[i].right)
-            put2(set, kerns[i].value)
-        }
-        let key = set.toHex()
-        var at = written.get(key) ?? -1
-        if at < 0 {
-            at = head + covered.len() + sets.len()
+    let bodies = Writer()
+    for set in sets {
+        let key = set.data.toHex()
+        let at = written.get(key) ?? head + covered.size() + bodies.size()
+        if !written.has(key) {
             written[key] = at
-            sets.append(set)
+            bodies.u16(set.size() / 4)
+            bodies.append(set)
         }
-        short(b, at)
+        w.offset(at)
     }
-    b.append(covered)
-    b.append(sets)
-    return b
+    w.append(covered)
+    w.append(bodies)
+    return w
 }
 
-function singles(swaps: Array<Swap>): Bytes {
-    let sources: Array<int> = []
-    for s in swaps { sources.push(s.src) }
-    let b = bytes(0)
-    put2(b, 2)
-    put2(b, 6 + 2 * swaps.len())
-    put2(b, swaps.len())
-    for s in swaps { put2(b, s.dst) }
-    b.append(coverage(sources))
-    return b
+function singles(swaps: Array<Swap>): Writer {
+    let before: Array<int> = []
+    let after: Array<int> = []
+    for s in swaps {
+        before.push(s.before)
+        after.push(s.after)
+    }
+    let w = Writer()
+    w.words([2, 6 + 2 * swaps.length(), swaps.length()])
+    w.words(after)
+    w.append(coverage(before))
+    return w
 }
 
-function layout(tags: Array<string>, labels: Array<int>, kind: int, subtables: Array<Bytes>): Bytes {
-    let n = tags.len()
-    let script = bytes(0)
-    put2(script, 4)
-    put2(script, 0)
-    put2(script, 0)
-    put2(script, 0xFFFF)
-    put2(script, n)
-    for i = 0, n - 1 { put2(script, i) }
-    let scripts = bytes(0)
-    put2(scripts, 2)
-    scripts.append("DFLT".toBytes())
-    put2(scripts, 14)
-    scripts.append("latn".toBytes())
-    put2(scripts, 14 + script.len())
+// A feature with its one lookup, and the number of its name when it has one.
+type Feature(tag: string, lookup: Writer, name?: int)
+
+// GPOS or GSUB, for every script and language; `kind` is the type of its lookups.
+function layout(kind: int, features: Array<Feature>): Writer {
+    let n = features.length()
+    let script = Writer()
+    script.words([4, 0, 0, 0xFFFF, n])
+    for i in 0..<n { script.u16(i) }
+    let scripts = Writer()
+    scripts.u16(2)
+    scripts.tag("DFLT")
+    scripts.u16(14)
+    scripts.tag("latn")
+    scripts.u16(14 + script.size())
     scripts.append(script)
     scripts.append(script)
 
-    let features = bytes(0)
-    let bodies = bytes(0)
-    put2(features, n)
-    for i = 0, n - 1 {
-        features.append(tags[i].toBytes())
-        put2(features, 2 + 6 * n + bodies.len())
-        var params = 0
-        if labels[i] > 0 { params = 6 }
-        put2(bodies, params)
-        put2(bodies, 1)
-        put2(bodies, i)
-        if labels[i] > 0 {
-            put2(bodies, 0)
-            put2(bodies, labels[i])
+    let list = Writer()
+    let bodies = Writer()
+    let lookups = Writer()
+    let tables = Writer()
+    list.u16(n)
+    lookups.u16(n)
+    for i, f in features.indexed() {
+        list.tag(f.tag)
+        list.u16(2 + 6 * n + bodies.size())
+        let name = f.name
+        if name == nil {
+            bodies.words([0, 1, i])
+        } else {
+            bodies.words([6, 1, i, 0, name])
         }
+        lookups.offset(2 + 2 * n + tables.size())
+        tables.words([kind, 0, 1, 8])
+        tables.append(f.lookup)
     }
-    features.append(bodies)
-
-    let lookups = bytes(0)
-    let tables = bytes(0)
-    put2(lookups, n)
-    for i = 0, n - 1 {
-        short(lookups, 2 + 2 * n + tables.len())
-        put2(tables, kind)
-        put2(tables, 0)
-        put2(tables, 1)
-        put2(tables, 8)
-        tables.append(subtables[i])
-    }
+    list.append(bodies)
     lookups.append(tables)
 
-    let b = bytes(0)
-    put4(b, 0x00010000)
-    put2(b, 10)
-    put2(b, 10 + scripts.len())
-    short(b, 10 + scripts.len() + features.len())
-    b.append(scripts)
-    b.append(features)
-    b.append(lookups)
-    return b
+    let w = Writer()
+    w.u32(0x00010000)
+    w.words([10, 10 + scripts.size()])
+    w.offset(10 + scripts.size() + list.size())
+    w.append(scripts)
+    w.append(list)
+    w.append(lookups)
+    return w
 }
 
-function checksum(b: Bytes): int {
+function checksum(data: Bytes): int {
     var sum = 0
-    var word = 0
-    for i = 0, b.len() - 1 {
-        word = (word << 8) | b[i]
-        if i % 4 == 3 {
-            sum = (sum + word) & 0xFFFFFFFF
-            word = 0
-        }
-    }
-    if b.len() % 4 != 0 { sum = (sum + (word << (8 * (4 - b.len() % 4)))) & 0xFFFFFFFF }
-    return sum
+    for i in 0..<data.len() { sum += data[i] << (8 * (3 - i % 4)) }
+    return sum & 0xFFFFFFFF
 }
 
-function sfnt(tags: Array<string>, tables: Array<Bytes>): Bytes {
-    let n = tags.len()
-    let out = bytes(0)
-    put4(out, 0x00010000)
-    put2(out, n)
-    searchFields(out, n, 16)
-    let body = bytes(0)
+function file(tables: Array<Table>): Bytes {
+    let n = tables.length()
+    let w = Writer()
+    w.u32(0x00010000)
+    w.u16(n)
+    w.searchFields(n, 16)
+    let body = Writer()
     var headAt = 0
-    for i = 0, n - 1 {
-        let at = 12 + 16 * n + body.len()
-        if tags[i] == "head" { headAt = at }
-        out.append(tags[i].toBytes())
-        put4(out, checksum(tables[i]))
-        put4(out, at)
-        put4(out, tables[i].len())
-        body.append(tables[i])
-        while body.len() % 4 != 0 { put1(body, 0) }
+    for t in tables {
+        let at = 12 + 16 * n + body.size()
+        if t.tag == "head" { headAt = at }
+        w.tag(t.tag)
+        w.u32(checksum(t.data.data))
+        w.u32(at)
+        w.u32(t.data.size())
+        body.append(t.data)
+        body.pad(4)
     }
-    out.append(body)
-    set4(out, headAt + 8, (0xB1B0AFBA - checksum(out)) & 0xFFFFFFFF)
-    return out
+    w.append(body)
+    let adjust = 0xB1B0AFBA - checksum(w.data)
+    for i in 0..<4 { w.data[headAt + 8 + i] = (adjust >> (8 * (3 - i))) & 0xFF }
+    return w.data
 }
 
 export function fontFile(f: Face): Bytes {
-    let glyf = bytes(0)
-    let offsets: Array<int> = [0]
+    let glyf = Writer()
+    let offsets = [0]
     for g in f.glyphs {
-        glyf.append(glyphBytes(g))
-        offsets.push(glyf.len())
+        glyf.writeGlyph(g)
+        offsets.push(glyf.size())
     }
-    let longLoca = glyf.len() >= 0x20000
-    let loca = bytes(0)
+    let longLoca = glyf.size() >= 0x20000
+    let loca = Writer()
     for at in offsets {
-        if longLoca { put4(loca, at) } else { put2(loca, at / 2) }
+        if longLoca { loca.u32(at) } else { loca.u16(at / 2) }
     }
-    let tags: Array<string> = ["GPOS", "GSUB", "OS/2", "cmap", "glyf", "head", "hhea", "hmtx", "loca", "maxp", "name", "post"]
-    let gpos = layout(["kern"], [0], 2, [pairPositions(f.kerns)])
-    let gsub = layout(["ss01", "zero"], [f.stylisticName, 0], 1, [singles(f.stylistic), singles(f.zeros)])
-    let tables: Array<Bytes> = [gpos, gsub, os2(f), cmap(f), glyf, head(f, longLoca), hhea(f, longMetrics(f)), hmtx(f), loca, maxp(f), name(f), post(f)]
-    return sfnt(tags, tables)
+    return file([
+        Table("GPOS", layout(2, [Feature("kern", pairPositions(f.kerns))])),
+        Table("GSUB", layout(1, [Feature("ss01", singles(f.alternates), ownName), Feature("zero", singles(f.zeros))])),
+        Table("OS/2", f.os2()),
+        Table("cmap", f.cmap()),
+        Table("glyf", glyf),
+        Table("head", f.head(longLoca)),
+        Table("hhea", f.hhea()),
+        Table("hmtx", f.hmtx()),
+        Table("loca", loca),
+        Table("maxp", f.maxp()),
+        Table("name", f.name()),
+        Table("post", f.post()),
+    ])
 }

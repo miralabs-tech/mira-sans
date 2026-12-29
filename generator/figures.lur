@@ -1,0 +1,139 @@
+// The figures, all of one width, and the small ones of the fractions.
+import { Level, Logo } from "./logo"
+import { roundEven } from "./helpers"
+import { union, within, without } from "./ops"
+import { Box, Contour, Path, Side, Vertex, bounds, move, polygon, rect, turn, width } from "./path"
+import { Pen, cutTop, endLeft, endLow, endRight, flush, halfBar, halfStem, line, nibLeft, nibRight, pill, slant, span, square, upright, widthN } from "./pen"
+import { Bearings, Sign, Signs } from "./signs"
+import { Arc } from "./stroke"
+
+export function figures(signs: Signs, p: Pen, b: Bearings, slashedZero: bool) {
+    let advance = float(roundEven(p.widthN() + 2.0 * b.round * 1.06))
+    let open = p.figure0()
+    let slashed = p.slashedZero()
+    signs.figure("zero", slashedZero ? slashed : open, advance, 0.0, "0")
+    // The flag of the 1 makes it look too far right.
+    signs.figure("one", p.figure1(), advance, -0.10 * p.stem - 6.0, "1")
+    signs.figure("two", p.figure2(), advance, 0.0, "2")
+    signs.figure("three", p.figure3(), advance, 0.0, "3")
+    signs.figure("four", p.figure4(), advance, 0.0, "4")
+    signs.figure("five", p.figure5(), advance, 0.0, "5")
+    signs.figure("six", p.figure6(), advance, 0.0, "6")
+    signs.figure("seven", p.figure7(), advance, 0.0, "7")
+    signs.figure("eight", p.figure8(), advance, 0.0, "8")
+    signs.figure("nine", p.figure9(), advance, 0.0, "9")
+    signs.figure("zero.alt", slashedZero ? open : slashed, advance, 0.0, "")
+}
+
+function figure(signs: Signs, name: string, path: Path, advance: float, nudge: float, chars: string) {
+    let white = advance - path.bounds().width()
+    let left = white / 2.0 + nudge
+    signs.put(name, path, left, white - left, chars)
+}
+
+function figure0(p: Pen): Path { return p.pill(p.widthN(), 0.0, Level.cap) }
+
+function slashedZero(p: Pen): Path {
+    let x = p.halfStem()
+    let wide = p.widthN()
+    let half = 0.78 * p.halfBar()
+    let left = 0.5 * Level.cap + Logo.slope * (x - wide / 2.0)
+    let right = 0.5 * Level.cap + Logo.slope * (wide - x - wide / 2.0)
+    return union([p.figure0(), polygon([Vertex(x, left - half), Vertex(wide - x, right - half), Vertex(wide - x, right + half), Vertex(x, left + half)])])
+}
+
+// The stem is cut like the bar of the i; the flag runs on the same cut.
+export function figure1(p: Pen): Path {
+    let x = 1.25 * p.square()
+    let bar = 2.0 * p.halfBar()
+    let low = Level.cap - Logo.slope * (x + p.stem)
+    let high = Level.cap - Logo.slope * (x + p.stem - (x + 1.0))
+    return union([p.upright(x, Level.cap), polygon([Vertex(0.0, low - bar), Vertex(x + 1.0, high - bar), Vertex(x + 1.0, high), Vertex(0.0, low)])])
+}
+
+export function figure2(p: Pen): Path {
+    let wide = p.widthN()
+    let a = p.halfStem()
+    let bar = 2.0 * p.halfBar()
+    let crown = Level.cap - p.halfBar()
+    let cx = wide / 2.0
+    let x = wide - a
+    let y = 3.75 * Logo.unit
+    let rise = y - bar
+    // The diagonal lands on the corner of the bar: how far its centre stands from it.
+    var foot = p.stem
+    for step in 0..<30 { foot = a * Vec2(x - foot, rise / p.contrast).length() / (rise / p.contrast) }
+    let run = x - foot
+    let r = p.flush(cx)
+    let neck = p.line([Vertex(cx, crown), Vertex(x, crown, x - cx), Vertex(x, y, 0.55 * (x - cx)), Vertex(foot - run, bar - rise)])
+    return union([neck.within(rect(-50.0, bar, wide + 50.0, Level.cap + 50.0)), p.endLeft(cx - r, crown, r, cx + 2.0), rect(0.0, 0.0, wide, bar)])
+}
+
+export function figure3(p: Pen): Path {
+    let wide = p.widthN()
+    let h = p.halfBar()
+    let crown = Level.cap - h
+    let cx = wide / 2.0
+    let right = wide - p.halfStem()
+    let upper = p.span(1.5, 2.25)
+    let waist = p.span(0.5, 1.25)
+    let q = p.flush(cx)
+    return union([
+        p.line([Vertex(cx - 1.0, crown), Vertex(upper, crown, Arc.largest), Vertex(upper, Level.waist, Arc.largest), Vertex(waist, Level.waist)]),
+        p.line([Vertex(waist, Level.waist), Vertex(right, Level.waist, Arc.largest), Vertex(right, h, Arc.largest), Vertex(cx - 1.0, h)]),
+        p.endLeft(cx - q, crown, q, cx + 2.0),
+        p.endLow(cx - q, h, q, cx + 2.0),
+    ])
+}
+
+export function figure4(p: Pen): Path {
+    let x = p.span(1.0, 2.0)
+    let y = 1.25 * Logo.unit
+    let bar = 2.0 * p.halfBar()
+    return union([
+        rect(x, 0.0, x + p.stem, Level.cap),
+        rect(0.0, y, p.span(2.0, 2.75), y + bar),
+        p.slant(0.0, y + bar, x + p.stem, Level.cap),
+    ]).cutTop(0.0, x + p.stem, Level.cap)
+}
+
+function figure5(p: Pen): Path {
+    let a = p.halfStem()
+    let h = p.halfBar()
+    let cx = p.widthN() / 2.0
+    let right = p.widthN() - a
+    let top = p.span(2.0, 2.25)
+    let y = 4.0 * Logo.unit - h
+    let q = p.flush(cx)
+    return union([
+        rect(0.0, Level.cap - 2.0 * h, top, Level.cap).without(nibRight(top, Level.cap - 2.0 * h, Level.cap)),
+        p.line([Vertex(a, Level.cap), Vertex(a, y), Vertex(right, y, Arc.largest), Vertex(right, h, Arc.largest), Vertex(cx - 1.0, h)]),
+        p.endLow(cx - q, h, q, cx + 2.0),
+    ])
+}
+
+function figure6(p: Pen): Path {
+    let a = p.halfStem()
+    let cx = p.widthN() / 2.0
+    let crown = Level.cap - p.halfBar()
+    let top = 4.0 * Logo.unit
+    let q = p.flush(cx)
+    return union([
+        p.line([Vertex(a, top / 2.0), Vertex(a, crown, cx - a), Vertex(cx + 2.0, crown)]),
+        p.endRight(cx + q, crown, q, cx - 2.0),
+        p.pill(p.widthN(), 0.0, top),
+    ])
+}
+
+function figure7(p: Pen): Path {
+    let wide = p.span(2.0, 2.25)
+    let y = Level.cap - 2.0 * p.halfBar()
+    return union([rect(0.0, y, wide, Level.cap).without(nibLeft(0.0, y, Level.cap)), p.slant(0.75 * p.square(), 0.0, wide, y)])
+}
+
+function figure8(p: Pen): Path {
+    let h = p.halfBar()
+    return union([p.pill(p.span(2.0, 2.25), Level.waist - h, Level.cap).move(0.125 * p.square(), 0.0), p.pill(p.widthN(), 0.0, Level.waist + h)])
+}
+
+function figure9(p: Pen): Path { return p.figure6().turn(p.widthN(), Level.cap) }

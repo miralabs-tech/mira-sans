@@ -1,196 +1,118 @@
+// The signs of a weight become a font file: glyphs, characters, kerning, choices of shapes.
 import { writeBytes } from "std:fs"
 import { now } from "std:time"
-import { Box, Path, Pt, Side, bounds } from "./path"
-import { Sign, Weight } from "./sign"
-import { Glyph, emptyGlyph, glyph, notdef } from "./outline"
-import { Pair, kernPairs, roundEven } from "./kern"
-import { Face, Kern, Label, Swap, fontFile, hex } from "./tables"
-import { accented } from "./data"
+import { roundEven, sortedBy } from "./helpers"
+import { Pair, kernPairs } from "./kern"
+import { Level } from "./logo"
+import { Outline, Point, outline } from "./outline"
+import { Contour, Path, Side } from "./path"
+import { Pen } from "./pen"
+import { Sign, Weight } from "./signs"
+import { Character, Face, Glyph, Kern, Swap, fontFile } from "./tables"
 
-let untouched = 1000000
+// The glyphs, under the numbers and the names the tables call them by.
+class Glyphs(list: Array<Glyph> = [], characters: Array<Character> = [], private numbers: HashMap<string, int> = {}) {
+    function add(self, name: string, advance: int, outline: Outline, chars: string) {
+        let number = self.list.length()
+        self.numbers[name] = number
+        self.list.push(Glyph(name, advance, outline))
+        for code in chars.codes() { self.characters.push(Character(code, number)) }
+    }
 
-# The first value set for a pair of glyphs stays.
-function position(cells: Array<int>, n: int, lefts: Array<int>, rights: Array<int>, k: int) {
-    for a in lefts {
-        for b in rights {
-            if cells[a * n + b] == untouched { cells[a * n + b] = k }
+    function number(self, name: string): int { return self.numbers[name] }
+
+    // From each glyph to its other form, whose name ends in `ending`.
+    function swaps(self, ending: string): Array<Swap> {
+        let out: Array<Swap> = []
+        for i, g in self.list.indexed() {
+            let other = self.numbers.get(g.name .. ending)
+            if other != nil { out.push(Swap(i, other)) }
         }
+        return out
     }
 }
 
-function labels(family: string, w: Weight, stylistic: string): Array<Label> {
-    let ribbi = w.name == "Regular" || w.name == "Bold"
-    var group = family .. " " .. w.name
-    var style = "Regular"
-    if ribbi {
-        group = family
-        style = w.name
+// Kerning by glyph numbers; the first value set for a pair stays.
+class Kerning(glyphs: int, values: HashMap<int, int> = {}) {
+    function set(self, lefts: Array<int>, rights: Array<int>, value: int) {
+        for a in lefts {
+            for b in rights {
+                let key = a * self.glyphs + b
+                if !self.values.has(key) { self.values[key] = value }
+            }
+        }
     }
-    let texts: Array<string> = [
-        "Copyright 2026 The Mira Sans Project Authors (https://github.com/miralabs-tech/mira-sans)",
-        group,
-        style,
-        "0.100;" .. family .. " " .. w.name,
-        family .. " " .. w.name,
-        "Version 0.100",
-        family.split(" ").join("") .. "-" .. w.name,
-        "miralabs-tech",
-        "https://www.miralabs.tech",
-        "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org",
-        "https://openfontlicense.org",
-        family,
-        w.name,
-    ]
-    let ids: Array<int> = [0, 1, 2, 3, 4, 5, 6, 8, 11, 13, 14, 16, 17]
-    let out: Array<Label> = []
-    for i = 0, ids.len() - 1 { out.push(Label(id: ids[i], text: texts[i], mac: true)) }
-    out.push(Label(id: 256, text: stylistic, mac: false))
-    return out
+
+    function sorted(self): Array<Kern> {
+        let out: Array<Kern> = []
+        for a in 0..<self.glyphs {
+            for b in 0..<self.glyphs {
+                let value = self.values.get(a * self.glyphs + b)
+                if value != nil { out.push(Kern(a, b, value)) }
+            }
+        }
+        return out
+    }
 }
 
-export function writeFont(file: string, family: string, w: Weight, signs: Array<Sign>, simple: Array<Path>, roundA: bool, slashedZero: bool) {
-    let names: Array<string> = [".notdef", "space"]
-    let advances: Array<int> = [600]
-    let space = roundEven(0.205 * 1000.0 + 0.35 * w.bearing)
-    advances.push(space)
-    let glyphs: Array<Glyph> = [notdef(w.stem, 728.0), emptyGlyph()]
-
-    let codeList: Array<int> = [32, 160]
-    let mapped: HashMap<int, int> = {}
-    mapped[32] = 1
-    mapped[160] = 1
-    let ids: HashMap<string, int> = {}
-    var zeroAdvance = 0
-    var label = "Double-storey a"
-    for i = 0, signs.len() - 1 {
-        let s = signs[i]
-        ids[s.name] = names.len()
-        for u in s.codes {
-            if (mapped.get(u) ?? -1) < 0 { codeList.push(u) }
-            mapped[u] = names.len()
-        }
-        names.push(s.name)
-        advances.push(s.advance)
-        glyphs.push(glyph(simple[i]))
-        if s.name == "zero" { zeroAdvance = s.advance }
-        if s.name == "a" && bounds(s.path).x0 == 0.0 && !roundA { label = "Round a" }
-    }
-    let spaces: Array<string> = ["thinspace", "nnbsp", "figurespace"]
-    let widths: Array<float> = [0.62, 0.62, 0.0]
-    let spaceCodes: Array<int> = [0x2009, 0x202F, 0x2007]
-    for i = 0, 2 {
-        codeList.push(spaceCodes[i])
-        mapped[spaceCodes[i]] = names.len()
-        names.push(spaces[i])
-        glyphs.push(emptyGlyph())
-        var advance = zeroAdvance
-        if widths[i] != 0.0 { advance = roundEven(float(space) * widths[i]) }
-        advances.push(advance)
-    }
-
-    let letters: HashMap<int, string> = {}
-    for entry in accented().split(" ") { letters[hex(entry.slice(0, 4))] = entry.slice(4, entry.len()) }
-    let marked: HashMap<string, Array<int>> = {}
-    let wide: Array<int> = []
-    for code in codeList {
-        let entry = letters.get(code) ?? ""
-        let id = mapped[code]
-        if entry == "" || !names[id].startsWith("uni") { continue }
-        let base = entry.slice(0, 1)
-        if base == "i" { wide.push(id) }
-        if entry.len() > 1 { continue }
-        let empty: Array<int> = []
-        let list = marked.get(base) ?? empty
-        list.push(id)
-        marked[base] = list
-    }
-    let none: Array<int> = []
-    let alternates = marked.get("a") ?? none
+function kerns(glyphs: Glyphs, signs: Array<Sign>, w: Weight): Array<Kern> {
+    let accented: HashMap<string, Array<int>> = {}
+    for s in signs { accented[s.name] = [] }
     for s in signs {
-        if s.name.startsWith("uni") && s.name.endsWith(".ss01") { alternates.push(ids[s.name]) }
+        let base = s.base
+        if base != nil { accented[base].push(glyphs.number(s.name)) }
     }
-    marked["a"] = alternates
+    let kerning = Kerning(glyphs.list.length())
+    for pair in kernPairs(signs, w.bearing) {
+        let lefts = [glyphs.number(pair.left)]
+        for n in accented[pair.left] { lefts.push(n) }
+        let rights = [glyphs.number(pair.right)]
+        if pair.left == "a" { lefts.push(glyphs.number("a.ss01")) }
+        if pair.right == "a" { rights.push(glyphs.number("a.ss01")) }
+        kerning.set(lefts, rights, pair.amount)
+        // An accent keeps its letter from going under the arm or the slope of a capital.
+        let under = "TVWYFP".contains(pair.left) && "aceimnopqrsuvwxyz".contains(pair.right)
+        kerning.set(lefts, accented[pair.right], under ? roundEven(pair.amount * 0.45) : pair.amount)
+    }
+    // The accents of the i are wider than it and meet a quote.
+    kerning.set([glyphs.number("quotesingle"), glyphs.number("quoteright")], accented["i"], 46)
+    return kerning.sorted()
+}
 
-    let n = names.len()
-    let cells: Array<int> = []
-    for i = 0, n * n - 1 { cells.push(untouched) }
-    for pair in kernPairs(signs, w) {
-        let a = pair.a
-        let b = pair.b
-        let lefts: Array<int> = [ids[a]]
-        if a == "a" { lefts.push(ids["a.ss01"]) }
-        let extra: Array<int> = []
-        for id in marked.get(a) ?? extra { lefts.push(id) }
-        let rights: Array<int> = [ids[b]]
-        if b == "a" { rights.push(ids["a.ss01"]) }
-        position(cells, n, lefts, rights, pair.k)
-        let other: Array<int> = []
-        let accents = marked.get(b) ?? other
-        if accents.len() > 0 {
-            let tall = a.len() == 1 && "TVWYFP".contains(a) && b.len() == 1 && "aceimnopqrsuvwxyz".contains(b)
-            var factor = 1.0
-            if tall { factor = 0.45 }
-            position(cells, n, lefts, accents, roundEven(float(pair.k) * factor))
-        }
-    }
-    position(cells, n, [ids["quotesingle"], ids["quoteright"]], wide, 46)
-    let kerns: Array<Kern> = []
-    for a = 0, n - 1 {
-        for b = 0, n - 1 {
-            if cells[a * n + b] != untouched { kerns.push(Kern(left: a, right: b, value: cells[a * n + b])) }
-        }
-    }
+// The missing glyph: a frame.
+function frame(stem: int): Outline {
+    let cap = int(Level.cap)
+    return [
+        [Point(540, 0, true), Point(540, cap, true), Point(60, cap, true), Point(60, 0, true)],
+        [Point(540 - stem, stem, true), Point(60 + stem, stem, true), Point(60 + stem, cap - stem, true), Point(540 - stem, cap - stem, true)],
+    ]
+}
 
-    let stylistic: Array<Swap> = []
-    for i = 0, n - 1 {
-        let alternate = ids.get(names[i] .. ".ss01") ?? -1
-        if alternate >= 0 { stylistic.push(Swap(src: i, dst: alternate)) }
-    }
-    let zeros: Array<Swap> = [Swap(src: ids["zero"], dst: ids["zero.alt"])]
-
-    let codes: Array<int> = []
-    let targets: Array<int> = []
-    for code = 0, 0x10FFFF {
-        let id = mapped.get(code) ?? -1
-        if id >= 0 {
-            codes.push(code)
-            targets.push(id)
-        }
-    }
-
-    var selection = 0xC0
-    var macStyle = 0
-    if w.name == "Bold" {
-        selection = 0xA0
-        macStyle = 1
-    }
+// `shapes` are the outlines of the signs without overlap.
+export function writeFont(file: string, family: string, w: Weight, signs: Array<Sign>, shapes: Array<Path>) {
+    let glyphs = Glyphs()
+    let space = roundEven(0.205 * 1000.0 + 0.35 * w.bearing)
+    let empty: Outline = []
+    glyphs.add(".notdef", 600, frame(int(w.pen.stem)), "")
+    glyphs.add("space", space, empty, " \u{A0}")
+    for i, s in signs.indexed() { glyphs.add(s.name, s.advance, shapes[i].outline(), s.chars) }
+    let thin = roundEven(space * 0.62)
+    glyphs.add("thinspace", thin, empty, "\u{2009}")
+    glyphs.add("nnbsp", thin, empty, "\u{202F}")
+    glyphs.add("figurespace", glyphs.list[glyphs.number("zero")].advance, empty, "\u{2007}")
     let face = Face(
-        names: names,
-        glyphs: glyphs,
-        advances: advances,
-        codes: codes,
-        ids: targets,
-        labels: labels(family, w, label),
-        kerns: kerns,
-        stylistic: stylistic,
-        stylisticName: 256,
-        zeros: zeros,
-        revision: 6554,
-        time: now() / 1000 + 2082844800,
+        family: family,
+        style: w.name,
         weight: w.value,
-        macStyle: macStyle,
-        selection: selection,
-        ascent: 960,
-        descent: -240,
-        winAscent: 1120,
-        winDescent: 270,
-        xHeight: 532,
-        capHeight: 728,
-        strikeSize: roundEven(w.stem * 0.8),
-        strikePosition: 300,
-        underlinePosition: -110,
-        underlineThickness: roundEven(w.stem * 0.8),
-        vendor: "MIRA",
+        stem: roundEven(w.pen.stem * 0.8),
+        glyphs: glyphs.list,
+        characters: glyphs.characters.sortedBy(function(c: Character): float { return float(c.code) }),
+        kerns: glyphs.kerns(signs, w),
+        alternates: glyphs.swaps(".ss01"),
+        alternateName: "Double-storey a",
+        zeros: glyphs.swaps(".alt"),
+        // The font counts its seconds from 1904.
+        time: now() / 1000 + 2082844800,
     )
-    writeBytes(file, fontFile(face))
+    writeBytes(file, face.fontFile())
 }

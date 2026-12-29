@@ -1,0 +1,26 @@
+// Big-endian bytes, as every table of a font holds them.
+export class Writer(data: Bytes = bytes(0)) {
+    function u8(self, v: int) { self.data.push(v & 0xFF) }
+    function u16(self, v: int) {
+        self.u8(v >> 8)
+        self.u8(v)
+    }
+    function u32(self, v: int) {
+        self.u16(v >> 16)
+        self.u16(v)
+    }
+    function u64(self, v: int) {
+        self.u32(v >> 32)
+        self.u32(v)
+    }
+    // Several numbers of 16 bits.
+    function words(self, values: Array<int>) {
+        for v in values { self.u16(v) }
+    }
+    function tag(self, name: string) { self.data.append(name.toBytes()) }
+    function append(self, more: Writer) { self.data.append(more.data) }
+    function size(self): int { return self.data.len() }
+    function pad(self, multiple: int) {
+        while self.size() % multiple != 0 { self.u8(0) }
+    }
+}

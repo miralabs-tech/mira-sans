@@ -1,472 +1,471 @@
-# Union, difference and intersection of outlines.
-# Every side is cut where it meets another, so that sides lying on each other become the same piece; a piece stays when
-# the shape is on one of its two hands only. Outer rings run clockwise, holes counterclockwise.
-import { abs, max, min } from "std:math"
+// Union, difference and intersection of outlines.
+// Every side is cut where it meets another, so that sides lying on each other become the same piece; a piece stays when
+// the shape is on one of its two hands only. Outer contours run clockwise, holes counterclockwise.
+import { abs, min } from "std:math"
 import { assert } from "std:test"
-import { Path, Pt, Side, at, atan2, hypot, line, turns } from "./path"
-import { Meet, close, crossings, nearest, settle, stretch } from "./meet"
+import { angle, sortedBy } from "./helpers"
+import { Meet, crossings, nearest, settle, stretch } from "./meet"
+import { Box, Contour, Path, Side, at, hull, near, reversed, turns } from "./path"
 
-# Ends closer than this are one point: no side of a result is shorter.
+// Ends closer than this are one point, and a point this close to a side is on it.
 let weld = 0.02
 
-# A point this close to a side is on it.
-let touch = 0.02
-
-# The stretch t0..t1 of the side `source`, bent to end exactly on the spots `head` and `tail`; done once it was searched for
-# crossings.
-type Piece(side: Side, source: int, t0: float, t1: float, head: int, tail: int, owner: int, done: bool)
+// The stretch t0..t1 of the side `whole`, bent to end exactly on the spots `head` and `tail`; searched once its crossings
+// are known.
+type Piece(side: Side, box: Box, whole: Side, t0: float, t1: float, head: int, tail: int, owner: int, searched: bool)
 
 type Cut(t: float, spot: int)
 
-# The sides lying on each other between two spots, and how the winding of each operand grows from the right hand of the
-# first to its left.
-type Edge(uses: Array<Piece>, steps: Array<int>)
+// Pieces lying on each other, all in the same direction.
+type Run = Array<Piece>
 
-type Plan(sources: Array<Side>, spots: Array<Pt>, pieces: Array<Piece>)
+// A run between two spots, and how the winding of each operand grows from the right hand of its first piece to the left.
+type Edge(run: Run, steps: Array<int>)
 
-function spot(plan: Plan, p: Pt): int {
-    var found = -1
-    var best = weld
-    for i = 0, plan.spots.len() - 1 {
-        let q = plan.spots[i]
-        if abs(q.x - p.x) >= weld || abs(q.y - p.y) >= weld { continue }
-        let d = hypot(q.x - p.x, q.y - p.y)
-        if d < best {
-            best = d
-            found = i
-        }
+// A run with the inside of the result on its right hand.
+type Border(run: Run, walked: bool)
+
+// Two sides of the result that meet.
+type Joint(p: Piece, q: Piece)
+
+type Rule { Union, Difference, Intersection }
+
+function turned(windings: Array<int>): bool {
+    for n in windings {
+        if n != 0 { return true }
     }
-    if found >= 0 { return found }
-    plan.spots.push(p)
-    return plan.spots.len() - 1
+    return false
 }
 
-# The stretch t0..t1 of a side, its ends put exactly on a and d. The handles stay, so that the rest of the curve does too;
-# only a very short stretch takes them along, or its ends could pass over them.
-function shape(s: Side, t0: float, t1: float, a: Pt, d: Pt): Side {
-    if !s.curved { return line(a, d) }
-    let c = stretch(s, t0, t1)
-    if hypot(d.x - a.x, d.y - a.y) >= 1.0 { return Side(a: a, b: c.b, c: c.c, d: d, curved: true) }
-    return Side(a: a, b: Pt(x: c.b.x + a.x - c.a.x, y: c.b.y + a.y - c.a.y), c: Pt(x: c.c.x + d.x - c.d.x, y: c.c.y + d.y - c.d.y), d: d, curved: true)
-}
-
-function piece(plan: Plan, source: int, t0: float, t1: float, head: int, tail: int, owner: int): Piece {
-    return Piece(side: shape(plan.sources[source], t0, t1, plan.spots[head], plan.spots[tail]), source: source, t0: t0, t1: t1, head: head, tail: tail, owner: owner, done: false)
-}
-
-# Cuts one piece; a cut that falls on one of its ends is none.
-function split(plan: Plan, p: Piece, cuts: Array<Cut>, out: Array<Piece>) {
-    for i = 1, cuts.len() - 1 {
-        let c = cuts[i]
-        var k = i
-        while k > 0 && cuts[k - 1].t > c.t {
-            cuts[k] = cuts[k - 1]
-            k--
-        }
-        cuts[k] = c
-    }
-    var t = p.t0
-    var head = p.head
-    for c in cuts {
-        if c.spot == head || c.spot == p.tail { continue }
-        let u = p.t0 + (p.t1 - p.t0) * c.t
-        out.push(piece(plan, p.source, t, u, head, c.spot, p.owner))
-        t = u
-        head = c.spot
-    }
-    if head != p.head {
-        out.push(piece(plan, p.source, t, p.t1, head, p.tail, p.owner))
-    } else if head != p.tail {
-        out.push(p)
+function inside(rule: Rule, windings: Array<int>): bool {
+    return match rule {
+        Union => windings.turned(),
+        Difference => windings[0] != 0 && windings[1] == 0,
+        Intersection => windings[0] != 0 && windings[1] != 0,
     }
 }
 
-function load(paths: Array<Path>): Plan {
-    let plan = Plan(sources: [], spots: [], pieces: [])
-    for owner = 0, paths.len() - 1 {
-        for ring in paths[owner].rings {
-            if ring.len() == 0 { continue }
-            # A ring left open is closed by a straight side.
-            let sides: Array<Side> = []
-            for s in ring { sides.push(s) }
-            sides.push(line(ring[ring.len() - 1].d, ring[0].a))
-            for s in sides {
-                let head = spot(plan, s.a)
-                let tail = spot(plan, s.d)
-                plan.sources.push(s)
-                let whole = piece(plan, plan.sources.len() - 1, 0.0, 1.0, head, tail, owner)
-                let cuts: Array<Cut> = []
-                if s.curved { for t in turns(s) { cuts.push(Cut(t: t, spot: spot(plan, at(s, t)))) } }
-                split(plan, whole, cuts, plan.pieces)
-            }
-        }
+function distance(a: Vec2, b: Vec2): float { return (a - b).length() }
+
+// The stretch t0..t1 of a side, its ends put exactly on a and d. The handles stay, so that the rest of the curve does too;
+// only a very short stretch takes them along, or its ends could pass over them.
+function bent(s: Side, t0: float, t1: float, a: Vec2, d: Vec2): Side {
+    if s is Curve {
+        let part = s.stretch(t0, t1)
+        if distance(a, d) >= 1.0 { return Curve(part.b, part.c, a: a, d: d) }
+        return Curve(part.b + a - part.a, part.c + d - part.d, a: a, d: d)
     }
-    return plan
+    return Line(a: a, d: d)
 }
 
-# The same piece, whatever its direction: same ends, same middle.
+function back(p: Piece): Piece {
+    return Piece(p.side.reversed(), p.box, p.whole, p.t1, p.t0, p.tail, p.head, p.owner, true)
+}
+
+// The same piece, whatever its direction: same ends, same middle.
 function alike(p: Piece, q: Piece): bool {
     if (p.head != q.head || p.tail != q.tail) && (p.head != q.tail || p.tail != q.head) { return false }
-    if !p.side.curved && !q.side.curved { return true }
-    let m = at(p.side, 0.5)
-    let n = at(q.side, nearest(q.side, m))
-    return hypot(m.x - n.x, m.y - n.y) < weld
+    if p.side is Line && q.side is Line { return true }
+    let m = p.side.at(0.5)
+    return distance(m, q.side.at(q.side.nearest(m))) < weld
 }
 
-# Cuts the pieces at the spots they run through; whether there was any.
-function cutAtSpots(plan: Plan): bool {
-    let next: Array<Piece> = []
-    for p in plan.pieces {
-        let cuts: Array<Cut> = []
-        let s = p.side
-        for i = 0, plan.spots.len() - 1 {
-            if i == p.head || i == p.tail { continue }
-            let v = plan.spots[i]
-            if v.x < min(s.a.x, s.d.x) - touch || v.x > max(s.a.x, s.d.x) + touch || v.y < min(s.a.y, s.d.y) - touch || v.y > max(s.a.y, s.d.y) + touch { continue }
-            let t = nearest(s, v)
-            let q = at(s, t)
-            if hypot(q.x - v.x, q.y - v.y) < touch { cuts.push(Cut(t: t, spot: i)) }
-        }
-        split(plan, p, cuts, next)
-    }
-    let changed = next.len() > plan.pieces.len()
-    plan.pieces = next
-    return changed
-}
-
-# Cuts the pieces where they cross; whether there was any.
-function cutAtCrossings(plan: Plan): bool {
-    let pieces = plan.pieces
-    let cuts: Array<Array<Cut>> = []
-    for p in pieces { cuts.push([]) }
-    for i = 0, pieces.len() - 1 {
-        let p = pieces[i]
-        for j = i + 1, pieces.len() - 1 {
-            let q = pieces[j]
-            if p.done && q.done || !close(p.side, q.side, 0.0) || alike(p, q) { continue }
-            for m in crossings(p.side, q.side) {
-                let v = spot(plan, at(p.side, m.s))
-                cuts[i].push(Cut(t: m.s, spot: v))
-                cuts[j].push(Cut(t: m.t, spot: v))
-            }
-        }
-    }
-    let next: Array<Piece> = []
-    for i = 0, pieces.len() - 1 {
-        pieces[i].done = true
-        split(plan, pieces[i], cuts[i], next)
-    }
-    plan.pieces = next
-    return next.len() > pieces.len()
-}
-
-# The spots come first: sides lying on each other are then the same pieces, never searched for crossings.
-function cutAll(plan: Plan) {
-    var changed = true
-    while changed {
-        while cutAtSpots(plan) {}
-        changed = cutAtCrossings(plan)
-    }
-}
-
-function edges(plan: Plan, owners: int): Array<Edge> {
-    let all: Array<Edge> = []
-    for p in plan.pieces {
-        var known = false
-        for e in all {
-            if !alike(e.uses[0], p) { continue }
-            e.steps[p.owner] += e.uses[0].head == p.head ? 1 : -1
-            e.uses.push(p)
-            known = true
-            break
-        }
-        if known { continue }
-        let steps: Array<int> = []
-        for i = 0, owners - 1 { steps.push(i == p.owner ? 1 : 0) }
-        all.push(Edge(uses: [p], steps: steps))
-    }
-    let out: Array<Edge> = []
-    for e in all {
-        for n in e.steps {
-            if n != 0 {
-                out.push(e)
-                break
-            }
-        }
-    }
-    return out
-}
-
-# Whether the piece crosses the level or upright line through m on the lower side of m.
-function before(s: Side, m: Pt, upright: bool): bool {
+// Whether the side crosses the level or upright line through m on the lower side of m.
+function before(s: Side, m: Vec2, upright: bool): bool {
     let goal = upright ? m.x : m.y
     let limit = upright ? m.y : m.x
     let a = upright ? s.a.y : s.a.x
     let d = upright ? s.d.y : s.d.x
-    if max(a, d) < limit { return true }
-    if min(a, d) > limit { return false }
-    let begin = upright ? s.a.x : s.a.y
-    let to = upright ? s.d.x : s.d.y
-    if !s.curved { return a + (d - a) * (goal - begin) / (to - begin) < limit }
+    if a < limit && d < limit { return true }
+    if a > limit && d > limit { return false }
+    let start = upright ? s.a.x : s.a.y
+    let end = upright ? s.d.x : s.d.y
+    if s is Line { return a + (d - a) * (goal - start) / (end - start) < limit }
     var u = 0.0
     var v = 1.0
-    for i = 1, 40 {
+    for step in 0..<40 {
         let t = (u + v) / 2.0
-        let q = at(s, t)
-        if ((upright ? q.x : q.y) < goal) == (begin < to) { u = t } else { v = t }
+        let q = s.at(t)
+        if ((upright ? q.x : q.y) < goal) == (start < end) { u = t } else { v = t }
     }
-    let q = at(s, u)
+    let q = s.at(u)
     return (upright ? q.y : q.x) < limit
 }
 
-function back(p: Piece): Piece {
-    let s = p.side
-    return Piece(side: Side(a: s.d, b: s.c, c: s.b, d: s.a, curved: s.curved), source: p.source, t0: p.t1, t1: p.t0, head: p.tail, tail: p.head, owner: p.owner, done: true)
-}
-
-# The pieces between inside and outside, the inside on their right hand.
-function border(all: Array<Edge>, owners: int, inside: function(Array<int>): bool): Array<Array<Piece>> {
-    let out: Array<Array<Piece>> = []
-    for e in all {
-        let s = e.uses[0].side
-        let m = at(s, 0.5)
-        # A ray across the piece meets it once.
-        let upright = abs(s.d.x - s.a.x) > abs(s.d.y - s.a.y)
-        let lower: Array<int> = []
-        for i = 0, owners - 1 { lower.push(0) }
-        for o in all {
-            let r = o.uses[0].side
-            let up = upright ? r.a.x <= m.x : r.a.y <= m.y
-            let down = upright ? r.d.x <= m.x : r.d.y <= m.y
-            if up == down || same(o, e) || !before(r, m, upright) { continue }
-            let way = up == upright ? 1 : -1
-            for i = 0, owners - 1 { lower[i] += way * o.steps[i] }
-        }
-        let forward = upright ? s.d.x > s.a.x : s.d.y > s.a.y
-        let lowerIsLeft = forward != upright
-        let upper: Array<int> = []
-        for i = 0, owners - 1 { upper.push(lowerIsLeft ? lower[i] - e.steps[i] : lower[i] + e.steps[i]) }
-        let left = inside(lowerIsLeft ? lower : upper)
-        let right = inside(lowerIsLeft ? upper : lower)
-        if left == right { continue }
-        let head = right ? e.uses[0].head : e.uses[0].tail
-        let run: Array<Piece> = []
-        for p in e.uses { run.push(p.head == head ? p : back(p)) }
-        out.push(run)
-    }
-    return out
-}
-
-# The point of a side at the distance r from its start.
-function along(s: Side, r: float): Pt {
+// The point of a side at the distance r from its start.
+function along(s: Side, r: float): Vec2 {
     var u = 0.0
     var v = 1.0
-    for i = 1, 30 {
+    for step in 0..<30 {
         let t = (u + v) / 2.0
-        let q = at(s, t)
-        if hypot(q.x - s.a.x, q.y - s.a.y) < r { u = t } else { v = t }
+        if distance(s.at(t), s.a) < r { u = t } else { v = t }
     }
-    return at(s, u)
+    return s.at(u)
 }
 
-# The piece that leaves where p arrives; at a touching point, the one that turns most to the right.
-function follow(p: Piece, all: Array<Array<Piece>>, used: Array<bool>): int {
-    let ways: Array<int> = []
-    for i = 0, all.len() - 1 { if !used[i] && all[i][0].head == p.tail { ways.push(i) } }
-    assert(ways.len() > 0, "an outline does not close")
-    if ways.len() == 1 { return ways[0] }
+// The border that leaves where p arrives; at a touching point, the one that turns most to the right.
+function follow(p: Piece, borders: Array<Border>): Border {
+    let ways: Array<Border> = []
+    for b in borders {
+        if !b.walked && b.run[0].head == p.tail { ways.push(b) }
+    }
+    assert(ways.length() > 0, "an outline does not close")
+    if ways.length() == 1 { return ways[0] }
     let v = p.side.d
-    var r = hypot(p.side.a.x - v.x, p.side.a.y - v.y)
-    for i in ways { r = min(r, hypot(all[i][0].side.d.x - v.x, all[i][0].side.d.y - v.y)) }
-    let came = along(back(p).side, r / 4.0)
-    var best = 10.0
-    var found = -1
-    for i in ways {
-        let to = along(all[i][0].side, r / 4.0)
-        let ux = v.x - came.x
-        let uy = v.y - came.y
-        let wx = to.x - v.x
-        let wy = to.y - v.y
-        let turn = atan2(ux * wy - uy * wx, ux * wx + uy * wy)
-        if turn < best {
-            best = turn
-            found = i
+    var r = distance(p.side.a, v)
+    for way in ways { r = min(r, distance(way.run[0].side.d, v)) }
+    let u = v - p.side.reversed().along(r / 4.0)
+    var least = 10.0
+    var found = ways[0]
+    for way in ways {
+        let w = way.run[0].side.along(r / 4.0) - v
+        let turn = angle(Vec2(u.dot(w), u.x * w.y - u.y * w.x))
+        if turn < least {
+            least = turn
+            found = way
         }
     }
     return found
 }
 
-function rings(all: Array<Array<Piece>>): Array<Array<Array<Piece>>> {
-    let out: Array<Array<Array<Piece>>> = []
-    let used: Array<bool> = []
-    for p in all { used.push(false) }
-    for i = 0, all.len() - 1 {
-        if used[i] { continue }
-        used[i] = true
-        let way: Array<Array<Piece>> = [all[i]]
-        while way.len() > 0 {
-            let last = way[way.len() - 1][0]
-            # A ring closes as soon as it comes back on itself, so that none passes twice by a point.
-            var k = way.len() - 1
-            while k >= 0 && way[k][0].head != last.tail { k-- }
+// Walks the borders into rings. One closes as soon as it comes back on itself, so that none passes twice by a point.
+function rings(borders: Array<Border>): Array<Array<Run>> {
+    let out: Array<Array<Run>> = []
+    for first in borders {
+        if first.walked { continue }
+        first.walked = true
+        let way = [first.run]
+        while true {
+            let tail = way[way.length() - 1][0].tail
+            var k = way.length() - 1
+            while k >= 0 && way[k][0].head != tail { k-- }
             if k >= 0 {
-                let ring: Array<Array<Piece>> = []
-                for j = k, way.len() - 1 { ring.push(way[j]) }
-                while way.len() > k { way.pop() }
+                let ring: Array<Run> = []
+                for i in k..<way.length() { ring.push(way[i]) }
+                while way.length() > k { way.pop() }
                 out.push(ring)
                 if k == 0 { break }
             }
-            let n = follow(way[way.len() - 1][0], all, used)
-            used[n] = true
-            way.push(all[n])
+            let next = way[way.length() - 1][0].follow(borders)
+            next.walked = true
+            way.push(next.run)
         }
     }
     return out
 }
 
-# Two runs as one when the corner between them is only a cut: stretches of one side, or straight sides in line.
-function melt(plan: Plan, now: Array<Piece>, next: Array<Piece>): Array<Piece> {
-    let out: Array<Piece> = []
-    for p in now {
-        for q in next { if p.source == q.source && p.t1 == q.t0 { out.push(piece(plan, p.source, p.t0, q.t1, p.head, q.tail, p.owner)) } }
+// How far the true ends of two sides are from the spot where they meet.
+function gap(p: Piece, q: Piece): float {
+    return distance(p.whole.at(p.t1), q.side.a) + distance(q.whole.at(q.t0), q.side.a)
+}
+
+class Plan(rule: Rule, operands: int, spots: Array<Vec2> = [], pieces: Array<Piece> = []) {
+    // The spot a point falls on, a new one when none is close.
+    function spot(self, p: Vec2): int {
+        var found = -1
+        var least = weld
+        for i, q in self.spots.indexed() {
+            if abs(q.x - p.x) >= weld || abs(q.y - p.y) >= weld { continue }
+            let d = distance(p, q)
+            if d < least {
+                least = d
+                found = i
+            }
+        }
+        if found >= 0 { return found }
+        self.spots.push(p)
+        return self.spots.length() - 1
     }
-    if out.len() > 0 { return out }
-    for p in now {
-        for q in next {
-            if p.side.curved || q.side.curved { continue }
-            let a = p.side.a
-            let d = q.side.d
-            let v = p.side.d
-            let size = hypot(d.x - a.x, d.y - a.y)
-            let t = (v.x - a.x) * (d.x - a.x) + (v.y - a.y) * (d.y - a.y)
-            if t <= 0.0 || t >= size * size || abs((v.x - a.x) * (d.y - a.y) - (v.y - a.y) * (d.x - a.x)) >= size * touch { continue }
-            plan.sources.push(line(a, d))
-            return [piece(plan, plan.sources.len() - 1, 0.0, 1.0, p.head, q.tail, p.owner)]
+
+    function piece(self, whole: Side, t0: float, t1: float, head: int, tail: int, owner: int): Piece {
+        let side = whole.bent(t0, t1, self.spots[head], self.spots[tail])
+        return Piece(side, side.hull(), whole, t0, t1, head, tail, owner, false)
+    }
+
+    // Cuts one piece; a cut that falls on one of its ends is none.
+    function split(self, p: Piece, cuts: Array<Cut>, out: Array<Piece>) {
+        var t = p.t0
+        var head = p.head
+        for cut in cuts.sortedBy(function(c: Cut): float { return c.t }) {
+            if cut.spot == head || cut.spot == p.tail { continue }
+            let u = p.t0 + (p.t1 - p.t0) * cut.t
+            out.push(self.piece(p.whole, t, u, head, cut.spot, p.owner))
+            t = u
+            head = cut.spot
+        }
+        if head != p.head {
+            out.push(self.piece(p.whole, t, p.t1, head, p.tail, p.owner))
+        } else if head != p.tail {
+            out.push(p)
         }
     }
-    return out
-}
 
-type Pair(p: Piece, q: Piece)
+    function add(self, s: Side, owner: int) {
+        let head = self.spot(s.a)
+        let whole = self.piece(s, 0.0, 1.0, head, self.spot(s.d), owner)
+        let cuts: Array<Cut> = []
+        if s is Curve {
+            for t in s.turns() { cuts.push(Cut(t, self.spot(s.at(t)))) }
+        }
+        self.split(whole, cuts, self.pieces)
+    }
 
-# How far the true ends of two sides are from the spot where they meet.
-function gap(plan: Plan, p: Piece, q: Piece): float {
-    let e = at(plan.sources[p.source], p.t1)
-    let s = at(plan.sources[q.source], q.t0)
-    let v = q.side.a
-    return hypot(e.x - v.x, e.y - v.y) + hypot(s.x - v.x, s.y - v.y)
-}
+    // Cuts the pieces at the spots they run through; whether there was any.
+    function cutAtSpots(self): bool {
+        let next: Array<Piece> = []
+        for p in self.pieces {
+            let cuts: Array<Cut> = []
+            for i, v in self.spots.indexed() {
+                if i == p.head || i == p.tail || !p.box.around(v) { continue }
+                let t = p.side.nearest(v)
+                if distance(p.side.at(t), v) < weld { cuts.push(Cut(t, i)) }
+            }
+            self.split(p, cuts, next)
+        }
+        let cut = next.length() > self.pieces.length()
+        self.pieces = next
+        return cut
+    }
 
-# Where p and q lie on each other before their corner, the corner goes back to the spot that both truly reach.
-function share(plan: Plan, p: Piece, next: Array<Piece>, ring: Array<Array<Piece>>, corner: int): Pair {
-    var best = Pair(p: p, q: next[0])
-    var least = gap(plan, p, next[0])
-    for n in next {
-        var u = p
-        var q = n
-        var i = corner
-        var going = true
-        while going {
-            going = false
-            i--
-            for x in ring[i % ring.len()] {
-                if x.head == p.head || x.source != u.source || x.t1 != u.t1 { continue }
-                for y in ring[i % ring.len()] {
-                    if y.source != q.source || y.t1 != q.t0 { continue }
-                    u = piece(plan, u.source, u.t0, x.t0, u.head, x.head, u.owner)
-                    q = piece(plan, q.source, y.t0, q.t1, y.head, q.tail, q.owner)
-                    going = true
+    // Cuts the pieces where they cross; whether there was any.
+    function cutAtCrossings(self): bool {
+        let pieces = self.pieces
+        let cuts: Array<Array<Cut>> = []
+        for p in pieces { cuts.push([]) }
+        for i, p in pieces.indexed() {
+            for j in i + 1..<pieces.length() {
+                let q = pieces[j]
+                if p.searched && q.searched || !p.box.near(q.box, 0.0) || p.alike(q) { continue }
+                for m in crossings(p.side, q.side) {
+                    let v = self.spot(p.side.at(m.s))
+                    cuts[i].push(Cut(m.s, v))
+                    cuts[j].push(Cut(m.t, v))
+                }
+            }
+        }
+        let next: Array<Piece> = []
+        for i, p in pieces.indexed() {
+            p.searched = true
+            self.split(p, cuts[i], next)
+        }
+        self.pieces = next
+        return next.length() > pieces.length()
+    }
+
+    // The spots come first: sides lying on each other are then the same pieces, never searched for crossings.
+    function cut(self) {
+        var cutting = true
+        while cutting {
+            while self.cutAtSpots() {}
+            cutting = self.cutAtCrossings()
+        }
+    }
+
+    function windings(self): Array<int> {
+        let out: Array<int> = []
+        for i in 0..<self.operands { out.push(0) }
+        return out
+    }
+
+    function edges(self): Array<Edge> {
+        let all: Array<Edge> = []
+        for p in self.pieces {
+            var edge: Edge? = nil
+            for e in all {
+                if e.run[0].alike(p) {
+                    edge = e
                     break
                 }
-                break
             }
-            if going && gap(plan, u, q) < least - 0.0001 {
-                least = gap(plan, u, q)
-                best = Pair(p: u, q: q)
+            let e = edge ?? Edge([], self.windings())
+            if edge == nil { all.push(e) }
+            e.run.push(p)
+            e.steps[p.owner] += e.run[0].head == p.head ? 1 : -1
+        }
+        let out: Array<Edge> = []
+        for e in all {
+            if e.steps.turned() { out.push(e) }
+        }
+        return out
+    }
+
+    // The windings of the shape just below an edge, or just left of an upright one: a ray across it counts what it meets.
+    function below(self, edge: Edge, edges: Array<Edge>, upright: bool): Array<int> {
+        let m = edge.run[0].side.at(0.5)
+        let sum = self.windings()
+        for e in edges {
+            let s = e.run[0].side
+            let up = upright ? s.a.x <= m.x : s.a.y <= m.y
+            let down = upright ? s.d.x <= m.x : s.d.y <= m.y
+            if up == down || same(e, edge) || !s.before(m, upright) { continue }
+            for i, step in e.steps.indexed() { sum[i] += up == upright ? step : -step }
+        }
+        return sum
+    }
+
+    // The edges between inside and outside.
+    function borders(self): Array<Border> {
+        let edges = self.edges()
+        let out: Array<Border> = []
+        for e in edges {
+            let s = e.run[0].side
+            let upright = abs(s.d.x - s.a.x) > abs(s.d.y - s.a.y)
+            let forward = upright ? s.d.x > s.a.x : s.d.y > s.a.y
+            let lowerIsLeft = forward != upright
+            let lower = self.below(e, edges, upright)
+            let upper: Array<int> = []
+            for i, step in e.steps.indexed() { upper.push(lowerIsLeft ? lower[i] - step : lower[i] + step) }
+            let left = self.rule.inside(lowerIsLeft ? lower : upper)
+            let right = self.rule.inside(lowerIsLeft ? upper : lower)
+            if left == right { continue }
+            let head = right ? e.run[0].head : e.run[0].tail
+            let run: Run = []
+            for p in e.run { run.push(p.head == head ? p : p.back()) }
+            out.push(Border(run, false))
+        }
+        return out
+    }
+
+    // Two runs as one when the corner between them is only a cut: stretches of one side, or straight sides in line.
+    function melted(self, now: Run, next: Run): Run? {
+        let out: Run = []
+        for p in now {
+            for q in next {
+                if same(p.whole, q.whole) && p.t1 == q.t0 { out.push(self.piece(p.whole, p.t0, q.t1, p.head, q.tail, p.owner)) }
             }
         }
+        if out.length() > 0 { return out }
+        for p in now {
+            for q in next {
+                if p.side is Curve || q.side is Curve { continue }
+                let along = q.side.d - p.side.a
+                let v = p.side.d - p.side.a
+                let size = along.length()
+                let t = v.dot(along)
+                if t > 0.0 && t < size * size && abs(v.x * along.y - v.y * along.x) < size * weld {
+                    return [self.piece(Line(a: p.side.a, d: q.side.d), 0.0, 1.0, p.head, q.tail, p.owner)]
+                }
+            }
+        }
+        return nil
     }
-    return best
+
+    // Where p and a side of the next run lie on each other before their corner, the corner goes back to the spot that both
+    // truly reach.
+    function shared(self, p: Piece, next: Run, ring: Array<Run>, corner: int): Joint {
+        var best = Joint(p, next[0])
+        var least = p.gap(next[0])
+        for n in next {
+            var joint: Joint? = Joint(p, n)
+            var i = corner
+            while joint != nil {
+                i--
+                joint = self.stepBack(joint, ring[i % ring.length()], p.head)
+                if joint != nil && joint.p.gap(joint.q) < least - 0.0001 {
+                    least = joint.p.gap(joint.q)
+                    best = joint
+                }
+            }
+        }
+        return best
+    }
+
+    // The joint one run earlier, when both its sides are in that run.
+    function stepBack(self, joint: Joint, run: Run, limit: int): Joint? {
+        let p = joint.p
+        let q = joint.q
+        for x in run {
+            if x.head == limit || !same(x.whole, p.whole) || x.t1 != p.t1 { continue }
+            for y in run {
+                if same(y.whole, q.whole) && y.t1 == q.t0 {
+                    return Joint(self.piece(p.whole, p.t0, x.t0, p.head, x.head, p.owner), self.piece(q.whole, y.t0, q.t1, y.head, q.tail, q.owner))
+                }
+            }
+            return nil
+        }
+        return nil
+    }
+
+    // One piece for each side of a ring.
+    function joined(self, ring: Array<Run>): Run {
+        let n = ring.length()
+        var start = 0
+        while start < n && self.melted(ring[(start + n - 1) % n], ring[start]) != nil { start++ }
+        start = start % n
+        var now = ring[start]
+        let out: Run = []
+        for i in start + 1..<start + n {
+            let next = ring[i % n]
+            let whole = self.melted(now, next)
+            if whole != nil {
+                now = whole
+                continue
+            }
+            let joint = self.shared(now[0], next, ring, i)
+            out.push(joint.p)
+            now = same(joint.q, next[0]) ? next : [joint.q]
+        }
+        if out.length() == 0 { return [now[0]] }
+        let joint = self.shared(now[0], [out[0]], ring, start + n)
+        out[0] = joint.q
+        out.push(joint.p)
+        return out
+    }
+
+    // The sides of a ring, each corner put back where its two sides truly cross, so that no curve is bent to a spot.
+    function finished(self, ring: Run, leaving: Array<int>): Contour {
+        let n = ring.length()
+        let corners: Array<Vec2> = []
+        for i, q in ring.indexed() {
+            let p = ring[(i + n - 1) % n]
+            corners.push(q.side.a)
+            if leaving[q.head] == 1 && distance(p.side.a, q.side.a) >= 4.0 * weld && distance(q.side.d, q.side.a) >= 4.0 * weld && p.gap(q) >= 0.0001 {
+                let m = settle(p.whole, q.whole, Meet(p.t1, q.t0), -0.1, 1.1)
+                if m == nil { continue }
+                let c = p.whole.at(m.s)
+                if distance(c, q.side.a) > 2.0 * weld { continue }
+                corners[i] = c
+                p.t1 = m.s
+                q.t0 = m.t
+            }
+        }
+        let out: Contour = []
+        for i, p in ring.indexed() { out.push(p.whole.bent(p.t0, p.t1, corners[i], corners[(i + 1) % n])) }
+        return out
+    }
+
+    function result(self): Path {
+        self.cut()
+        let borders = self.borders()
+        // More than one border leaves a spot where the outline touches itself.
+        let leaving: Array<int> = []
+        for v in self.spots { leaving.push(0) }
+        for b in borders { leaving[b.run[0].head]++ }
+        let out: Path = []
+        for ring in borders.rings() { out.push(self.finished(self.joined(ring), leaving)) }
+        return out
+    }
 }
 
-function join(plan: Plan, ring: Array<Array<Piece>>): Array<Piece> {
-    let n = ring.len()
-    var start = 0
-    while start < n && melt(plan, ring[(start + n - 1) % n], ring[start]).len() > 0 { start++ }
-    start = start % n
-    var now = ring[start]
-    let out: Array<Piece> = []
-    for i = 1, n - 1 {
-        let next = ring[(start + i) % n]
-        let whole = melt(plan, now, next)
-        if whole.len() > 0 {
-            now = whole
-        } else {
-            let pair = share(plan, now[0], next, ring, start + i)
-            out.push(pair.p)
-            now = pair.q == next[0] ? next : [pair.q]
+function around(box: Box, v: Vec2): bool {
+    return v.x >= box.x0 - weld && v.x <= box.x1 + weld && v.y >= box.y0 - weld && v.y <= box.y1 + weld
+}
+
+function combine(rule: Rule, paths: Array<Path>): Path {
+    let plan = Plan(rule, paths.length())
+    for owner, path in paths.indexed() {
+        for contour in path {
+            for s in contour { plan.add(s, owner) }
         }
     }
-    if out.len() == 0 { return [now[0]] }
-    let pair = share(plan, now[0], [out[0]], ring, start + n)
-    out[0] = pair.q
-    out.push(pair.p)
-    return out
+    return plan.result()
 }
 
-# The sides of a ring, each corner put back where its two sides truly cross, so that no curve is bent to a spot.
-function finish(plan: Plan, ring: Array<Piece>, shared: Array<int>): Array<Side> {
-    let n = ring.len()
-    let corners: Array<Pt> = []
-    let starts: Array<float> = []
-    let ends: Array<float> = []
-    for p in ring {
-        corners.push(p.side.a)
-        starts.push(p.t0)
-        ends.push(p.t1)
-    }
-    for i = 0, n - 1 {
-        let p = ring[(i + n - 1) % n]
-        let q = ring[i]
-        let v = q.side.a
-        let long = 4.0 * weld
-        if shared[q.head] > 1 || hypot(p.side.a.x - v.x, p.side.a.y - v.y) < long || hypot(q.side.d.x - v.x, q.side.d.y - v.y) < long { continue }
-        if gap(plan, p, q) < 0.0001 { continue }
-        let m = settle(plan.sources[p.source], plan.sources[q.source], p.t1, q.t0, -0.1, 1.1)
-        if m == nil { continue }
-        let c = at(plan.sources[p.source], m.s)
-        if hypot(c.x - v.x, c.y - v.y) > 2.0 * weld { continue }
-        corners[i] = c
-        ends[(i + n - 1) % n] = m.s
-        starts[i] = m.t
-    }
-    let out: Array<Side> = []
-    for i = 0, n - 1 { out.push(shape(plan.sources[ring[i].source], starts[i], ends[i], corners[i], corners[(i + 1) % n])) }
-    return out
-}
+export function union(paths: Array<Path>): Path { return combine(Union, paths) }
 
-function combine(paths: Array<Path>, inside: function(Array<int>): bool): Path {
-    let plan = load(paths)
-    cutAll(plan)
-    let kept = border(edges(plan, paths.len()), paths.len(), inside)
-    let shared: Array<int> = []
-    for v in plan.spots { shared.push(0) }
-    for run in kept { shared[run[0].head] += 1 }
-    let out: Array<Array<Side>> = []
-    for ring in rings(kept) { out.push(finish(plan, join(plan, ring), shared)) }
-    return Path(rings: out)
-}
+export function without(a: Path, b: Path): Path { return combine(Difference, [a, b]) }
 
-let anywhere = function(w: Array<int>): bool {
-    for n in w { if n != 0 { return true } }
-    return false
-}
+export function within(a: Path, b: Path): Path { return combine(Intersection, [a, b]) }
 
-export function add(paths: Array<Path>): Path { return combine(paths, anywhere) }
-
-export function sub(a: Path, b: Path): Path { return combine([a, b], function(w: Array<int>): bool { return w[0] != 0 && w[1] == 0 }) }
-
-export function both(a: Path, b: Path): Path { return combine([a, b], function(w: Array<int>): bool { return w[0] != 0 && w[1] != 0 }) }
-
-# One outline without overlap: outer rings clockwise, holes counterclockwise.
-export function simplify(p: Path): Path { return combine([p], anywhere) }
+// One outline without overlap.
+export function simplified(p: Path): Path { return combine(Union, [p]) }

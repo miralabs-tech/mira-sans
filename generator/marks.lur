@@ -1,0 +1,98 @@
+// The marks set on accented letters, centred on x = 0, their bottom at 0.
+import { min } from "std:math"
+import { Logo } from "./logo"
+import { union, within } from "./ops"
+import { Box, Contour, Path, Side, Vertex, bounds, mirror, move, polygon, rect, scale, upend } from "./path"
+import { Pen, halfBar, halfStem, piece, pieceHeight, ring, shard, slit } from "./pen"
+import { Arc, stroke } from "./stroke"
+
+export type Mark { Acute, Grave, Circumflex, Caron, Dieresis, Dot, Tilde, Ring, Macron, Breve, Hungarumlaut, Cedilla, Comma, Ogonek }
+
+export function draw(m: Mark, p: Pen): Path {
+    return match m {
+        Acute => p.acute(),
+        Grave => p.acute().mirror(0.0),
+        Circumflex => p.circumflex(),
+        Caron => p.caron(),
+        Dieresis => p.dieresis(),
+        Dot => p.piece().move(-p.halfStem(), 0.0),
+        Tilde => p.tilde(),
+        Ring => p.ringMark(),
+        Macron => p.macron(),
+        Breve => p.breve(),
+        Hungarumlaut => p.hungarumlaut(),
+        Cedilla | Comma => p.cedilla(),
+        Ogonek => p.ogonek(),
+    }
+}
+
+// Whether the mark hangs under its letter.
+export function hangs(m: Mark): bool { return m == Cedilla || m == Comma || m == Ogonek }
+
+function acuteWidth(p: Pen): float { return 158.0 + p.stem * 0.45 }
+
+function acute(p: Pen): Path { return shard(p.acuteWidth(), 0.98 * p.stem + 8.0).move(-p.acuteWidth() * 0.42, 0.0) }
+
+function circumflex(p: Pen): Path {
+    let w = 132.0 + p.stem * 0.42
+    let rise = Logo.slope * w
+    let thick = 0.95 * p.stem + 4.0
+    return polygon([Vertex(-w, 0.0), Vertex(0.0, rise), Vertex(w, 0.0), Vertex(w, thick), Vertex(0.0, rise + thick), Vertex(-w, thick)])
+}
+
+function caron(p: Pen): Path { return p.circumflex().upend(p.circumflex().bounds().y1) }
+
+function dieresis(p: Pen): Path {
+    let w = p.stem * 0.96
+    let gap = 62.0 + p.stem * 0.46
+    let dot = shard(w, p.pieceHeight() * 0.92)
+    return union([dot.move(-gap / 2.0 - w, 0.0), dot.move(gap / 2.0, 0.0)])
+}
+
+function tilde(p: Pen): Path {
+    let w = 172.0 + p.stem * 0.3
+    let k = 162.0 / (0.56 * w + 40.0)
+    let wave = [Vertex(-w - 240.0, -40.0 - 200.0 * k), Vertex(-w * 0.44, 122.0, 60.0), Vertex(w * 0.44, 18.0, 60.0), Vertex(w + 240.0, 180.0 + 200.0 * k)].stroke(p.stem * 0.86, 1.0).within(rect(-w, -900.0, w, 1200.0))
+    return wave.move(0.0, -wave.bounds().y0 + 14.0)
+}
+
+export function ringMark(p: Pen): Path {
+    let wide = 176.0 + p.stem * 0.7
+    return Pen(p.stem * 0.72, 1.0, p.counter).ring(wide, 0.0, wide).move(-wide / 2.0, -6.0)
+}
+
+function macron(p: Pen): Path {
+    let w = 160.0 + p.stem * 0.2
+    return rect(-w, 26.0, w, 26.0 + 1.7 * p.halfBar())
+}
+
+function breve(p: Pen): Path {
+    let w = 142.0 + p.stem * 0.3
+    let t = p.stem * 0.84
+    return [Vertex(-w, 230.0), Vertex(-w, t / 2.0, Arc.largest), Vertex(w, t / 2.0, Arc.largest), Vertex(w, 230.0)].stroke(t, 1.0).within(rect(-400.0, 0.0, 400.0, 168.0))
+}
+
+function hungarumlaut(p: Pen): Path {
+    let one = p.acute().scale(0.72, 1.0)
+    let apart = 0.72 * p.acuteWidth() + 34.0 + p.stem * 0.2
+    return union([one, one.move(apart, 0.0)]).move(-apart / 2.0, 0.0)
+}
+
+// The logo's shard, hung under the letter as it hangs under the m.
+function cedilla(p: Pen): Path {
+    let w = 0.92 * p.stem + 10.0
+    let top = -0.72 * p.slit()
+    let low = -140.0 - 0.1 * p.stem
+    let half = Logo.slope * w / 2.0
+    return polygon([Vertex(-w / 2.0, top - half), Vertex(w / 2.0, top + half), Vertex(w / 2.0, low), Vertex(-w / 2.0, low - Logo.slope * w)])
+}
+
+// Leaves the letter flush with its right edge, turns once, ends flat.
+function ogonek(p: Pen): Path {
+    let k = 82.0 / 118.0
+    let length = Vec2(1.0, k).length()
+    let t = min(0.26 * p.stem + 32.6, p.stem / length)
+    let x = p.halfStem() - t / 2.0 * length
+    let y = -218.0 + t / 2.0
+    return [Vertex(x + 26.0 * k, 26.0), Vertex(x - 92.0 * k, -92.0, 60.0), Vertex(x - 92.0 * k, y, 74.0), Vertex(x + 62.0, y)].stroke(t, 1.0)
+}

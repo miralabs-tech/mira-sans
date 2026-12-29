@@ -1,119 +1,110 @@
-# Where sides meet: the parts of a cubic, its nearest point, its crossings.
+// Where sides meet: the parts of a curve, its nearest point, its crossings.
 import { abs, max, min } from "std:math"
-import { Pt, Side, at, curve, hypot, pt, speed } from "./path"
+import { Box, Side, at, hull, near, speed } from "./path"
 
-# The positions s on one side and t on the other where the two cross.
+// The positions s on one side and t on the other where the two cross.
 export type Meet(s: float, t: float)
 
-# A part of a side being searched, from u to v.
-type Part(side: Side, u: float, v: float)
+// The part of a side from u to v, while it is searched.
+type Part(side: Side, box: Box, u: float, v: float)
 
-function mix(a: Pt, b: Pt, t: float): Pt { return pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t) }
-
-# The polar form of the cubic: its handles over any stretch are values of it.
-function polar(s: Side, t: float, u: float, v: float): Pt {
-    let ab = mix(s.a, s.b, t)
-    let bc = mix(s.b, s.c, t)
-    let cd = mix(s.c, s.d, t)
-    return mix(mix(ab, bc, u), mix(bc, cd, u), v)
+// The polar form of a cubic: its handles over any stretch are values of it.
+function polar(s: Side.Curve, t: float, u: float, v: float): Vec2 {
+    let ab = s.a.lerp(s.b, t)
+    let bc = s.b.lerp(s.c, t)
+    let cd = s.c.lerp(s.d, t)
+    return ab.lerp(bc, u).lerp(bc.lerp(cd, u), v)
 }
 
-# The exact stretch of a cubic from u to v, backwards when u > v.
-export function stretch(s: Side, u: float, v: float): Side {
-    return curve(polar(s, u, u, u), polar(s, u, u, v), polar(s, u, v, v), polar(s, v, v, v))
+// The exact stretch of a curve from u to v, backwards when u > v.
+export function stretch(s: Side.Curve, u: float, v: float): Side.Curve {
+    return Curve(polar(s, u, u, v), polar(s, u, v, v), a: polar(s, u, u, u), d: polar(s, v, v, v))
 }
 
-export function nearest(s: Side, p: Pt): float {
+// The position on a side closest to a point: the best of nine, then Newton.
+export function nearest(s: Side, p: Vec2): float {
     var t = 0.0
-    if s.curved {
-        var best = -1.0
-        for i = 0, 8 {
-            let q = at(s, float(i) / 8.0)
-            let d = (q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)
-            if best < 0.0 || d < best {
+    if s is Curve {
+        var best = (s.a - p).length()
+        for i = 1, 8 {
+            let d = (s.at(i / 8.0) - p).length()
+            if d < best {
                 best = d
-                t = float(i) / 8.0
+                t = i / 8.0
             }
         }
     }
-    let steps = s.curved ? 6 : 1
-    for i = 1, steps {
-        let q = at(s, t)
-        let v = speed(s, t)
-        let size = v.x * v.x + v.y * v.y
+    let steps = s is Curve ? 6 : 1
+    for step in 0..<steps {
+        let v = s.speed(t)
+        let size = v.dot(v)
         if size == 0.0 { break }
-        t = max(0.0, min(1.0, t + ((p.x - q.x) * v.x + (p.y - q.y) * v.y) / size))
+        t = max(0.0, min(1.0, t + (p - s.at(t)).dot(v) / size))
     }
     return t
 }
 
-function low(a: float, b: float, c: float, d: float): float { return min(min(a, b), min(c, d)) }
-function high(a: float, b: float, c: float, d: float): float { return max(max(a, b), max(c, d)) }
-
-# Whether the boxes of the handles come closer than the gap.
-export function close(p: Side, q: Side, gap: float): bool {
-    return low(p.a.x, p.b.x, p.c.x, p.d.x) <= high(q.a.x, q.b.x, q.c.x, q.d.x) + gap && low(q.a.x, q.b.x, q.c.x, q.d.x) <= high(p.a.x, p.b.x, p.c.x, p.d.x) + gap && low(p.a.y, p.b.y, p.c.y, p.d.y) <= high(q.a.y, q.b.y, q.c.y, q.d.y) + gap && low(q.a.y, q.b.y, q.c.y, q.d.y) <= high(p.a.y, p.b.y, p.c.y, p.d.y) + gap
-}
-
 function flat(s: Side): bool {
-    if !s.curved { return true }
-    let b = mix(s.a, s.d, 1.0 / 3.0)
-    let c = mix(s.a, s.d, 2.0 / 3.0)
-    return abs(s.b.x - b.x) < 0.02 && abs(s.b.y - b.y) < 0.02 && abs(s.c.x - c.x) < 0.02 && abs(s.c.y - c.y) < 0.02
+    if s is Curve {
+        let b = s.b - s.a.lerp(s.d, 1.0 / 3.0)
+        let c = s.c - s.a.lerp(s.d, 2.0 / 3.0)
+        return abs(b.x) < 0.02 && abs(b.y) < 0.02 && abs(c.x) < 0.02 && abs(c.y) < 0.02
+    }
+    return true
 }
+
+function part(s: Side, u: float, v: float): Part { return Part(s, s.hull(), u, v) }
 
 function halves(p: Part): Array<Part> {
-    if flat(p.side) { return [p] }
-    let m = (p.u + p.v) / 2.0
-    return [Part(side: stretch(p.side, 0.0, 0.5), u: p.u, v: m), Part(side: stretch(p.side, 0.5, 1.0), u: m, v: p.v)]
+    let s = p.side
+    if s is Curve && !s.flat() {
+        let m = (p.u + p.v) / 2.0
+        return [s.stretch(0.0, 0.5).part(p.u, m), s.stretch(0.5, 1.0).part(m, p.v)]
+    }
+    return [p]
 }
 
-# Newton on both sides at once, from s and t; what does not settle on a common point is no crossing.
-export function settle(p: Side, q: Side, s0: float, t0: float, first: float, last: float): Meet? {
-    var s = s0
-    var t = t0
-    for i = 1, 8 {
-        let a = at(p, s)
-        let b = at(q, t)
-        let v = speed(p, s)
-        let w = speed(q, t)
+// Newton on both sides at once, from s and t; what does not settle on a common point is no crossing.
+export function settle(p: Side, q: Side, start: Meet, first: float, last: float): Meet? {
+    var s = start.s
+    var t = start.t
+    for step in 0..<8 {
+        let gap = q.at(t) - p.at(s)
+        let v = p.speed(s)
+        let w = q.speed(t)
         let k = v.x * w.y - v.y * w.x
         if k == 0.0 { return nil }
-        let ds = ((b.x - a.x) * w.y - (b.y - a.y) * w.x) / k
-        let dt = ((b.x - a.x) * v.y - (b.y - a.y) * v.x) / k
+        let ds = (gap.x * w.y - gap.y * w.x) / k
+        let dt = (gap.x * v.y - gap.y * v.x) / k
         s = max(first, min(last, s + ds))
         t = max(first, min(last, t + dt))
         if abs(ds) + abs(dt) < 0.0000000000001 { break }
     }
-    let a = at(p, s)
-    let b = at(q, t)
-    if hypot(a.x - b.x, a.y - b.y) > 0.00001 { return nil }
-    return Meet(s: s, t: t)
+    return (p.at(s) - q.at(t)).length() > 0.00001 ? nil : Meet(s, t)
 }
 
-function search(p: Side, q: Side, m: Part, n: Part, out: Array<Meet>) {
-    if !close(m.side, n.side, 0.001) { return }
-    if !flat(m.side) || !flat(n.side) {
-        for a in halves(m) { for b in halves(n) { search(p, q, a, b, out) } }
+function search(p: Side, q: Side, m: Part, n: Part, found: Array<Meet>) {
+    if !m.box.near(n.box, 0.001) { return }
+    if !m.side.flat() || !n.side.flat() {
+        for a in m.halves() {
+            for b in n.halves() { search(p, q, a, b, found) }
+        }
         return
     }
-    let vx = m.side.d.x - m.side.a.x
-    let vy = m.side.d.y - m.side.a.y
-    let wx = n.side.d.x - n.side.a.x
-    let wy = n.side.d.y - n.side.a.y
-    let k = vx * wy - vy * wx
+    let v = m.side.d - m.side.a
+    let w = n.side.d - n.side.a
+    let k = v.x * w.y - v.y * w.x
     if k == 0.0 { return }
-    let ox = n.side.a.x - m.side.a.x
-    let oy = n.side.a.y - m.side.a.y
-    let s = (ox * wy - oy * wx) / k
-    let t = (ox * vy - oy * vx) / k
+    let gap = n.side.a - m.side.a
+    let s = (gap.x * w.y - gap.y * w.x) / k
+    let t = (gap.x * v.y - gap.y * v.x) / k
     if s < -0.1 || s > 1.1 || t < -0.1 || t > 1.1 { return }
-    let found = settle(p, q, m.u + (m.v - m.u) * s, n.u + (n.v - n.u) * t, 0.0, 1.0)
-    if found != nil { out.push(found) }
+    let meet = settle(p, q, Meet(m.u + (m.v - m.u) * s, n.u + (n.v - n.u) * t), 0.0, 1.0)
+    if meet != nil { found.push(meet) }
 }
 
 export function crossings(p: Side, q: Side): Array<Meet> {
-    let out: Array<Meet> = []
-    search(p, q, Part(side: p, u: 0.0, v: 1.0), Part(side: q, u: 0.0, v: 1.0), out)
-    return out
+    let found: Array<Meet> = []
+    search(p, q, p.part(0.0, 1.0), q.part(0.0, 1.0), found)
+    return found
 }

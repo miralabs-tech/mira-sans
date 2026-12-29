@@ -1,0 +1,57 @@
+// The signs of one weight while they are drawn: each stands at its left bearing, on the baseline.
+import { roundEven } from "./helpers"
+import { Box, Contour, Path, Side, bounds, move } from "./path"
+import { Pen } from "./pen"
+
+export type Weight(name: string, value: int, bearing: float, pen: Pen)
+
+export function weights(): Array<Weight> {
+    return [
+        Weight("Light", 300, 90.0, Pen(stem: 58.0, contrast: 1.0, counter: 340.0)),
+        Weight("Regular", 400, 85.0, Pen(stem: 85.0, contrast: 1.0, counter: 324.0)),
+        Weight("Medium", 500, 81.0, Pen(stem: 98.0, contrast: 1.0, counter: 304.0)),
+        Weight("SemiBold", 600, 76.0, Pen(stem: 112.0, contrast: 1.0, counter: 280.0)),
+        Weight("Bold", 700, 67.0, Pen(stem: 136.0, contrast: 0.9, counter: 268.0)),
+    ]
+}
+
+export function weightNamed(name: string): Weight? {
+    for w in weights() {
+        if w.name == name { return w }
+    }
+    return nil
+}
+
+// The shapes a variant of the family chooses.
+export type Choice(roundA: bool, slashedZero: bool)
+
+// The white left beside a side of a sign, by its form.
+export type Bearings(stem: float, round: float, open: float, arm: float, slant: float, capStem: float, capRound: float)
+
+export function bearings(w: Weight): Bearings {
+    let b = w.bearing
+    return Bearings(stem: b, round: b * 0.60, open: b * 0.40, arm: b * 0.34, slant: b * 0.17, capStem: b * 1.08, capRound: b * 0.80)
+}
+
+// `chars` holds every character the sign stands for; `base` is the letter an accented one kerns like.
+export type Sign(name: string, path: Path, left: float, right: float, advance: int, chars: string, base?: string)
+
+// The reference rounds its advances from single precision bounds.
+export function advanceOf(path: Path, right: float): float { return float(f32(path.bounds().x1)) + right }
+
+export class Signs(list: Array<Sign> = [], private byName: HashMap<string, Sign> = {}) {
+    function get(self, name: string): Sign { return self.byName[name] }
+
+    function add(self, sign: Sign) {
+        self.list.push(sign)
+        self.byName[sign.name] = sign
+    }
+
+    function put(self, name: string, path: Path, left: float, right: float, chars: string) {
+        let placed = path.move(left - path.bounds().x0, 0.0)
+        self.add(Sign(name, placed, left, right, roundEven(advanceOf(placed, right)), chars))
+    }
+
+    // A letter is named by itself.
+    function letter(self, char: string, path: Path, left: float, right: float) { self.put(char, path, left, right, char) }
+}
