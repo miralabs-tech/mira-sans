@@ -1,0 +1,34 @@
+# draw.exe <Weight> [round] [slashed]: prints the signs in the .glyphs format of compare/dump.py.
+import { args, exit } from "std:os"
+import { Path, Pt, Side } from "./path"
+import { Sign, Weight, weights } from "./sign"
+import { lines } from "./dump"
+import { hex4, signs } from "./set"
+
+function codes(list: Array<int>): string {
+    if list.len() == 0 { return "-" }
+    let out: Array<string> = []
+    for u in list { out.push(hex4(u)) }
+    return out.join(",")
+}
+
+let argv = args()
+var drawn = false
+var roundA = false
+var slashedZero = false
+for a in argv {
+    if a == "round" { roundA = true }
+    if a == "slashed" { slashedZero = true }
+}
+for w in weights() {
+    if argv.len() == 0 || w.name != argv[0] { continue }
+    drawn = true
+    for s in signs(w, roundA, slashedZero) {
+        print("G " .. s.name .. " " .. s.left .. " " .. s.right .. " " .. s.advance .. " " .. codes(s.codes))
+        for row in lines(s.path) { print(row) }
+    }
+}
+if !drawn {
+    print("usage: draw <Light|Regular|Medium|SemiBold|Bold> [round] [slashed]")
+    exit(2)
+}
