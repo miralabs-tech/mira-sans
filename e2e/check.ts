@@ -205,6 +205,8 @@ for (const [name, browser] of Object.entries(browsers))
         const want = ["Regular", "SemiBold", "Bold"].flatMap((s) => [`Ete2027-${s}.ttf`, `Ete2027-${s}.woff2`]);
         expect(fonts.join() === [...want, "OFL.txt"].join(), `${name}: the archive holds ${fonts.join(", ")}`);
         console.log(`${name} loads the ${fonts.length - 1} fonts of the archive`);
+        const family = await page.locator(".next pre").evaluate((e) => getComputedStyle(e).fontFamily.replace(/["']/g, ""));
+        expect(family.startsWith("Mira Mono"), `${name}: the code at the end is set in ${family}`);
       },
       { browser, acceptDownloads: true },
     ),
@@ -270,7 +272,7 @@ jobs.push(() =>
       const links = await page.locator("a[href]").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
       const inside = [...new Set(links.filter((l) => l.startsWith(site)).map((l) => l.replace(/#.*/, "")))];
       const lost = (await Promise.all(inside.map(async (l) => ((await fetch(l)).ok ? "" : l)))).filter(Boolean);
-      expect(inside.length === 12 && lost.length === 0, `${inside.length} internal links, lost: ${lost.join(", ") || "none"}`);
+      expect(inside.length === 22 && lost.length === 0, `${inside.length} internal links, lost: ${lost.join(", ") || "none"}`);
     },
     { javaScriptEnabled: false },
   ),
@@ -315,11 +317,39 @@ for (const [path, want] of [["", "normal"], ["composer/", "normal"], ["games/", 
     }),
   );
 
+for (const width of [320, 1440])
+  jobs.push(() =>
+    visit(
+      "",
+      async (page) => {
+        for (const [i, [id, want]] of ([["case", "i m"], ["formes", "0 1 I O l |"], ["axe", "<= = =>"]] as const).entries()) {
+          await page.locator("#mono .rules label").nth(i).click();
+          await page.waitForTimeout(500);
+          const seen = await page.locator("#mono pre").evaluate((pre) => {
+            const marks = [...pre.querySelectorAll("mark")];
+            return {
+              lit: [...new Set(marks.map((m) => m.textContent ?? ""))].sort().join(" "),
+              widths: marks.map((m) => m.getBoundingClientRect().width),
+              beyond: pre.scrollWidth - pre.clientWidth,
+              loaded: [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Mira Mono" && f.status === "loaded"),
+            };
+          });
+          expect(seen.lit === want, `${width}: ${id} lights ${seen.lit} instead of ${want}`);
+          expect(seen.beyond <= 0, `${width}: the code overflows by ${seen.beyond} px on ${id}`);
+          if (id === "case") expect(Math.max(...seen.widths) - Math.min(...seen.widths) <= 0.1, `${width}: the lit cells are from ${Math.min(...seen.widths)} to ${Math.max(...seen.widths)} px wide`);
+          expect(seen.loaded, `${width}: no face of Mira Mono is loaded`);
+          await shot(page, `mono-${width}-${i + 1}`);
+        }
+      },
+      { width },
+    ),
+  );
+
 /* The laws of the design system that can be measured. */
 
 jobs.push(() =>
   visit("", async (page) => {
-    for (const [link, title] of [["Essayer", "Essayez-la"], ["Alphabet", "caractères"], ["Télécharger", "Cinq graisses"]] as const) {
+    for (const [link, title] of [["Essayer", "Essayez-la"], ["Alphabet", "caractères"], ["Mira Mono", "pour le code"], ["Télécharger", "Deux familles"]] as const) {
       await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: link, exact: true }).click();
       await page.waitForTimeout(1300);
       const here = await page.locator(".bar [aria-current]").textContent();

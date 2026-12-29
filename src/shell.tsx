@@ -24,6 +24,7 @@ const SECTIONS = [
   ["essayer", "Essayer"],
   ["construction", "Construction"],
   ["alphabet", "Alphabet"],
+  ["mono", "Mira Mono"],
   ["telecharger", "Télécharger"],
 ] as const;
 const IDS = SECTIONS.map(([id]) => id);

@@ -100,6 +100,12 @@ body { margin: 0; }
 .rules strong { color: var(--sui-color-fg); font-size: 25px; font-weight: 600; line-height: 1.24; }
 .rules > [data-mira] { --at: 20px; inset-inline-start: 8px; z-index: 1; font-size: 24px; }
 
+/* code: each sign in its cell, the marked ones lit */
+.page :is(code, .mono) { font-family: var(--font-mono); }
+.board.code { align-items: stretch; }
+.code pre { width: 100%; margin: 0; font: 400 25px/1.6 var(--font-mono); font-feature-settings: inherit; background: linear-gradient(var(--sui-color-border) 1px, #0000 1px) 0 0 / 1ch 1lh, linear-gradient(90deg, var(--sui-color-border) 1px, #0000 1px) 0 0 / 1ch 1lh; }
+.code mark { display: inline-block; background: var(--sui-color-accent); color: var(--sui-color-accent-fg); }
+
 /* alphabet */
 .glyphs { display: grid; grid-template-columns: calc(3 * var(--u) - 16px) minmax(0, 1fr); gap: 48px; align-items: start; }
 .inspect { position: sticky; inset-block-start: 96px; z-index: 1; display: grid; gap: 20px; }
@@ -145,6 +151,8 @@ body { margin: 0; }
 .files a { display: inline-flex; align-items: center; min-height: 44px; margin-inline-start: 20px; }
 .files a:first-child { margin-inline-start: 0; }
 .files .sample { font-size: 31px; line-height: 1.2; }
+.files .family { height: auto; padding-block: 40px 14px; border-top: 0; font-size: 25px; font-weight: 600; }
+.files .mono-files :is(.sample, .family) { font-family: var(--font-mono); }
 
 /* closing */
 .close .head { margin: 0; }
@@ -179,7 +187,7 @@ body { margin: 0; }
 .next { display: grid; gap: 16px; justify-items: start; padding-block-start: 28px; border-top: 1px solid var(--sui-color-border); }
 .page .next h2 { margin: 0; overflow-wrap: anywhere; }
 .next p { max-width: 34em; color: var(--sui-color-muted); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
-.next pre { box-sizing: border-box; width: 100%; max-height: 260px; margin: 0; padding: 20px; overflow: auto; border-radius: 0 20px 0 0; background: var(--sui-color-surface); font: 400 14px/1.5 var(--font-mono); }
+.next pre { box-sizing: border-box; width: 100%; max-height: 260px; margin: 0; padding: 20px; overflow: auto; border-radius: 0 20px 0 0; background: var(--sui-color-surface); font: 400 14px/1.5 var(--font-mono); font-feature-settings: inherit; }
 .sheet .word { font-size: calc(0.6 * var(--u)); line-height: 1.12; letter-spacing: -0.015em; }
 .runs { display: grid; gap: 6px; font-size: 39px; line-height: 1.24; }
 .pack { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px; padding-block-start: 28px; border-top: 1px solid var(--sui-color-border); }
@@ -206,7 +214,7 @@ body { margin: 0; }
 /* a system palette paints no background: what says "here" and "chosen" keeps its own colours */
 @media (forced-colors: active) {
   [data-mira~="shard"], [data-part~="tabs:indicator"], [data-part~="toggle-group:indicator"], [data-part~="slider:range"], [data-part~="switch:control"][data-state="checked"], [data-part~="checkbox:control"][data-state="checked"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  :is(.tiles, .choices) label[data-state="checked"], [data-part~="toggle-group:item"][data-state="on"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :is(.tiles, .choices) label[data-state="checked"], .code mark, [data-part~="toggle-group:item"][data-state="on"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   :is([data-part~="button:root"], .tiles label, .board) { outline: 1px solid ButtonBorder; }
 }
 
@@ -246,6 +254,8 @@ body { margin: 0; }
   .settings [data-part~="toggle-group:item"] { min-width: 0; padding: 0 6px; }
   .settings [data-part~="toggle-group:root"] { display: grid; }
   .board { height: 260px; padding: 24px 20px; }
+  .board.code { height: auto; }
+  .code pre { font-size: min(15px, calc((100cqw - 80px) / 17.4)); }
   .tiles { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); }
   .tiles label { font-size: 30px; }
   .files .sample { font-size: 22px; }
