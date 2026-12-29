@@ -5,8 +5,10 @@ import { Box, Side, at, hull, near, speed } from "./path"
 // The positions s on one side and t on the other where the two cross.
 export type Meet(s: float, t: float)
 
+type Span(least: float, most: float)
+
 // The part of a side from u to v, while it is searched.
-type Part(side: Side, box: Box, u: float, v: float)
+type Part(side: Side, box: Box, flat: bool, u: float, v: float)
 
 // The polar form of a cubic: its handles over any stretch are values of it.
 function polar(s: Side.Curve, t: float, u: float, v: float): Vec2 {
@@ -53,13 +55,19 @@ function flat(s: Side): bool {
     return true
 }
 
-function part(s: Side, u: float, v: float): Part { return Part(s, s.hull(), u, v) }
+function part(s: Side, u: float, v: float): Part { return Part(s, s.hull(), s.flat(), u, v) }
 
 function halves(p: Part): Array<Part> {
     let s = p.side
-    if s is Curve && !s.flat() {
+    if s is Curve && !p.flat {
+        let ab = s.a.lerp(s.b, 0.5)
+        let bc = s.b.lerp(s.c, 0.5)
+        let cd = s.c.lerp(s.d, 0.5)
+        let abc = ab.lerp(bc, 0.5)
+        let bcd = bc.lerp(cd, 0.5)
+        let middle = abc.lerp(bcd, 0.5)
         let m = (p.u + p.v) / 2.0
-        return [s.stretch(0.0, 0.5).part(p.u, m), s.stretch(0.5, 1.0).part(m, p.v)]
+        return [part(Curve(ab, abc, a: s.a, d: middle), p.u, m), part(Curve(bcd, cd, a: middle, d: s.d), m, p.v)]
     }
     return [p]
 }
@@ -83,9 +91,34 @@ export function settle(p: Side, q: Side, start: Meet, first: float, last: float)
     return (p.at(s) - q.at(t)).length() > 0.00001 ? nil : Meet(s, t)
 }
 
+// How far the points of a side stand to the left of the line through a along v, least and most.
+function reach(s: Side, a: Vec2, v: Vec2): Span {
+    let start = v.x * (s.a.y - a.y) - v.y * (s.a.x - a.x)
+    let end = v.x * (s.d.y - a.y) - v.y * (s.d.x - a.x)
+    let span = Span(start < end ? start : end, start < end ? end : start)
+    if s is Curve {
+        let b = v.x * (s.b.y - a.y) - v.y * (s.b.x - a.x)
+        let c = v.x * (s.c.y - a.y) - v.y * (s.c.x - a.x)
+        if b < span.least { span.least = b }
+        if b > span.most { span.most = b }
+        if c < span.least { span.least = c }
+        if c > span.most { span.most = c }
+    }
+    return span
+}
+
+// Whether the strip along p that holds it leaves q wholly on one side: two sides that run together never cross.
+function apart(p: Side, q: Side): bool {
+    let v = p.d - p.a
+    let gap = 0.001 * v.length()
+    let own = p.reach(p.a, v)
+    let other = q.reach(p.a, v)
+    return other.least > own.most + gap || other.most < own.least - gap
+}
+
 function search(p: Side, q: Side, m: Part, n: Part, found: Array<Meet>) {
-    if !m.box.near(n.box, 0.001) { return }
-    if !m.side.flat() || !n.side.flat() {
+    if !m.box.near(n.box, 0.001) || m.side.apart(n.side) || n.side.apart(m.side) { return }
+    if !m.flat || !n.flat {
         for a in m.halves() {
             for b in n.halves() { search(p, q, a, b, found) }
         }

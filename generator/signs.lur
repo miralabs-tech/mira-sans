@@ -33,6 +33,8 @@ export function bearings(w: Weight): Bearings {
     return Bearings(stem: b, round: b * 0.60, open: b * 0.40, arm: b * 0.34, slant: b * 0.17, capStem: b * 1.08, capRound: b * 0.80)
 }
 
+// The path is clean, without overlap and its outer contours clockwise: what comes from an operation is, a bare polygon or a
+// mirrored path needs `simplified`.
 // `chars` holds every character the sign stands for; `base` is the letter an accented one kerns like.
 export type Sign(name: string, path: Path, left: float, right: float, advance: int, chars: string, base?: string)
 

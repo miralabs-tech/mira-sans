@@ -70,6 +70,12 @@ function alike(p: Piece, q: Piece): bool {
     return distance(m, q.side.at(q.side.nearest(m))) < weld
 }
 
+// Whether two monotone pieces that share an end can meet nowhere else: their boxes only touch.
+function chained(p: Piece, q: Piece): bool {
+    if p.head != q.head && p.head != q.tail && p.tail != q.head && p.tail != q.tail { return false }
+    return p.box.x1 <= q.box.x0 || q.box.x1 <= p.box.x0 || p.box.y1 <= q.box.y0 || q.box.y1 <= p.box.y0
+}
+
 // Whether the side crosses the level or upright line through m on the lower side of m.
 function before(s: Side, m: Vec2, upright: bool): bool {
     let goal = upright ? m.x : m.y
@@ -235,7 +241,7 @@ class Plan(rule: Rule, operands: int, spots: Array<Vec2> = [], pieces: Array<Pie
         for i, p in pieces.indexed() {
             for j in i + 1..<pieces.length() {
                 let q = pieces[j]
-                if p.searched && q.searched || !p.box.near(q.box, 0.0) || p.alike(q) { continue }
+                if p.searched && q.searched || !p.box.near(q.box, 0.0) || p.chained(q) || p.alike(q) { continue }
                 for m in crossings(p.side, q.side) {
                     let v = self.spot(p.side.at(m.s))
                     cuts[i].push(Cut(m.s, v))

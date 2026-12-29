@@ -5,7 +5,7 @@ import { figure1, figure2, figure3, figure4 } from "./figures"
 import { Level, Logo } from "./logo"
 import { lowerA, lowerC, lowerN, lowerO } from "./lowercase"
 import { ringMark } from "./marks"
-import { union, within, without } from "./ops"
+import { simplified, union, within, without } from "./ops"
 import { Box, Contour, Path, Side, Tracer, Vertex, bounds, centre, mirror, move, polygon, quarter, rect, turn, upend } from "./path"
 import { Pen, cutFoot, diagonal, endLow, endRight, flush, halfBar, halfStem, line, mouth, pill, quarterAcross, quarterUp, ring, shrunk, small, span, spline, thinned, widthCapO, widthN } from "./pen"
 import { apostrophe, brace, bracket, comma, dotAt, dotHeight, dotWidth, exclamation, guillemet, guillemets, highDot, highQuote, lowQuote, openQuote, paren, period, question, tick } from "./punctuation"
@@ -16,7 +16,7 @@ export function symbols(signs: Signs, p: Pen, b: Bearings) {
     let math = b.stem * 0.75
     signs.put("question", p.question(), b.open, b.open, "?")
     signs.put("exclam", p.exclamation(), b.stem, b.stem, "!")
-    signs.put("parenleft", p.paren(), b.stem * 0.8, b.open * 0.6, "(")
+    signs.put("parenleft", p.paren().simplified(), b.stem * 0.8, b.open * 0.6, "(")
     signs.put("bracketleft", p.bracket(), b.stem, b.open * 0.6, "[")
     signs.put("braceleft", p.brace(), b.open * 0.7, b.open * 0.6, "{")
     signs.put("plus", p.plus(), math, math, "+")
@@ -52,42 +52,42 @@ export function symbols(signs: Signs, p: Pen, b: Bearings) {
     signs.mirrored("arrowright", "arrowleft", "←")
     let up = p.arrow().quarter(Vec2(p.arrow().bounds().centre().x, Level.math))
     signs.put("arrowup", up, b.stem, b.stem, "↑")
-    signs.put("arrowdown", up.upend(2.0 * Level.math), b.stem, b.stem, "↓")
+    signs.put("arrowdown", up.upend(2.0 * Level.math).simplified(), b.stem, b.stem, "↓")
 
     let dot = b.stem * 0.72
     let period = p.period()
     let nextDot = p.dotWidth() + 1.55 * dot
-    signs.put("period", period, dot, dot, ".")
+    signs.put("period", period.simplified(), dot, dot, ".")
     signs.put("comma", p.comma(), dot, dot, ",")
     signs.put("colon", union([period, p.dotAt(p.highDot())]), dot * 1.1, dot * 1.1, ":")
     signs.put("semicolon", union([p.comma(), p.dotAt(p.highDot())]), dot * 1.1, dot * 1.1, ";")
-    signs.put("periodcentered", p.dotAt(Level.math - (p.dotHeight() + Logo.slope * p.dotWidth()) / 2.0), dot, dot, "·\u{2219}")
+    signs.put("periodcentered", p.dotAt(Level.math - (p.dotHeight() + Logo.slope * p.dotWidth()) / 2.0).simplified(), dot, dot, "·\u{2219}")
     signs.put("ellipsis", union([period, period.move(nextDot, 0.0), period.move(2.0 * nextDot, 0.0)]), dot, dot, "…")
 
     let nextQuote = p.dotWidth() + 46.0
-    signs.put("quotesingle", p.apostrophe(), dot * 0.8, dot * 0.8, "'")
+    signs.put("quotesingle", p.apostrophe().simplified(), dot * 0.8, dot * 0.8, "'")
     signs.put("quotedbl", p.tick().twice(nextQuote), dot, dot, "\"")
-    signs.put("quoteright", p.apostrophe(), dot * 0.6, dot * 0.6, "’")
+    signs.put("quoteright", p.apostrophe().simplified(), dot * 0.6, dot * 0.6, "’")
     signs.put("quoteleft", p.apostrophe().mirror(0.0), dot * 0.6, dot * 0.6, "‘")
     signs.put("quotedblright", p.highQuote().twice(nextQuote), dot * 0.7, dot * 0.7, "”")
     signs.put("quotedblleft", p.openQuote().twice(nextQuote), dot * 0.7, dot * 0.7, "“")
-    signs.put("quotesinglbase", p.lowQuote(), dot * 0.7, dot * 0.7, "‚")
+    signs.put("quotesinglbase", p.lowQuote().simplified(), dot * 0.7, dot * 0.7, "‚")
     signs.put("quotedblbase", p.lowQuote().twice(nextQuote), dot * 0.7, dot * 0.7, "„")
 
-    signs.put("hyphen", p.dash(250.0 + p.stem * 0.4), b.open * 1.1, b.open * 1.1, "-\u{2010}\u{2011}\u{AD}")
-    signs.put("endash", p.dash(500.0), b.open * 1.1, b.open * 1.1, "–")
-    signs.put("emdash", p.dash(860.0), b.open * 1.1, b.open * 1.1, "—")
-    signs.put("minus", p.mathBar(Level.math), math, math, "−")
-    signs.put("underscore", rect(0.0, -120.0, 520.0, -120.0 + p.stem * 0.8), 0.0, 0.0, "_")
+    signs.put("hyphen", p.dash(250.0 + p.stem * 0.4).simplified(), b.open * 1.1, b.open * 1.1, "-\u{2010}\u{2011}\u{AD}")
+    signs.put("endash", p.dash(500.0).simplified(), b.open * 1.1, b.open * 1.1, "–")
+    signs.put("emdash", p.dash(860.0).simplified(), b.open * 1.1, b.open * 1.1, "—")
+    signs.put("minus", p.mathBar(Level.math).simplified(), math, math, "−")
+    signs.put("underscore", rect(0.0, -120.0, 520.0, -120.0 + p.stem * 0.8).simplified(), 0.0, 0.0, "_")
     let low = Level.descender - 20.0
     let top = Level.ascender + 60.0
-    signs.put("bar", rect(0.0, low, p.stem * 0.86, top), b.stem * 1.2, b.stem * 1.2, "|")
+    signs.put("bar", rect(0.0, low, p.stem * 0.86, top).simplified(), b.stem * 1.2, b.stem * 1.2, "|")
     signs.put("brokenbar", union([rect(0.0, low, p.stem * 0.86, 0.32 * Level.cap), rect(0.0, 0.52 * Level.cap, p.stem * 0.86, top)]), b.stem * 1.2, b.stem * 1.2, "¦")
     let slash = p.thinned(0.92).diagonal(0.0, -90.0, 300.0, Level.ascender + 30.0)
-    signs.put("slash", slash, b.slant, b.slant, "/\u{2044}")
+    signs.put("slash", slash.simplified(), b.slant, b.slant, "/\u{2044}")
     signs.put("backslash", slash.mirror(0.0), b.slant, b.slant, "\\")
     let r = 86.0 + p.stem * 0.3
-    signs.put("bullet", polygon([Vertex(0.0, Level.math - r, r), Vertex(2.0 * r, Level.math - r, r), Vertex(2.0 * r, Level.math + r, r), Vertex(0.0, Level.math + r, r)]), b.stem, b.stem, "•")
+    signs.put("bullet", polygon([Vertex(0.0, Level.math - r, r), Vertex(2.0 * r, Level.math - r, r), Vertex(2.0 * r, Level.math + r, r), Vertex(0.0, Level.math + r, r)]).simplified(), b.stem, b.stem, "•")
     signs.put("degree", p.ringMark().raised(Level.cap + 14.0), b.open, b.open, "°")
 
     signs.put("plusminus", union([p.plus().move(0.0, 60.0), p.mathBar(40.0)]), math, math, "±")
@@ -121,7 +121,7 @@ export function symbols(signs: Signs, p: Pen, b: Bearings) {
 
 function mirrored(signs: Signs, name: string, twin: string, char: string) {
     let sign = signs.get(name)
-    signs.put(twin, sign.path.mirror(0.0), sign.right, sign.left, char)
+    signs.put(twin, sign.path.mirror(0.0).simplified(), sign.right, sign.left, char)
 }
 
 function twice(path: Path, apart: float): Path { return union([path, path.move(apart, 0.0)]) }

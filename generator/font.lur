@@ -88,14 +88,13 @@ function frame(stem: int): Outline {
     ]
 }
 
-// `shapes` are the outlines of the signs without overlap.
-export function writeFont(file: string, family: string, w: Weight, signs: Array<Sign>, shapes: Array<Path>) {
+export function writeFont(file: string, family: string, w: Weight, signs: Array<Sign>) {
     let glyphs = Glyphs()
     let space = roundEven(0.205 * 1000.0 + 0.35 * w.bearing)
     let empty: Outline = []
     glyphs.add(".notdef", 600, frame(int(w.pen.stem)), "")
     glyphs.add("space", space, empty, " \u{A0}")
-    for i, s in signs.indexed() { glyphs.add(s.name, s.advance, shapes[i].outline(), s.chars) }
+    for s in signs { glyphs.add(s.name, s.advance, s.path.outline(), s.chars) }
     let thin = roundEven(space * 0.62)
     glyphs.add("thinspace", thin, empty, "\u{2009}")
     glyphs.add("nnbsp", thin, empty, "\u{202F}")

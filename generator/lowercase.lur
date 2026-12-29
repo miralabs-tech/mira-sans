@@ -1,7 +1,7 @@
 // The lowercase letters.
 import { min } from "std:math"
 import { Level, Logo } from "./logo"
-import { union, without } from "./ops"
+import { simplified, union, without } from "./ops"
 import { Contour, Path, Side, Vertex, mirror, move, polygon, rect, turn, upend } from "./path"
 import { Pen, bowl, crossing, cutFoot, cutTop, endLeft, endRight, ess, flush, halfBar, halfStem, kay, line, mouth, nibLeft, nibRight, piece, pill, pointed, slashed, slit, span, square, upright, widthN, widthO, zed } from "./pen"
 import { Bearings, Sign, Signs } from "./signs"
@@ -9,7 +9,7 @@ import { Arc } from "./stroke"
 
 export function lowercase(signs: Signs, p: Pen, b: Bearings, roundA: bool) {
     let double = p.lowerA()
-    let round = p.lowerRoundA()
+    let round = p.lowerRoundA().simplified()
     signs.letter("a", roundA ? round : double, b.round, b.stem)
     signs.letter("b", p.lowerB(), b.stem, b.round)
     signs.letter("c", p.lowerC(), b.round, b.open)
@@ -37,7 +37,7 @@ export function lowercase(signs: Signs, p: Pen, b: Bearings, roundA: bool) {
     signs.letter("y", p.lowerY(), b.stem, b.stem)
     signs.letter("z", p.lowerZ(), b.open, b.open)
     signs.put("a.ss01", roundA ? double : round, b.round, b.stem, "")
-    signs.put("dotlessi", rect(0.0, 0.0, p.stem, Level.x), b.stem, b.stem, "ı")
+    signs.put("dotlessi", rect(0.0, 0.0, p.stem, Level.x).simplified(), b.stem, b.stem, "ı")
     signs.put("dotlessj", p.dotlessJ(), b.slant, b.stem, "ȷ")
 }
 

@@ -4,8 +4,7 @@ import { mkdir } from "std:fs"
 import { args, exit } from "std:os"
 import { processExitCode, processStderr, run } from "std:process"
 import { writeFont } from "./font"
-import { simplified } from "./ops"
-import { Contour, Path, Side } from "./path"
+import { Contour, Side } from "./path"
 import { drawn } from "./set"
 import { Choice, Sign, Weight, weights } from "./signs"
 
@@ -42,11 +41,9 @@ class Options(family: string = released, choice: Choice = Choice(false, false), 
 
     function build(self, w: Weight) {
         let signs = w.drawn(self.choice)
-        let shapes: Array<Path> = []
-        for s in signs { shapes.push(s.path.simplified()) }
         let file = self.slug() .. "-" .. w.name
         let raw = "build/" .. file .. ".ttf"
-        writeFont(raw, self.family, w, signs, shapes)
+        writeFont(raw, self.family, w, signs)
         let finish = run(self.finisher, [raw, self.folder() .. "/" .. file])
         if finish.exitCode() != 0 {
             print("finish: " .. finish.stderr())

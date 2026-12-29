@@ -6,7 +6,7 @@ import { hex4, roundEven } from "./helpers"
 import { Level } from "./logo"
 import { foreignLowercase, lowercase } from "./lowercase"
 import { Mark, draw, hangs } from "./marks"
-import { union, within } from "./ops"
+import { simplified, union, within } from "./ops"
 import { Box, Contour, Path, Side, bounds, centre, move, rect, scale, turn, width } from "./path"
 import { Pen, halfStem } from "./pen"
 import { dotWidth, highQuote } from "./punctuation"
@@ -125,5 +125,10 @@ function marked(p: Pen, letter: Path, base: string, mark: Mark): Path {
     } else {
         y = Level.x + 84.0
     }
-    return union([letter, drawing.move(x, y)])
+    let placed = drawing.move(x, y)
+    if mark.hangs() { return union([letter, placed]) }
+    // A mark above stands clear of its letter: both are clean, and so are the two together.
+    let out = placed.simplified()
+    for contour in letter { out.push(contour) }
+    return out
 }
