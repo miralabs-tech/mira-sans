@@ -1,0 +1,16 @@
+// What the standard library does not have yet.
+import * as math from "std:math"
+
+// A half goes to the even neighbour.
+export function roundEven(x: float): int {
+    let below = x.floor()
+    let n = int(below)
+    let rest = x - below
+    return rest > 0.5 || rest == 0.5 && n % 2 != 0 ? n + 1 : n
+}
+
+export function hex4(n: int): string {
+    var out = ""
+    for shift = 12, 0, -4 { out ..= "0123456789ABCDEF".charAt((n >> shift) & 15) }
+    return out
+}

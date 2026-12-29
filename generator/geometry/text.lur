@@ -1,0 +1,60 @@
+// Outlines as lines of text, in the form of compare/dump.py: M x y, L x y, C x y x y x y and Z.
+import * as fs from "std:fs"
+import { Path } from "./path"
+import { Box, Side, Tracer } from "./side"
+
+function written(v: Vec2): string { return v.x .. " " .. v.y }
+
+function number(word: string): float { return word.toFloat() ?? 0.0 }
+
+export function lines(p: Path): Array<string> {
+    let out: Array<string> = []
+    for contour in p.contours {
+        let start = contour[0].a
+        out.push("M " .. written(start))
+        for s in contour {
+            out.push(match s {
+                Line => "L " .. written(s.d),
+                Curve => "C " .. written(s.b) .. " " .. written(s.c) .. " " .. written(s.d),
+            })
+        }
+        out.push("Z")
+    }
+    return out
+}
+
+export class Reader(rows: Array<string>, at: int = 0) {
+    // The row to read, "" at the end of the file.
+    function row(self): string { return self.rows.get(self.at) ?? "" }
+
+    function next(self): string {
+        let row = self.row()
+        self.at++
+        return row
+    }
+
+    // The outline that starts here, up to a row that belongs to none.
+    function outline(self): Path {
+        let out = Path()
+        var tracer = Tracer(Vec2(0.0, 0.0))
+        while true {
+            let words = self.row().split(" ")
+            let v: Array<Vec2> = []
+            for i = 1, words.length() - 2, 2 { v.push(Vec2(number(words[i]), number(words[i + 1]))) }
+            match words[0] {
+                "M" => {
+                    tracer = Tracer(v[0])
+                    out.contours.push(tracer.sides)
+                },
+                "L" => { tracer.lineTo(v[0]) },
+                "C" => { tracer.curveTo(v[0], v[1], v[2]) },
+                "Z" => { tracer.lineTo(tracer.sides[0].a) },
+                _ => { return out },
+            }
+            self.at++
+        }
+        return out
+    }
+}
+
+export function reader(file: string): Reader { return Reader(fs.readFile(file).split("\n")) }

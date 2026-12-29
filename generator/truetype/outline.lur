@@ -1,0 +1,216 @@
+// An outline as TrueType holds it: integer points, and quadratics in place of the cubics.
+import * as math from "std:math"
+import { sortedBy } from "../core/list"
+import { Path } from "../geometry/path"
+import { Box, Contour, Side } from "../geometry/side"
+
+// A point is on the outline, or the control of a quadratic; the end of two quadratics in line is left out.
+export type Point(x: int, y: int, on: bool)
+
+// The box of some points.
+export type Extent(x0: int, y0: int, x1: int, y1: int)
+
+export class Outline(contours: Array<Array<Point>> = []) {
+    function count(self): int {
+        var out = 0
+        for contour in self.contours { out += contour.length() }
+        return out
+    }
+
+    // nil when there is nothing to see.
+    function extent(self): Extent? {
+        if self.contours.length() == 0 { return nil }
+        let first = self.contours[0][0]
+        let box = Extent(first.x, first.y, first.x, first.y)
+        for contour in self.contours {
+            for p in contour {
+                box.x0 = box.x0.min(p.x)
+                box.y0 = box.y0.min(p.y)
+                box.x1 = box.x1.max(p.x)
+                box.y1 = box.y1.max(p.y)
+            }
+        }
+        return box
+    }
+}
+
+// How far a quadratic may stand from its cubic.
+let tolerance = 0.6
+
+// Skia holds binary32 coordinates: this recovers the exact one.
+function single(v: Vec2): Vec2 { return Vec2(float(f32(v.x)), float(f32(v.y))) }
+
+function thirdDifference(s: Side.Curve): float { return (s.d - s.c * 3.0 + s.b * 3.0 - s.a).length() }
+
+// The control of a side that is a quadratic written as a cubic.
+export function control(s: Side): Vec2? {
+    if s is Curve && thirdDifference(s) <= 0.000001 {
+        return single((s.a + (s.b - s.a) * 1.5 + (s.d + (s.c - s.d) * 1.5)) * 0.5)
+    }
+    return nil
+}
+
+// Whether the point between two quadratics is the middle of their controls.
+export function implied(on: Vec2, before: Vec2, after: Vec2): bool {
+    let middleX = (before.x + after.x) * 0.5
+    let middleY = (before.y + after.y) * 0.5
+    return (on.x - middleX).abs() < 0.000002 && (on.y - middleY).abs() < 0.000002
+}
+
+function halves(s: Side.Curve): Array<Side.Curve> {
+    let mid = (s.a + (s.b + s.c) * 3.0 + s.d) * 0.125
+    let slope = (s.d + s.c - s.b - s.a) * 0.125
+    return [
+        Curve((s.a + s.b) * 0.5, mid - slope, a: s.a, d: mid),
+        Curve(mid + slope, (s.c + s.d) * 0.5, a: mid, d: s.d),
+    ]
+}
+
+function thirds(s: Side.Curve): Array<Side.Curve> {
+    let k = 1.0 / 27.0
+    let mid1 = (s.a * 8.0 + s.b * 12.0 + s.c * 6.0 + s.d) * k
+    let slope1 = (s.d + s.c * 3.0 - s.a * 4.0) * k
+    let mid2 = (s.a + s.b * 6.0 + s.c * 12.0 + s.d * 8.0) * k
+    let slope2 = (s.d * 4.0 - s.b * 3.0 - s.a) * k
+    return [
+        Curve((s.a * 2.0 + s.b) / 3.0, mid1 - slope1, a: s.a, d: mid1),
+        Curve(mid1 + slope1, mid2 - slope2, a: mid1, d: mid2),
+        Curve(mid2 + slope2, (s.c + s.d * 2.0) / 3.0, a: mid2, d: s.d),
+    ]
+}
+
+// The curve cut in n equal stretches.
+function pieces(s: Side.Curve, n: int): Array<Side.Curve> {
+    if n == 2 { return s.halves() }
+    if n == 3 { return s.thirds() }
+    let out: Array<Side.Curve> = []
+    if n == 4 || n == 6 {
+        for half in s.halves() {
+            for part in half.pieces(n / 2) { out.push(part) }
+        }
+        return out
+    }
+    let c = (s.b - s.a) * 3.0
+    let b = (s.c - s.b) * 3.0 - c
+    let a = s.d - s.a - c - b
+    let step = 1.0 / n
+    for i in 0..<n {
+        let t = i * step
+        let cubic = a * (step * (step * step))
+        let square = (a * 3.0 * t + b) * (step * step)
+        let linear = (b * 2.0 * t + c + a * 3.0 * (t * t)) * step
+        let start = a * t * (t * t) + b * (t * t) + c * t + s.a
+        let first = linear / 3.0 + start
+        out.push(Curve(first, (square + linear) / 3.0 + first, a: start, d: cubic + start + linear + square))
+    }
+    return out
+}
+
+// Whether a curve stays within the tolerance of the origin.
+function fits(s: Side.Curve, depth: int): bool {
+    if s.c.length() <= tolerance && s.b.length() <= tolerance { return true }
+    let cut = s.halves()
+    if !(cut[0].d.length() <= tolerance) { return false }
+    if depth == 64 { return true }
+    return cut[0].fits(depth + 1) && cut[1].fits(depth + 1)
+}
+
+function dot(a: Vec2, b: Vec2): float {
+    let sum = a.dot(b)
+    return sum.abs() < 0.000000000000001 ? 0.0 : sum
+}
+
+// The control of the one quadratic that follows the curve, where its handles meet.
+function whole(s: Side.Curve): Vec2? {
+    if !(thirdDifference(s) <= tolerance * 21.0) { return nil }
+    let into = s.d - s.c
+    let normal = Vec2(s.a.y - s.b.y, s.b.x - s.a.x)
+    let den = dot(normal, into)
+    let handlesDiffer = s.b != s.c || s.a != s.b && s.c != s.d
+    if den == 0.0 && handlesDiffer { return nil }
+    let q = den == 0.0 ? s.b : s.c + into * (dot(normal, s.a - s.c) / den)
+    let b = s.a + (q - s.a) * (2.0 / 3.0)
+    let c = s.d + (q - s.d) * (2.0 / 3.0)
+    let origin = Vec2(0.0, 0.0)
+    return Curve(b - s.b, c - s.c, a: origin, d: origin).fits(0) ? q : nil
+}
+
+function errorFactor(n: int): float {
+    let g = (n - 2.0) / (4 * (n - 1))
+    let error = 4.0 / 27.0 * (1.0 + g) * (1.0 + g) * (1.0 + g)
+    if n <= 3 { return error }
+    let c = (n - 3.0) / (4 * (n - 1))
+    let w = c / 3.0
+    return math.max(error, c + 2.0 * w * w.sqrt())
+}
+
+// The controls of the quadratics that follow a cubic, as few as the tolerance allows.
+function controls(s: Side.Curve): Array<Vec2> {
+    let one = s.whole()
+    if one != nil { return [one] }
+    let error = thirdDifference(s)
+    var n = 2
+    while error > tolerance * (1.0 * (n * n * n) / errorFactor(n)) { n++ }
+    let out: Array<Vec2> = []
+    for i, part in s.pieces(n).indexed() {
+        let first = part.a + (part.b - part.a) * 1.5
+        let last = part.d + (part.c - part.d) * 1.5
+        out.push(first + (last - first) * (1.0 * i / (n - 1.0)))
+    }
+    return out
+}
+
+// A half that arrives as 42.49999999999998 is still a half: it rounds up.
+function rounded(v: float): int { return int((v + 0.5 + 0.000001).floor()) }
+
+function point(v: Vec2, on: bool): Point { return Point(rounded(v.x), rounded(v.y), on) }
+
+function rightmost(contour: Contour): int {
+    var first = 0
+    for i, s in contour.indexed() {
+        let a = point(s.a, true)
+        let b = point(contour[first].a, true)
+        let isFurther = a.x > b.x || a.x == b.x && a.y > b.y
+        if isFurther { first = i }
+    }
+    return first
+}
+
+function startingAt(contour: Contour, first: int): Contour {
+    let out: Contour = []
+    for i in 0..<contour.length() { out.push(contour[(first + i) % contour.length()]) }
+    return out
+}
+
+// Largest contour first, each from its rightmost point: ttfautohint pairs stems in the order it meets them,
+// and with any other start a sign and its mirror, ← and →, can get bars of different weights.
+function settled(p: Path): Array<Contour> {
+    let out: Array<Contour> = []
+    for contour in p.contours {
+        out.push(startingAt(contour, rightmost(contour)))
+    }
+    return out.sortedBy(function(c: Contour): float {
+        let box = Path([c]).bounds()
+        return -box.width() * box.height()
+    })
+}
+
+export function outline(p: Path): Outline {
+    let out = Outline()
+    for contour in p.settled() {
+        let points: Array<Point> = []
+        var before: Vec2? = nil
+        for s in contour {
+            let q = s.control()
+            if before == nil || q == nil || !implied(s.a, before, q) { points.push(point(s.a, true)) }
+            if q != nil {
+                points.push(point(q, false))
+            } else if s is Curve {
+                for c in s.controls() { points.push(point(c, false)) }
+            }
+            before = q
+        }
+        out.contours.push(points)
+    }
+    return out
+}

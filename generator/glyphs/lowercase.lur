@@ -1,0 +1,366 @@
+// The lowercase letters.
+import * as math from "std:math"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { Arc, Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Alphabet, Sign, letter, put } from "./sign"
+
+// The top of the bar of the i, under its piece.
+let barTop = 4.89 * Logo.unit
+
+export class Lowercase(): Pen, Alphabet {
+    function list(self, b: Bearings) {
+        self.a().letter("a", b.round, b.stem)
+        self.b().letter("b", b.stem, b.round)
+        self.c().letter("c", b.round, b.open)
+        self.d().letter("d", b.round, b.stem)
+        self.e().letter("e", b.round, b.open * 1.05)
+        self.f().letter("f", b.arm, b.slant * 0.6)
+        self.g().letter("g", b.round, b.stem)
+        self.h().letter("h", b.stem, b.stem)
+        self.i().letter("i", b.stem, b.stem)
+        self.j().letter("j", b.slant, b.stem)
+        self.k().letter("k", b.stem, b.stem * 0.86)
+        self.l().letter("l", b.stem, b.open * 0.8)
+        self.m().letter("m", b.stem, b.stem)
+        self.n().letter("n", b.stem, b.stem)
+        self.o().letter("o", b.round, b.round)
+        self.p().letter("p", b.stem, b.round)
+        self.q().letter("q", b.round, b.stem)
+        self.r().letter("r", b.stem, b.slant * 0.8)
+        self.s().letter("s", b.open, b.open)
+        self.t().letter("t", b.arm, b.open * 0.8)
+        self.u().letter("u", b.stem, b.stem)
+        self.v().letter("v", b.stem * 0.88, b.stem * 0.88)
+        self.w().letter("w", b.stem, b.stem)
+        self.x().letter("x", b.stem * 0.86, b.stem * 0.86)
+        self.y().letter("y", b.stem, b.stem)
+        self.z().letter("z", b.open, b.open)
+        self.otherA().put("a.ss01", "", b.round, b.stem)
+        rect(0.0, 0.0, self.stem, Level.x).clean().put("dotlessi", "ı", b.stem, b.stem)
+        self.dotlessJ().put("dotlessj", "ȷ", b.slant, b.stem)
+    }
+
+    // The middle of a bar that lies on the x height.
+    private function shoulder(self): float { return Level.x - self.halfBar() }
+
+    function a(self): Path {
+        let wide = self.span(2.0, 2.25)
+        let a = self.halfStem()
+        let h = self.halfBar()
+        let crown = self.shoulder()
+        let y = 2.75 * Logo.unit - h
+        let q = self.flush(wide / 2.0)
+        let stem = self.line([
+            Vertex(wide / 2.0, crown),
+            Vertex(wide - a, crown, wide / 2.0 - a),
+            Vertex(wide - a, 0.0),
+        ])
+        let head = self.endLeft(wide / 2.0 - q, crown, q, wide / 2.0 + 2.0)
+        let loop = self.line([
+            Vertex(wide - a, y),
+            Vertex(a, y, Arc.largest),
+            Vertex(a, h, Arc.largest),
+            Vertex(wide - a, h),
+        ])
+        return [stem, head, loop].union()
+    }
+
+    function roundBowl(self): Path { return self.bowl(self.widthN(), 0.0, Level.x).mirror(self.widthN()) }
+
+    // The a the font offers beside its own.
+    function otherA(self): Path { return self.roundBowl().clean() }
+
+    function b(self): Path {
+        return [self.upright(0.0, Level.ascender), self.bowl(self.widthN(), 0.0, Level.x)].union()
+    }
+
+    function c(self): Path {
+        let wide = self.widthO()
+        let across = wide / 2.0 - self.halfStem()
+        let upright = (Level.x - 2.0 * self.halfBar()) / 2.0 / self.contrast
+        let r = self.contrast * math.min(across, upright)
+        let d = Level.x / 2.0 - self.halfBar() - r + Logo.slope * r
+        return self.pill(wide, 0.0, Level.x).without(self.mouth(wide, Level.x / 2.0 + d, Level.x / 2.0 - d))
+    }
+
+    function d(self): Path {
+        return [self.upright(self.widthN() - self.stem, Level.ascender), self.roundBowl()].union()
+    }
+
+    // Under the bar the round opens, and its end comes back to the right edge, stopped by the logo's cut.
+    function opened(self, body: Path, wide: float): Path {
+        let y = Level.x / 2.0
+        let h = self.halfBar()
+        let x = wide - self.span(0.5, 1.0)
+        let r = self.flush(wide - x)
+        let tail = self.endRight(x + r, -h, r, wide / 2.0 - 2.0).upend(0.0)
+        let cut = body.without(rect(wide / 2.0, -50.0, wide + 50.0, y - h))
+        return [cut, tail, rect(self.halfStem(), y - h, wide - self.halfStem(), y + h)].union()
+    }
+
+    function e(self): Path { return self.opened(self.o(), self.widthO()) }
+
+    function f(self): Path {
+        let x = self.span(0.5, 0.5)
+        let wide = self.span(1.0, 2.0)
+        let h = self.halfBar()
+        let hook = self.line([
+            Vertex(x, 0.0),
+            Vertex(x, Level.ascender - h, self.span(0.5, 0.75)),
+            Vertex(wide, Level.ascender - h),
+        ])
+        let cut = hook.without(self.nibRight(wide, Level.ascender - 2.0 * h, Level.ascender))
+        return [cut, rect(0.0, Level.x - 2.0 * h, wide, Level.x)].union()
+    }
+
+    private function descender(self): Path {
+        let x = self.widthN() - self.halfStem()
+        let h = self.halfBar()
+        let y = Level.descender + h
+        let tail = self.line([
+            Vertex(x, Level.x),
+            Vertex(x, y, -y / self.contrast),
+            Vertex(0.0, y),
+        ])
+        return tail.without(self.nibLeft(0.0, Level.descender, Level.descender + 2.0 * h))
+    }
+
+    function g(self): Path { return [self.roundBowl(), self.descender()].union() }
+
+    private function arch(self): Path {
+        let a = self.halfStem()
+        let wide = self.widthN()
+        return self.line([
+            Vertex(a, self.shoulder()),
+            Vertex(wide - a, self.shoulder(), wide / 2.0 - a),
+            Vertex(wide - a, 0.0),
+        ])
+    }
+
+    function h(self): Path { return [self.upright(0.0, Level.ascender), self.arch()].union() }
+
+    // The logo's piece above the slit that parts it from the bar of an i.
+    private function overBar(self, x: float): Path {
+        return self.piece().move(x, barTop + self.slit() - Logo.slope * self.stem)
+    }
+
+    function i(self): Path { return [self.upright(0.0, barTop), self.overBar(0.0)].union() }
+
+    private function hooked(self, top: float): Path {
+        let x = self.square() + self.halfStem()
+        let y = Level.descender + self.halfBar()
+        return self.line([
+            Vertex(x, top),
+            Vertex(x, y, self.span(0.5, 0.5)),
+            Vertex(0.0, y),
+        ])
+    }
+
+    function j(self): Path {
+        let x = self.square()
+        return [self.cutTop(self.hooked(Level.x + 200.0), x, x + self.stem, barTop), self.overBar(x)].union()
+    }
+
+    private function dotlessJ(self): Path { return self.hooked(Level.x) }
+
+    function k(self): Path { return self.kay(self.span(2.0, 2.25), Level.x, Level.ascender, Level.x / 2.0) }
+
+    function l(self): Path {
+        let a = self.halfStem()
+        let h = self.halfBar()
+        let hook = self.line([
+            Vertex(a, Level.ascender + 200.0),
+            Vertex(a, h, self.span(0.5, 0.5)),
+            Vertex(self.span(1.0, 1.0), h),
+        ])
+        return self.cutTop(hook, 0.0, self.stem, Level.ascender)
+    }
+
+    function m(self): Path {
+        let a = self.halfStem()
+        let y = self.shoulder()
+        let step = self.stem + self.counter
+        let first = self.line([
+            Vertex(a, 0.0),
+            Vertex(a, y),
+            Vertex(a + step, y, step / 2.0),
+            Vertex(a + step, 0.0),
+        ])
+        let second = self.line([
+            Vertex(a + step, 0.0),
+            Vertex(a + step, y, step / 2.0),
+            Vertex(a + 2.0 * step, y, step / 2.0),
+            Vertex(a + 2.0 * step, 0.0),
+        ])
+        return [first, second].union()
+    }
+
+    function n(self): Path {
+        let wide = self.widthN()
+        let a = self.halfStem()
+        let y = self.shoulder()
+        return self.line([
+            Vertex(a, 0.0),
+            Vertex(a, y),
+            Vertex(wide - a, y, wide / 2.0 - a),
+            Vertex(wide - a, 0.0),
+        ])
+    }
+
+    function o(self): Path { return self.pill(self.widthO(), 0.0, Level.x) }
+
+    function p(self): Path {
+        let tail = rect(0.0, Level.descender - 60.0, self.stem, Level.x)
+        let body = [tail, self.bowl(self.widthN(), 0.0, Level.x)].union()
+        return self.cutFoot(body, 0.0, self.stem, Level.descender)
+    }
+
+    function q(self): Path {
+        let wide = self.widthN()
+        let tail = rect(wide - self.stem, Level.descender - 60.0, wide, Level.x)
+        let body = [tail, self.roundBowl()].union()
+        return self.cutFoot(body, wide - self.stem, wide, Level.descender)
+    }
+
+    // The circle of the o, set on a stem and stopped by the logo's cut.
+    function r(self): Path {
+        let r = self.widthO() / 2.0 - self.halfStem()
+        let ear = self.endRight(self.span(0.5, 0.5) + r, self.shoulder(), r, 0.0)
+        return [rect(0.0, 0.0, self.stem, Level.x), ear].union()
+    }
+
+    function s(self): Path { return self.ess(self.span(2.0, 2.0), Level.x, Level.x / 2.0) }
+
+    function t(self): Path {
+        let x = self.span(0.5, 0.5)
+        let wide = self.span(1.0, 2.0)
+        let h = self.halfBar()
+        let top = 6.0 * Logo.unit
+        let stem = self.line([
+            Vertex(x, top + 200.0),
+            Vertex(x, h, self.span(0.5, 0.75)),
+            Vertex(wide, h),
+        ])
+        let cut = self.cutTop(stem, x - self.halfStem(), x + self.halfStem(), top)
+        return [cut, rect(0.0, Level.x - 2.0 * h, wide, Level.x)].union()
+    }
+
+    function u(self): Path { return self.n().turn(self.widthN(), Level.x) }
+
+    function v(self): Path { return self.pointed(self.widthN(), Level.x, 300.0) }
+
+    function w(self): Path { return self.m().turn(3.0 * self.stem + 2.0 * self.counter, Level.x) }
+
+    function x(self): Path { return self.crossing(self.span(2.0, 2.25), Level.x, 1.0, 260.0) }
+
+    // The u, on the foot of the g.
+    function y(self): Path { return [self.u(), self.descender()].union() }
+
+    function z(self): Path { return self.zed(self.span(2.0, 2.0), Level.x) }
+}
+
+// A variant of the family whose a is round: the two forms change places.
+export class RoundLowercase(): Lowercase {
+    function a(self): Path { return super.otherA() }
+
+    function otherA(self): Path { return super.a() }
+}
+
+// The letters other alphabets add: some are a letter of this one with a bar.
+export class ForeignLowercase(): Lowercase {
+    function list(self, b: Bearings) {
+        self.sharpS().put("germandbls", "ß", b.stem, b.round)
+        [self.a(), self.halfE().move(self.span(1.0, 2.25), 0.0)].union().put("ae", "æ", b.round, b.open)
+        let oe = [self.roundBowl(), self.halfE().move(self.span(1.0, 2.5), 0.0)].union()
+        oe.put("oe", "œ", b.round, b.open)
+        self.o().put("oslash", "ø", b.round * 0.8, b.round * 0.8)
+        self.d().put("dcroat", "đ", b.round, b.stem * 0.5)
+        self.eth().put("eth", "ð", b.round, b.round)
+        self.thorn().put("thorn", "þ", b.stem, b.round)
+        self.l().put("lslash", "ł", b.slant, b.slant)
+    }
+
+    private function halfE(self): Path {
+        return self.opened(self.bowl(self.widthN(), 0.0, Level.x), self.widthN())
+    }
+
+    function o(self): Path { return self.slashed(super.o(), Level.x, 0.05) }
+
+    function d(self): Path {
+        let wide = self.widthN()
+        let y = 5.125 * Logo.unit
+        let left = wide - self.stem - 1.4 * self.square()
+        let bar = rect(left, y, wide + 0.35 * self.square(), y + 1.6 * self.halfBar())
+        return [super.d(), bar].union()
+    }
+
+    function l(self): Path {
+        let y = 0.62 * Level.x
+        let end = y + Logo.slope * (self.stem + 140.0)
+        let bar = 1.7 * self.halfBar()
+        let cross = polygon([
+            Vertex(-70.0, y),
+            Vertex(self.stem + 70.0, end),
+            Vertex(self.stem + 70.0, end + bar),
+            Vertex(-70.0, y + bar),
+        ])
+        return [super.l(), cross].union()
+    }
+
+    function sharpS(self): Path {
+        let wide = self.span(2.0, 2.75)
+        let a = self.halfStem()
+        let h = self.halfBar()
+        let crown = Level.ascender - h
+        let waist = 2.875 * Logo.unit
+        let x = self.span(1.5, 2.5)
+        let upper = self.line([
+            Vertex(a, 0.0),
+            Vertex(a, crown, (x - a) / 2.0),
+            Vertex(x, crown, Arc.largest),
+            Vertex(x, waist, Arc.largest),
+            Vertex(self.span(1.0, 1.0), waist),
+        ])
+        let lower = self.line([
+            Vertex(self.span(1.0, 1.0), waist),
+            Vertex(wide - a, waist, Arc.largest),
+            Vertex(wide - a, h, Arc.largest),
+            Vertex(self.span(1.0, 0.75), h),
+        ])
+        return [upper, lower].union()
+    }
+
+    function eth(self): Path {
+        let wide = self.widthO()
+        let a = self.halfStem()
+        let h = self.halfBar()
+        let top = 0.94 * Level.x
+        let stem = self.line([
+            Vertex(0.24 * wide, Level.ascender - h),
+            Vertex(wide - a, Level.ascender - h, wide / 2.0 - a),
+            Vertex(wide - a, top / 2.0),
+        ])
+        let bar = math.min(1.5 * h, 62.0)
+        let x0 = 0.34 * wide
+        let x1 = 0.92 * wide
+        let y = Level.ascender - 2.0 * h - bar - 32.0
+        let end = y + Logo.slope * (x1 - x0)
+        let cross = polygon([
+            Vertex(x0, y),
+            Vertex(x1, end),
+            Vertex(x1, end + bar),
+            Vertex(x0, y + bar),
+        ])
+        return [self.pill(wide, 0.0, top), stem, cross].union()
+    }
+
+    function thorn(self): Path {
+        let stem = rect(0.0, Level.descender - 60.0, self.stem, Level.ascender)
+        let body = [stem, self.bowl(self.widthN() + 14.0, 0.0, Level.x)].union()
+        return self.cutFoot(body, 0.0, self.stem, Level.descender)
+    }
+}

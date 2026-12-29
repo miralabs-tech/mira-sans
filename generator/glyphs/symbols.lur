@@ -1,0 +1,481 @@
+// Everything that is neither a letter nor a figure, in the order of the font.
+import * as math from "std:math"
+import { assert } from "std:test"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { FreeLine } from "../geometry/freeline"
+import { Arc, Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box, Tracer } from "../geometry/side"
+import { Marks } from "./accents"
+import { Capitals } from "./capitals"
+import { Currency } from "./currency"
+import { Figures } from "./figures"
+import { Lowercase } from "./lowercase"
+import { Operators } from "./operators"
+import { Punctuation } from "./punctuation"
+import { Alphabet, Sign, put } from "./sign"
+
+let halfTurn = 3.141592653589793
+
+let figureShrink = 0.58
+let ordinalShrink = 0.62
+let circleShrink = 0.54
+let trademarkShrink = 0.46
+
+function twice(path: Path, apart: float): Path { return [path, path.move(apart, 0.0)].union() }
+
+export class Symbols(): Pen, Alphabet {
+    function list(self, b: Bearings) {
+        self.questionsAndBrackets(b)
+        self.operatorSigns(b)
+        self.commercialSigns(b)
+        self.currencies(b)
+        self.pictograms(b)
+        self.guillemets(b)
+        self.mirrors()
+        self.verticalArrows(b)
+        self.dots(b)
+        self.quotes(b)
+        self.dashes(b)
+        self.bars(b)
+        self.roundMarks(b)
+        self.comparisons(b)
+        self.invertedMarks(b)
+        self.enclosed(b)
+        self.superscripts(b)
+        self.fractions(b)
+        self.centAndMu(b)
+    }
+
+    private function questionsAndBrackets(self, b: Bearings) {
+        let text = self.punctuation()
+        text.question().put("question", "?", b.open, b.open)
+        text.exclamation().put("exclam", "!", b.stem, b.stem)
+        text.paren().clean().put("parenleft", "(", b.stem * 0.8, b.open * 0.6)
+        text.bracket().put("bracketleft", "[", b.stem, b.open * 0.6)
+        text.brace().put("braceleft", "{", b.open * 0.7, b.open * 0.6)
+    }
+
+    private function mathSide(self, b: Bearings): float { return b.stem * 0.75 }
+
+    private function operatorSigns(self, b: Bearings) {
+        let operators = self.operators()
+        let math = self.mathSide(b)
+        operators.plus().put("plus", "+", math, math)
+        operators.equal().put("equal", "=", math, math)
+        operators.times().put("multiply", "×", b.stem, b.stem)
+        operators.divide().put("divide", "÷", math, math)
+        operators.less().put("less", "<", math, math)
+        operators.wave().put("asciitilde", "~", math, math)
+        operators.caret().put("asciicircum", "^", b.open, b.open)
+    }
+
+    private function commercialSigns(self, b: Bearings) {
+        self.asterisk().put("asterisk", "*", b.open, b.open)
+        self.hash().put("numbersign", "#", b.open, b.open)
+        self.percent().put("percent", "%", b.round, b.round)
+        self.ampersand().put("ampersand", "&", b.round, b.slant)
+        self.commercialAt().put("at", "@", b.round, b.round)
+    }
+
+    private function currencies(self, b: Bearings) {
+        let currency = self.currency()
+        currency.dollar().put("dollar", "$", b.open * 1.1, b.open * 1.1)
+        currency.euro().put("Euro", "€", b.arm, b.open)
+        currency.sterling().put("sterling", "£", b.open, b.open)
+        currency.yen().put("yen", "¥", b.slant, b.slant)
+    }
+
+    private function pictograms(self, b: Bearings) {
+        self.section().put("section", "§", b.open, b.open)
+        self.pilcrow().put("paragraph", "¶", b.open, b.stem)
+        self.trademark().put("trademark", "™", b.open, b.open)
+        self.arrow().put("arrowright", "→", b.stem, b.stem)
+        self.check().put("checkmark", "✓", b.open, b.open)
+    }
+
+    private function guillemets(self, b: Bearings) {
+        let text = self.punctuation()
+        text.guillemet().put("guilsinglleft", "‹", b.open, b.open * 0.8)
+        text.guillemets().put("guillemotleft", "«", b.open, b.open * 0.8)
+    }
+
+    private function mirrors(self) {
+        self.mirrored("parenleft", "parenright", ")")
+        self.mirrored("bracketleft", "bracketright", "]")
+        self.mirrored("braceleft", "braceright", "}")
+        self.mirrored("less", "greater", ">")
+        self.mirrored("guilsinglleft", "guilsinglright", "›")
+        self.mirrored("guillemotleft", "guillemotright", "»")
+        self.mirrored("arrowright", "arrowleft", "←")
+    }
+
+    // The sign seen in a mirror, its bearings with it.
+    private function mirrored(self, name: Sign.id, twin: string, char: string) {
+        let sign = Sign.get(name)
+        assert(sign != nil, "nothing to mirror: " .. name)
+        if sign != nil { sign.path.mirror(0.0).clean().put(twin, char, sign.right, sign.left) }
+    }
+
+    private function verticalArrows(self, b: Bearings) {
+        let right = self.arrow()
+        let up = right.quarter(Vec2(right.bounds().centre().x, Level.math))
+        up.put("arrowup", "↑", b.stem, b.stem)
+        up.upend(2.0 * Level.math).clean().put("arrowdown", "↓", b.stem, b.stem)
+    }
+
+    private function dotSide(self, b: Bearings): float { return b.stem * 0.72 }
+
+    private function dots(self, b: Bearings) {
+        let text = self.punctuation()
+        let dot = self.dotSide(b)
+        let period = text.period()
+        let nextDot = text.dotWidth() + 1.55 * dot
+        period.clean().put("period", ".", dot, dot)
+        text.comma().put("comma", ",", dot, dot)
+        [period, text.dotAt(text.highDot())].union().put("colon", ":", dot * 1.1, dot * 1.1)
+        [text.comma(), text.dotAt(text.highDot())].union().put("semicolon", ";", dot * 1.1, dot * 1.1)
+        let raised = Level.math - (text.dotHeight() + Logo.slope * text.dotWidth()) / 2.0
+        text.dotAt(raised).clean().put("periodcentered", "·\u{2219}", dot, dot)
+        [period, period.move(nextDot, 0.0), period.move(2.0 * nextDot, 0.0)]
+            .union()
+            .put("ellipsis", "…", dot, dot)
+    }
+
+    private function quotes(self, b: Bearings) {
+        let text = self.punctuation()
+        let dot = self.dotSide(b)
+        let next = text.dotWidth() + 46.0
+        text.apostrophe().clean().put("quotesingle", "'", dot * 0.8, dot * 0.8)
+        text.tick().twice(next).put("quotedbl", "\"", dot, dot)
+        text.apostrophe().clean().put("quoteright", "’", dot * 0.6, dot * 0.6)
+        text.apostrophe().mirror(0.0).put("quoteleft", "‘", dot * 0.6, dot * 0.6)
+        text.highQuote().twice(next).put("quotedblright", "”", dot * 0.7, dot * 0.7)
+        text.openQuote().twice(next).put("quotedblleft", "“", dot * 0.7, dot * 0.7)
+        text.lowQuote().clean().put("quotesinglbase", "‚", dot * 0.7, dot * 0.7)
+        text.lowQuote().twice(next).put("quotedblbase", "„", dot * 0.7, dot * 0.7)
+    }
+
+    private function dashes(self, b: Bearings) {
+        let side = b.open * 1.1
+        let math = self.mathSide(b)
+        self.dash(250.0 + self.stem * 0.4).clean().put("hyphen", "-\u{2010}\u{2011}\u{AD}", side, side)
+        self.dash(500.0).clean().put("endash", "–", side, side)
+        self.dash(860.0).clean().put("emdash", "—", side, side)
+        self.operators().mathBar(Level.math).clean().put("minus", "−", math, math)
+        rect(0.0, -120.0, 520.0, -120.0 + self.stem * 0.8).clean().put("underscore", "_", 0.0, 0.0)
+    }
+
+    private function bars(self, b: Bearings) {
+        let low = Level.descender - 20.0
+        let top = Level.ascender + 60.0
+        let thick = self.stem * 0.86
+        let side = b.stem * 1.2
+        rect(0.0, low, thick, top).clean().put("bar", "|", side, side)
+        let lower = rect(0.0, low, thick, 0.32 * Level.cap)
+        let upper = rect(0.0, 0.52 * Level.cap, thick, top)
+        [lower, upper].union().put("brokenbar", "¦", side, side)
+        let slash = self.thinned(0.92).diagonal(0.0, -90.0, 300.0, Level.ascender + 30.0)
+        slash.clean().put("slash", "/\u{2044}", b.slant, b.slant)
+        slash.mirror(0.0).put("backslash", "\\", b.slant, b.slant)
+    }
+
+    private function roundMarks(self, b: Bearings) {
+        let r = 86.0 + self.stem * 0.3
+        let bullet = polygon([
+            Vertex(0.0, Level.math - r, r),
+            Vertex(2.0 * r, Level.math - r, r),
+            Vertex(2.0 * r, Level.math + r, r),
+            Vertex(0.0, Level.math + r, r),
+        ])
+        bullet.clean().put("bullet", "•", b.stem, b.stem)
+        let marks = Marks(stem: self.stem, contrast: self.contrast, counter: self.counter)
+        marks.ringMark().raised(Level.cap + 14.0).put("degree", "°", b.open, b.open)
+    }
+
+    private function comparisons(self, b: Bearings) {
+        let operators = self.operators()
+        let math = self.mathSide(b)
+        [operators.plus().move(0.0, 60.0), operators.mathBar(40.0)].union().put("plusminus", "±", math, math)
+        let wide = operators.mathWidth()
+        let low = Level.math - 225.0
+        let top = Level.math + 225.0
+        let strike = self.thinned(0.8).diagonal(wide * 0.28, low, wide * 0.72, top)
+        [operators.equal(), strike].union().put("notequal", "≠", math, math)
+        let less = operators.less().move(0.0, 62.0)
+        let under = operators.mathBar(18.0)
+        [less, under].union().put("lessequal", "≤", math, math)
+        [less.mirror(wide), under].union().put("greaterequal", "≥", math, math)
+        [operators.wave().move(0.0, 92.0), operators.wave().move(0.0, -92.0)]
+            .union()
+            .put("approxequal", "≈", math, math)
+    }
+
+    private function invertedMarks(self, b: Bearings) {
+        let text = self.punctuation()
+        text.exclamation().turn(0.0, Level.x).put("exclamdown", "¡", b.stem, b.stem)
+        text.question().turn(0.0, Level.x).put("questiondown", "¿", b.open, b.open)
+    }
+
+    private function enclosed(self, b: Bearings) {
+        let letters = self.capitals(self.small(circleShrink) * 0.82)
+        self.circled(letters.c()).put("copyright", "©", b.round, b.round)
+        self.circled(letters.r()).put("registered", "®", b.round, b.round)
+    }
+
+    private function superscripts(self, b: Bearings) {
+        let tiny = self.figures(self.small(figureShrink))
+        let side = b.open * 0.7
+        let top = Level.cap + 20.0
+        tiny.one().shrunk(figureShrink).raised(top).put("onesuperior", "¹", side, side)
+        tiny.two().shrunk(figureShrink).raised(top).put("twosuperior", "²", side, side)
+        tiny.three().shrunk(figureShrink).raised(top).put("threesuperior", "³", side, side)
+        let ordinal = self.lowercase(self.small(ordinalShrink) * 0.82)
+        let ordinalTop = Level.cap + 10.0
+        ordinal.a().shrunk(ordinalShrink).raised(ordinalTop).put("ordfeminine", "ª", side, side)
+        ordinal.o().shrunk(ordinalShrink).raised(ordinalTop).put("ordmasculine", "º", side, side)
+    }
+
+    private function fractions(self, b: Bearings) {
+        let tiny = self.figures(self.small(figureShrink))
+        self.fraction(tiny.one(), tiny.two()).put("onehalf", "½", b.open, b.open)
+        self.fraction(tiny.one(), tiny.four()).put("onequarter", "¼", b.open, b.open)
+        self.fraction(tiny.three(), tiny.four()).put("threequarters", "¾", b.open, b.open)
+    }
+
+    private function centAndMu(self, b: Bearings) {
+        self.currency().cent().put("cent", "¢", b.round, b.open)
+        let tail = rect(0.0, Level.descender - 60.0, self.stem, Level.x)
+        let u = [self.lowercase(self.stem).u(), tail].union()
+        self.cutFoot(u, 0.0, self.stem, Level.descender).put("mu", "µμ", b.stem, b.stem)
+    }
+
+    private function punctuation(self): Punctuation {
+        return Punctuation(stem: self.stem, contrast: self.contrast, counter: self.counter)
+    }
+
+    private function operators(self): Operators {
+        return Operators(stem: self.stem, contrast: self.contrast, counter: self.counter)
+    }
+
+    private function currency(self): Currency {
+        return Currency(stem: self.stem, contrast: self.contrast, counter: self.counter)
+    }
+
+    // The letters and figures some symbols are made of, under a pen of their own.
+    private function capitals(self, stem: float): Capitals {
+        return Capitals(stem: stem, contrast: self.contrast, counter: self.counter)
+    }
+
+    private function lowercase(self, stem: float): Lowercase {
+        return Lowercase(stem: stem, contrast: self.contrast, counter: self.counter)
+    }
+
+    private function figures(self, stem: float): Figures {
+        return Figures(stem: stem, contrast: self.contrast, counter: self.counter)
+    }
+
+    // The stem of a sign drawn to be shrunk k times: thicker, so that it keeps up with its neighbours.
+    private function small(self, k: float): float { return self.stem / k * 0.84 }
+
+    private function dash(self, wide: float): Path {
+        return rect(0.0, 0.46 * Level.x, wide, 0.46 * Level.x + self.stem * 0.92)
+    }
+
+    private function asterisk(self): Path {
+        let r = 158.0
+        let y = Level.cap - 140.0
+        let arms: Array<Path> = []
+        for i in 0..<3 {
+            let turned = halfTurn / 2.0 + i * halfTurn / 3.0
+            let x = r * turned.cos()
+            let rise = r * turned.sin()
+            arms.push(self.flat(0.82).line([Vertex(-x, y - rise), Vertex(x, y + rise)]))
+        }
+        return arms.union()
+    }
+
+    private function hash(self): Path {
+        let wide = 560.0 + self.stem * 0.4
+        let t = self.stem * 0.84
+        let lean = 0.15 * Level.cap / 2.0
+        let bars: Array<Path> = []
+        for x in [0.33 * wide, 0.67 * wide] {
+            bars.push(polygon([
+                Vertex(x - t / 2.0 - lean, 0.0),
+                Vertex(x + t / 2.0 - lean, 0.0),
+                Vertex(x + t / 2.0 + lean, Level.cap),
+                Vertex(x - t / 2.0 + lean, Level.cap),
+            ]))
+        }
+        for y in [0.34 * Level.cap, 0.66 * Level.cap] {
+            bars.push(rect(0.0, y - t * 0.46, wide, y + t * 0.46))
+        }
+        return bars.union()
+    }
+
+    private function percent(self): Path {
+        let r = 290.0 + self.stem * 0.45
+        let thin = self.flat(0.88)
+        let wide = 2.0 * r + 126.0
+        return [
+            thin.ring(r, 0.46 * Level.cap, Level.cap),
+            thin.ring(r, 0.0, 0.54 * Level.cap).move(wide - r, 0.0),
+            thin.diagonal(wide * 0.27, 0.0, wide * 0.73, Level.cap),
+        ].union()
+    }
+
+    private function ampersand(self): Path {
+        let wide = 0.96 * self.widthCapO() + 0.75 * self.stem
+        let cap = Level.cap
+        let a = self.halfStem()
+        let crown = cap - self.halfBar()
+        // The stroke crosses itself at this knot, along this direction.
+        let knot = Vec2(0.235 * wide, 0.625 * cap)
+        let to = Vec2(0.235 * wide - wide - 20.0, 0.625 * cap + 40.0)
+        let stroke = FreeLine(Tracer(knot - to * 1.4))
+            .lineTo(knot)
+            .curveTo(knot + to * 0.12, Vec2(0.165 * wide, crown), Vec2(0.40 * wide, crown))
+            .quarterAcross(Vec2(0.605 * wide, 0.795 * cap))
+            .curveTo(Vec2(0.605 * wide, 0.56 * cap), Vec2(a, 0.52 * cap), Vec2(a, 0.245 * cap))
+            .quarterUp(Vec2(0.36 * wide, self.halfBar()))
+            .curveTo(
+                Vec2(0.64 * wide, self.halfBar()),
+                Vec2(0.80 * wide, 0.20 * cap),
+                Vec2(0.845 * wide, 0.44 * cap),
+            )
+            .stroke(self.stem, self.contrast)
+        let left = rect(-50.0, 0.0, 0.7 * wide, cap + 20.0)
+        let right = rect(0.7 * wide - 1.0, 0.0, 2.0 * wide, cap + 20.0)
+        return stroke.within([left, right].union())
+    }
+
+    private function commercialAt(self): Path {
+        let thin = self.thinned(0.78)
+        let wide = 900.0
+        let low = -170.0
+        let top = 740.0
+        let a = thin.halfStem()
+        let h = thin.halfBar()
+        let middle = (low + top) / 2.0
+        let right = wide - a
+        let stem = 0.655 * wide
+        let foot = 0.115 * Level.cap
+        let spiral = FreeLine(Tracer(Vec2(0.70 * wide, low + 0.075 * (top - low) + h)))
+            .curveTo(Vec2(0.62 * wide, low + h + 6.0), Vec2(0.56 * wide, low + h), Vec2(0.50 * wide, low + h))
+            .quarterAcross(Vec2(a, middle))
+            .quarterUp(Vec2(wide / 2.0, top - h))
+            .quarterAcross(Vec2(right, middle + 30.0))
+            .curveTo(
+                Vec2(right, middle - 130.0),
+                Vec2(right - 0.05 * wide, foot + h),
+                Vec2(0.79 * wide, foot + h),
+            )
+            .curveTo(Vec2(0.70 * wide, foot + h), Vec2(stem, 0.17 * Level.cap), Vec2(stem, 0.32 * Level.cap))
+            .lineTo(Vec2(stem, 0.665 * Level.cap))
+            .stroke(thin.stem, thin.contrast)
+        let bowl = thin.ring(stem + a - 0.24 * wide, foot, 0.665 * Level.cap).move(0.24 * wide, 0.0)
+        return [spiral, bowl].union()
+    }
+
+    // Two S that share their middle arc.
+    private function section(self): Path {
+        let thin = self.thinned(0.88)
+        let wide = 0.86 * self.counter + 1.5 * self.stem
+        let left = thin.halfStem()
+        let right = wide - left
+        let crown = Level.cap - thin.halfBar()
+        let low = -0.19 * Level.cap + thin.halfBar()
+        let step = (crown - low) / 3.0
+        let cx = wide / 2.0
+        let r = math.min(cx - left, 0.54 * step / self.contrast)
+        let round = Arc.largest
+        let upper = thin.line([
+            Vertex(cx, crown),
+            Vertex(left, crown, round),
+            Vertex(left, crown - step, round),
+            Vertex(right, crown - step, round),
+            Vertex(right, crown - 2.0 * step, round),
+            Vertex(cx, crown - 2.0 * step),
+        ])
+        let lower = thin.line([
+            Vertex(cx, crown - step),
+            Vertex(left, crown - step, round),
+            Vertex(left, low + step, round),
+            Vertex(right, low + step, round),
+            Vertex(right, low, round),
+            Vertex(cx, low),
+        ])
+        let head = thin.endRight(right, crown, r, cx - 2.0)
+        let tail = thin.endLow(left, low, r, cx + 2.0)
+        return [upper, lower, head, tail].union()
+    }
+
+    private function pilcrow(self): Path {
+        let t = self.stem * 0.86
+        let foot = 0.42 * Level.cap
+        let r = 0.29 * Level.cap
+        let x = 300.0 + t * 0.2
+        let bowl = polygon([
+            Vertex(300.0, Level.cap),
+            Vertex(0.0, Level.cap, r),
+            Vertex(0.0, foot, r),
+            Vertex(300.0, foot),
+        ])
+        return [
+            bowl,
+            rect(x - t, -90.0, x, Level.cap),
+            rect(x + 86.0, -90.0, x + 86.0 + t, Level.cap),
+            rect(x - 5.0, Level.cap - 2.0 * self.halfBar(), x + 90.0, Level.cap),
+        ].union()
+    }
+
+    private function trademark(self): Path {
+        let letters = self.capitals(self.small(trademarkShrink))
+        let t = letters.t().shrunk(trademarkShrink)
+        let m = letters.m().shrunk(trademarkShrink)
+        return [t, m.move(t.bounds().x1 + 34.0, 0.0)].union().raised(Level.cap)
+    }
+
+    private function circled(self, letter: Path): Path {
+        let wide = 790.0
+        let middle = Level.cap / 2.0
+        let small = letter.shrunk(circleShrink)
+        let at = small.bounds().centre()
+        let around = self.flat(0.70).ring(wide, middle - wide / 2.0, middle + wide / 2.0)
+        return [around, small.move(wide / 2.0 - at.x, middle - at.y)].union()
+    }
+
+    private function fraction(self, over: Path, under: Path): Path {
+        let above = over.shrunk(figureShrink).raised(Level.cap)
+        let x = above.bounds().x1
+        let bar = self.flat(0.80).diagonal(x - 30.0, 0.0, x + 250.0, Level.cap)
+        return [above, bar, under.shrunk(figureShrink).move(x + 178.0, 0.0)].union()
+    }
+
+    private function arrow(self): Path {
+        let wide = 780.0
+        let y = Level.math
+        let t = self.stem * 0.92
+        let arms = [
+            Vertex(wide - 300.0, y + 300.0),
+            Vertex(wide, y),
+            Vertex(wide - 300.0, y - 300.0),
+        ]
+        let head = self.flat(0.92).line(arms).within(rect(-100.0, y - 236.0, wide + 200.0, y + 236.0))
+        return [head, rect(0.0, y - t / 2.0, head.bounds().x1 - t * 0.8, y + t / 2.0)].union()
+    }
+
+    private function check(self): Path {
+        let x = 0.27 * 640.0
+        let y = 0.12 * Level.cap
+        let arms = [
+            Vertex(-60.0, 0.50 * Level.cap),
+            Vertex(x, y),
+            Vertex(x + 700.0, y + 700.0),
+        ]
+        return self.flat(1.0).line(arms).within(rect(0.0, -100.0, 900.0, 0.80 * Level.cap))
+    }
+}

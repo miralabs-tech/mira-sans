@@ -1,0 +1,34 @@
+// Stray corners of a drawn outline: the traces of two shapes that nearly meet.
+import * as math from "std:math"
+import { roundEven } from "../core/number"
+import { turnTo } from "../geometry/angle"
+import { Path } from "../geometry/path"
+import { Box, Side, speed } from "../geometry/side"
+
+let degree = 3.141592653589793 / 180.0
+
+function degrees(before: Side, after: Side): float {
+    return turnTo(before.speed(1.0), after.speed(0.0)) / degree
+}
+
+function tenths(v: float): float { return roundEven(v * 10.0) / 10.0 }
+
+// A nub is a short side between two corners, a kink a corner too flat to be meant.
+export function strayCorners(p: Path): Array<string> {
+    let out: Array<string> = []
+    for contour in p.contours {
+        let n = contour.length()
+        for i, s in contour.indexed() {
+            let start = degrees(contour[(i + n - 1) % n], s)
+            let end = degrees(s, contour[(i + 1) % n])
+            let length = (s.d - s.a).length()
+            let place = " at " .. roundEven(s.d.x) .. "," .. roundEven(s.d.y)
+            let isShort = length > 0.5 && length < 14.0
+            let isNub = isShort && start.abs() > 6.0 && end.abs() > 6.0
+            if isNub { out.push("nub of " .. tenths(length) .. place) }
+            let isKink = end.abs() > 2.5 && end.abs() < 14.0
+            if isKink { out.push("kink of " .. tenths(end) .. place) }
+        }
+    }
+    return out
+}

@@ -1,0 +1,159 @@
+// Where sides meet: the parts of a curve, its nearest point, its crossings.
+import * as math from "std:math"
+import { Box, Side, at, hull, speed } from "./side"
+
+// The positions s on one side and t on the other where the two cross.
+export type Meet(s: float, t: float)
+
+// The polar form of a cubic: its handles over any stretch are values of it.
+function polar(s: Side.Curve, t: float, u: float, v: float): Vec2 {
+    let ab = s.a.lerp(s.b, t)
+    let bc = s.b.lerp(s.c, t)
+    let cd = s.c.lerp(s.d, t)
+    return ab.lerp(bc, u).lerp(bc.lerp(cd, u), v)
+}
+
+// The exact stretch of a curve from u to v, backwards when u > v.
+export function stretch(s: Side.Curve, u: float, v: float): Side.Curve {
+    return Curve(polar(s, u, u, v), polar(s, u, v, v), a: polar(s, u, u, u), d: polar(s, v, v, v))
+}
+
+// The position on a side closest to a point: the best of nine, then Newton.
+export function nearest(s: Side, p: Vec2): float {
+    var t = 0.0
+    if s is Curve {
+        var best = (s.a - p).length()
+        for i = 1, 8 {
+            let d = (s.at(i / 8.0) - p).length()
+            if d < best {
+                best = d
+                t = i / 8.0
+            }
+        }
+    }
+    let steps = s is Curve ? 6 : 1
+    for step in 0..<steps {
+        let v = s.speed(t)
+        let size = v.dot(v)
+        if size == 0.0 { break }
+        let next = t + (p - s.at(t)).dot(v) / size
+        t = next.min(1.0).max(0.0)
+    }
+    return t
+}
+
+let straight = 0.02
+
+function flat(s: Side): bool {
+    if s is Curve {
+        let b = s.b - s.a.lerp(s.d, 1.0 / 3.0)
+        let c = s.c - s.a.lerp(s.d, 2.0 / 3.0)
+        return b.x.abs() < straight && b.y.abs() < straight &&
+            c.x.abs() < straight && c.y.abs() < straight
+    }
+    return true
+}
+
+// Newton on both sides at once, from s and t; what does not settle on a common point is no crossing.
+export function settle(p: Side, q: Side, start: Meet, first: float, last: float): Meet? {
+    var s = start.s
+    var t = start.t
+    for step in 0..<8 {
+        let gap = q.at(t) - p.at(s)
+        let v = p.speed(s)
+        let w = q.speed(t)
+        let k = v.x * w.y - v.y * w.x
+        if k == 0.0 { return nil }
+        let ds = (gap.x * w.y - gap.y * w.x) / k
+        let dt = (gap.x * v.y - gap.y * v.x) / k
+        s = (s + ds).min(last).max(first)
+        t = (t + dt).min(last).max(first)
+        if ds.abs() + dt.abs() < 0.0000000000001 { break }
+    }
+    return (p.at(s) - q.at(t)).length() > 0.00001 ? nil : Meet(s, t)
+}
+
+type Span(least: float, most: float)
+
+// How far the points of a side stand to the left of the line through a along v, least and most.
+function reach(s: Side, a: Vec2, v: Vec2): Span {
+    let start = v.x * (s.a.y - a.y) - v.y * (s.a.x - a.x)
+    let end = v.x * (s.d.y - a.y) - v.y * (s.d.x - a.x)
+    let span = Span(start < end ? start : end, start < end ? end : start)
+    if s is Curve {
+        let b = v.x * (s.b.y - a.y) - v.y * (s.b.x - a.x)
+        let c = v.x * (s.c.y - a.y) - v.y * (s.c.x - a.x)
+        if b < span.least { span.least = b }
+        if b > span.most { span.most = b }
+        if c < span.least { span.least = c }
+        if c > span.most { span.most = c }
+    }
+    return span
+}
+
+// Whether the strip along p that holds it leaves q wholly on one side: two sides that run together never
+// cross.
+function apart(p: Side, q: Side): bool {
+    let v = p.d - p.a
+    let gap = 0.001 * v.length()
+    let own = p.reach(p.a, v)
+    let other = q.reach(p.a, v)
+    return other.least > own.most + gap || other.most < own.least - gap
+}
+
+// The part of a side from u to v, while it is searched.
+class Part(side: Side, u: float, v: float, box: Box, flat: bool) {
+    function halves(self): Array<Part> {
+        let s = self.side
+        if s is Curve && !self.flat {
+            let ab = s.a.lerp(s.b, 0.5)
+            let bc = s.b.lerp(s.c, 0.5)
+            let cd = s.c.lerp(s.d, 0.5)
+            let abc = ab.lerp(bc, 0.5)
+            let bcd = bc.lerp(cd, 0.5)
+            let middle = abc.lerp(bcd, 0.5)
+            let m = (self.u + self.v) / 2.0
+            return [
+                Curve(ab, abc, a: s.a, d: middle).part(self.u, m),
+                Curve(bcd, cd, a: middle, d: s.d).part(m, self.v),
+            ]
+        }
+        return [self]
+    }
+
+    function apart(self, other: Part): bool {
+        return !self.box.near(other.box, 0.001) || self.side.apart(other.side) || other.side.apart(self.side)
+    }
+}
+
+function part(s: Side, u: float, v: float): Part { return Part(s, u, v, s.hull(), s.flat()) }
+
+// The search for the crossings of two sides: both are halved until each half is as good as straight.
+class Search(p: Side, q: Side, found: Array<Meet> = []) {
+    function run(self): Array<Meet> {
+        self.between(self.p.part(0.0, 1.0), self.q.part(0.0, 1.0))
+        return self.found
+    }
+
+    private function between(self, m: Part, n: Part) {
+        if m.apart(n) { return }
+        if !m.flat || !n.flat {
+            for a in m.halves() {
+                for b in n.halves() { self.between(a, b) }
+            }
+            return
+        }
+        let v = m.side.d - m.side.a
+        let w = n.side.d - n.side.a
+        let k = v.x * w.y - v.y * w.x
+        if k == 0.0 { return }
+        let gap = n.side.a - m.side.a
+        let s = (gap.x * w.y - gap.y * w.x) / k
+        let t = (gap.x * v.y - gap.y * v.x) / k
+        if s < -0.1 || s > 1.1 || t < -0.1 || t > 1.1 { return }
+        let meet = settle(self.p, self.q, Meet(m.u + (m.v - m.u) * s, n.u + (n.v - n.u) * t), 0.0, 1.0)
+        if meet != nil { self.found.push(meet) }
+    }
+}
+
+export function crossings(p: Side, q: Side): Array<Meet> { return Search(p, q).run() }

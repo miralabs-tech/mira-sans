@@ -1,0 +1,45 @@
+// What the standard library does not have yet.
+
+export function last<T>(items: Array<T>): T { return items[items.length() - 1] }
+
+export function filled<T>(count: int, value: T): Array<T> {
+    let out: Array<T> = []
+    for i in 0..<count { out.push(value) }
+    return out
+}
+
+// Smallest key first; equal keys keep their order.
+export function sortedBy<T>(items: Array<T>, key: function(T): float): Array<T> {
+    let out: Array<T> = []
+    let keys: Array<float> = []
+    for item in items {
+        let k = key(item)
+        var i = out.length()
+        out.push(item)
+        keys.push(k)
+        while i > 0 && keys[i - 1] > k {
+            out[i] = out[i - 1]
+            keys[i] = keys[i - 1]
+            i--
+        }
+        out[i] = item
+        keys[i] = k
+    }
+    return out
+}
+
+// Each item changed by f.
+export function map<T, U>(items: Array<T>, f: function(T): U): Array<U> {
+    let out: Array<U> = []
+    for item in items { out.push(f(item)) }
+    return out
+}
+
+// The lists f makes of each item, end to end.
+export function flatMap<T, U>(items: Array<T>, f: function(T): Array<U>): Array<U> {
+    let out: Array<U> = []
+    for item in items {
+        for made in f(item) { out.push(made) }
+    }
+    return out
+}

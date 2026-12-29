@@ -1,0 +1,37 @@
+// The five weights, and the white they leave beside a sign.
+import { Vertex } from "../geometry/line"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Pen } from "./pen"
+
+export class Weight(@id name: string, value: int, bearing: float, pen: Pen) {
+    function bearings(self): Bearings {
+        let b = self.bearing
+        return Bearings(
+            stem: b,
+            round: b * 0.60,
+            open: b * 0.40,
+            arm: b * 0.34,
+            slant: b * 0.17,
+            capStem: b * 1.08,
+            capRound: b * 0.80,
+        )
+    }
+}
+
+new Weight("Light", 300, 90.0, Pen(stem: 58.0, contrast: 1.0, counter: 340.0))
+new Weight("Regular", 400, 85.0, Pen(stem: 85.0, contrast: 1.0, counter: 324.0))
+new Weight("Medium", 500, 81.0, Pen(stem: 98.0, contrast: 1.0, counter: 304.0))
+new Weight("SemiBold", 600, 76.0, Pen(stem: 112.0, contrast: 1.0, counter: 280.0))
+new Weight("Bold", 700, 67.0, Pen(stem: 136.0, contrast: 0.9, counter: 268.0))
+
+// The white left beside a side of a sign, by its form.
+export type Bearings(
+    stem: float,
+    round: float,
+    open: float,
+    arm: float,
+    slant: float,
+    capStem: float,
+    capRound: float,
+)

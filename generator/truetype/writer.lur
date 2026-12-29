@@ -1,0 +1,55 @@
+// Big-endian bytes, as every table of a font holds them.
+export class Writer(data: Bytes = bytes(0), fault?: string) {
+    function u8(self, v: int): Writer {
+        self.data.push(v & 0xFF)
+        return self
+    }
+
+    function u16(self, v: int): Writer { return self.u8(v >> 8).u8(v) }
+
+    function u32(self, v: int): Writer { return self.u16(v >> 16).u16(v) }
+
+    function u64(self, v: int): Writer { return self.u32(v >> 32).u32(v) }
+
+    // Several numbers of 16 bits.
+    function words(self, values: Array<int>): Writer {
+        for v in values { self.u16(v) }
+        return self
+    }
+
+    function tag(self, name: string): Writer {
+        self.data.append(name.toBytes())
+        return self
+    }
+
+    function append(self, more: Writer): Writer {
+        self.data.append(more.data)
+        return self
+    }
+
+    function size(self): int { return self.data.len() }
+
+    function pad(self, multiple: int): Writer {
+        while self.size() % multiple != 0 { self.u8(0) }
+        return self
+    }
+
+    // What a reader needs to search n records of a size by halves.
+    function searchFields(self, n: int, size: int): Writer {
+        var power = 1
+        var log = 0
+        while power * 2 <= n {
+            power *= 2
+            log++
+        }
+        return self.words([power * size, log, (n - power) * size])
+    }
+
+    function checksum(self): int {
+        var sum = 0
+        for i in 0..<self.data.len() { sum += self.data[i] << (8 * (3 - i % 4)) }
+        return sum & 0xFFFFFFFF
+    }
+
+    function fail(self, why: string) { self.fault = why }
+}

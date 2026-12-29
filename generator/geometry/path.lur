@@ -1,0 +1,100 @@
+// An outline and the ways to move it, cut it and join it to others.
+import { Rule, combine } from "./boolean"
+import { Box, Contour, Side, at, turns } from "./side"
+
+// Filled by the nonzero rule, whatever the direction of its contours.
+export class Path(contours: Array<Contour> = []) {
+    private function place(self, spot: function(Vec2): Vec2): Path {
+        let out = Path()
+        for contour in self.contours {
+            let placed: Contour = []
+            for s in contour {
+                placed.push(match s {
+                    Line => Line(a: spot(s.a), d: spot(s.d)),
+                    Curve => Curve(spot(s.b), spot(s.c), a: spot(s.a), d: spot(s.d)),
+                })
+            }
+            out.contours.push(placed)
+        }
+        return out
+    }
+
+    function move(self, dx: float, dy: float): Path {
+        return self.place(function(v: Vec2): Vec2 { return Vec2(v.x + dx, v.y + dy) })
+    }
+
+    function scale(self, kx: float, ky: float): Path {
+        return self.place(function(v: Vec2): Vec2 { return Vec2(kx * v.x, ky * v.y) })
+    }
+
+    // Left becomes right: x = 0 goes to x = wide.
+    function mirror(self, wide: float): Path {
+        return self.place(function(v: Vec2): Vec2 { return Vec2(wide - v.x, v.y) })
+    }
+
+    // Top becomes bottom: y = 0 goes to y = high.
+    function upend(self, high: float): Path {
+        return self.place(function(v: Vec2): Vec2 { return Vec2(v.x, high - v.y) })
+    }
+
+    function turn(self, wide: float, high: float): Path {
+        return self.place(function(v: Vec2): Vec2 { return Vec2(wide - v.x, high - v.y) })
+    }
+
+    // A quarter of a turn to the left, around a point.
+    function quarter(self, centre: Vec2): Path {
+        return self.place(function(v: Vec2): Vec2 {
+            return Vec2(centre.x + centre.y - v.y, v.x + (centre.y - centre.x))
+        })
+    }
+
+    // Its left edge at 0.
+    function atLeft(self): Path { return self.move(-self.bounds().x0, 0.0) }
+
+    // Its top at y.
+    function raised(self, y: float): Path { return self.move(0.0, y - self.bounds().y1) }
+
+    // Shrunk k times, its left edge at 0.
+    function shrunk(self, k: float): Path { return self.scale(k, k).atLeft() }
+
+    // The box of the ink, not of the handles.
+    function bounds(self): Box {
+        let start = self.contours[0][0].a
+        let box = Box(start.x, start.y, start.x, start.y)
+        for contour in self.contours {
+            for s in contour {
+                box.hold(s.a)
+                box.hold(s.d)
+                if s is Curve {
+                    for t in s.turns() { box.hold(s.at(t)) }
+                }
+            }
+        }
+        return box
+    }
+
+    function without(self, other: Path): Path {
+        return Path(combine(Difference, [self.contours, other.contours]))
+    }
+
+    function within(self, other: Path): Path {
+        return Path(combine(Intersection, [self.contours, other.contours]))
+    }
+
+    // One outline without overlap, its outer contours clockwise: a result of the operations is one already.
+    function clean(self): Path { return Path(combine(Union, [self.contours])) }
+
+    // Two clean outlines that stand clear of each other are clean together.
+    function beside(self, other: Path): Path {
+        let out = Path()
+        for contour in self.contours { out.contours.push(contour) }
+        for contour in other.contours { out.contours.push(contour) }
+        return out
+    }
+}
+
+export function union(paths: Array<Path>): Path {
+    let shapes: Array<Array<Contour>> = []
+    for path in paths { shapes.push(path.contours) }
+    return Path(combine(Union, shapes))
+}

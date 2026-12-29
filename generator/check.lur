@@ -1,30 +1,31 @@
-// Checks the drawings: check                      the grid and the corners; exit 1 when one finds something
-//                      check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file,
-//                                                 writes there the outlines the site shows on it
-//                      check corners              stray corners and overlaps, five weights, accented letters included
-//                      check chars [chars.txt]    prints or writes every character of the font
-import { writeFile } from "std:fs"
-import { args, exit } from "std:os"
-import { strayCorners } from "./corners"
-import { characters } from "./font"
-import { Vertex } from "./line"
-import { Extent, Outline, Point, outline } from "./outline"
-import { board, offGrid } from "./grid"
-import { Path } from "./path"
-import { Pen } from "./pen"
-import { Choice, draw } from "./set"
-import { Box, Contour, Side } from "./side"
-import { Bearings, Sign, Weight } from "./signs"
+// Checks the drawings:
+//   check                      the grid and the corners; exit 1 when one finds something
+//   check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file,
+//                              writes there the outlines the site shows on it
+//   check corners              stray corners and overlaps, five weights, accented letters included
+//   check chars [chars.txt]    prints or writes every character of the font
+import * as fs from "std:fs"
+import * as os from "std:os"
+import { strayCorners } from "./checks/corners"
+import { board, offGrid } from "./checks/grid"
+import { flatMap } from "./core/list"
+import { Pen } from "./design/pen"
+import { Bearings, Weight } from "./design/weight"
+import { Vertex } from "./geometry/line"
+import { Path } from "./geometry/path"
+import { Box } from "./geometry/side"
+import { Choice, draw } from "./glyphs/set"
+import { Sign } from "./glyphs/sign"
+import { characters } from "./truetype/font"
+import { Extent, Outline, Point, outline } from "./truetype/outline"
 
 let released = Choice(roundA: false, slashedZero: false)
 
 // The drawn signs of some characters, in the order of these.
 function signsOf(chars: string): Array<Sign> {
-    let out: Array<Sign> = []
-    for char in chars.split("") {
-        for sign in Sign.where(function(s: Sign): bool { return s.chars == char }) { out.push(sign) }
-    }
-    return out
+    return chars.split("").flatMap(function(char: string): Array<Sign> {
+        return Sign.where(function(s: Sign): bool { return s.chars == char })
+    })
 }
 
 // A check prints what it finds, then a line that sums it up.
@@ -48,7 +49,7 @@ class GridCheck(file?: string): Check {
             }
         }
         let file = self.file
-        if file != nil { writeFile(file, signsOf("EHmwndiL1").board()) }
+        if file != nil { fs.writeFile(file, signsOf("EHmwndiL1").board()) }
         let off = GridCheck.wanted.length() - on
         print(on .. " signs on the grid (ends carried by a cut are free), " .. off .. " off")
         return off == 0
@@ -63,15 +64,22 @@ class CornerCheck(): Check {
         for w in Weight {
             w.draw(released)
             for sign in Sign {
-                if !sign.isDrawn() { continue }
-                for corner in sign.path.strayCorners() { self.note(sign.name, w.name .. " " .. corner) }
-                // Nothing cleans a sign after it is drawn: an overlap or a reversed contour would go to the font.
-                if sign.outline != sign.path.clean().outline() { self.note(sign.name, w.name .. " not clean") }
+                if sign.isDrawn() { self.look(sign, w.name) }
             }
         }
-        for faults in Faults { print(faults.name .. "  " .. faults.first .. ", " .. faults.count .. " in all") }
-        print(Faults.count() .. " glyphs with stray corners, " .. Weight.count() .. " weights checked, accented letters included")
+        for faults in Faults {
+            print(faults.name .. "  " .. faults.first .. ", " .. faults.count .. " in all")
+        }
+        let checked = Weight.count() .. " weights checked, accented letters included"
+        print(Faults.count() .. " glyphs with stray corners, " .. checked)
         return Faults.count() == 0
+    }
+
+    private function look(self, sign: Sign, weight: string) {
+        for corner in sign.path.strayCorners() { self.note(sign.name, weight .. " " .. corner) }
+        // Nothing cleans a sign after it is drawn: an overlap or a reversed contour would go to the font.
+        let cleaned = sign.path.clean().outline()
+        if sign.outline != cleaned { self.note(sign.name, weight .. " not clean") }
     }
 
     private function note(self, name: string, fault: string) {
@@ -84,12 +92,12 @@ class CharacterList(file?: string): Check {
     function run(self): bool {
         Weight.get("Regular")?.draw(released)
         let file = self.file
-        if file == nil { print(characters()) } else { writeFile(file, characters()) }
+        if file == nil { print(characters()) } else { fs.writeFile(file, characters()) }
         return true
     }
 }
 
-let given = args()
+let given: Array<string> = os.args()
 let file = given.get(1)
 let checks: Array<Check> = []
 match given.get(0) ?? "" {
@@ -104,8 +112,8 @@ match given.get(0) ?? "" {
 }
 if checks.length() == 0 {
     print("usage: check [grid [board.json] | corners | chars [chars.txt]]")
-    exit(2)
+    os.exit(2)
 }
 var sound = true
 for check in checks { sound = check.run() && sound }
-if !sound { exit(1) }
+if !sound { os.exit(1) }

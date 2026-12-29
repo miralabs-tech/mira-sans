@@ -1,0 +1,46 @@
+// The signs of the weight at work, and the alphabets that draw them.
+import { roundEven } from "../core/number"
+import { Bearings } from "../design/weight"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Extent, Outline, Point, outline } from "../truetype/outline"
+
+// A sign stands at its left bearing, on the baseline. The class keeps those of one weight, in the order of
+// the font: the number of a sign is its place there.
+// The path is clean, without overlap and its outer contours clockwise: what comes from an operation is, a
+// bare polygon or a mirrored path needs `clean`.
+// `chars` holds every character the sign stands for; `base` is the letter an accented one kerns like.
+export class Sign(
+    @id name: string,
+    path: Path,
+    outline: Outline,
+    left: float,
+    right: float,
+    advance: int,
+    chars: string,
+    base?: Sign.id,
+    number: int = Sign.count(),
+) {
+    // False for a space and the missing sign.
+    function isDrawn(self): bool { return self.path.contours.length() > 0 }
+
+    // The reference rounds its advances from single precision bounds.
+    function exactAdvance(self): float { return float(f32(self.path.bounds().x1)) + self.right }
+}
+
+// What draws signs and lists them, in the order of the font.
+export class Alphabet {
+    function list(self, b: Bearings)
+}
+
+export function put(drawing: Path, name: string, chars: string, left: float, right: float): Sign {
+    let placed = drawing.move(left - drawing.bounds().x0, 0.0)
+    let sign = new Sign(name, placed, placed.outline(), left, right, 0, chars)
+    sign.advance = roundEven(sign.exactAdvance())
+    return sign
+}
+
+// A letter is named by itself.
+export function letter(drawing: Path, char: string, left: float, right: float) {
+    drawing.put(char, char, left, right)
+}

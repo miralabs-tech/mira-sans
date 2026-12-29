@@ -1,0 +1,209 @@
+// Lines through vertices: the outline of a polygon, the strokes of a pen. Straight sides and true arcs only.
+import * as math from "std:math"
+import { angle, turnTo } from "./angle"
+import { Path } from "./path"
+import { Box, Contour, Tracer } from "./side"
+
+// A corner: square, or rounded by a true arc of radius r.
+export type Vertex(x: float, y: float, r?: float)
+
+export class Arc {
+    // A radius no side can hold: the arc takes all the room there is.
+    let largest = 9999.0
+    let quarterTurn = 3.141592653589793 / 2.0
+}
+
+// The directions before and after a vertex, and the angle between them, positive to the left.
+type Corner(into: Vec2, out: Vec2, turn: float)
+
+function leftOf(v: Vec2): Vec2 { return Vec2(-v.y, v.x) }
+
+// The pencil that also draws arcs.
+class Compass(): Tracer {
+    // The arc of radius r that turns by `turn`, from the point it stands on and in the direction `into`.
+    function arcBy(self, into: Vec2, turn: float, r: float) {
+        let way = turn < 0.0 ? -1.0 : 1.0
+        let centre = self.at + leftOf(into) * r * way
+        let start = angle(self.at - centre)
+        let cuts = axisCuts(start, turn, way)
+        for i in 1..<cuts.length() {
+            let u = start + cuts[i - 1] * way
+            let v = start + cuts[i] * way
+            let h = 4.0 / 3.0 * ((cuts[i] - cuts[i - 1]) / 4.0).tan() * r * way
+            let leaving = Vec2(u.cos(), u.sin())
+            let arriving = Vec2(v.cos(), v.sin())
+            let end = centre + arriving * r
+            self.curveTo(centre + leaving * r + leftOf(leaving) * h, end - leftOf(arriving) * h, end)
+        }
+    }
+}
+
+// An arc is cut where it crosses an axis, so that its extremes are points of the outline.
+function axisCuts(start: float, turn: float, way: float): Array<float> {
+    let quarters = (start / Arc.quarterTurn).floor()
+    let cuts: Array<float> = [0.0]
+    for m = -8, 8 {
+        let cut = ((quarters + m * way) * Arc.quarterTurn - start) * way
+        if cut > 0.001 && cut < turn.abs() - 0.001 { cuts.push(cut) }
+    }
+    cuts.push(turn.abs())
+    return cuts
+}
+
+// A line, closed as a polygon or open as a stroke of a letter.
+export class Polyline(vertices: Array<Vertex>, closed: bool = true) {
+    private function size(self): int { return self.vertices.length() }
+
+    function next(self, i: int): int { return (i + 1) % self.size() }
+
+    private function before(self, i: int): int { return (i + self.size() - 1) % self.size() }
+
+    private function isEnd(self, i: int): bool { return !self.closed && (i == 0 || i == self.size() - 1) }
+
+    // The length of each side, the one that closes the line included.
+    private function lengths(self): Array<float> {
+        let out: Array<float> = []
+        for i, v in self.vertices.indexed() {
+            let next = self.vertices[self.next(i)]
+            out.push(Vec2(next.x - v.x, next.y - v.y).length())
+        }
+        return out
+    }
+
+    // The contour through the vertices, each rounded by its own arc.
+    function contour(self): Contour {
+        let corners: Array<Corner> = []
+        for i in 0..<self.size() { corners.push(self.corner(i)) }
+        let taken = arcTakes(self.vertices, corners)
+        self.keepOnSides(taken)
+        return drawn(self.vertices, corners, taken)
+    }
+
+    private function keepOnSides(self, taken: Array<float>) {
+        let length = self.lengths()
+        for pass in 0..<4 {
+            for i in 0..<self.size() {
+                let j = self.next(i)
+                let both = taken[i] + taken[j]
+                if both > length[i] + 0.000000001 {
+                    taken[i] = taken[i] * length[i] / both
+                    taken[j] = taken[j] * length[i] / both
+                }
+            }
+        }
+    }
+
+    // The line moved h to its left, its arcs around the same centres.
+    private function beside(self, h: float): Polyline {
+        let out: Array<Vertex> = []
+        for i, v in self.vertices.indexed() {
+            let k = self.corner(i)
+            let here = Vec2(v.x, v.y)
+            if self.isEnd(i) {
+                let end = here + leftOf(i == 0 ? k.out : k.into) * h
+                out.push(Vertex(end.x, end.y))
+                continue
+            }
+            let to = here + leftOf(k.into) * h - k.into * (h * (k.turn / 2.0).tan())
+            let r = v.r ?? 0.0
+            let around = k.turn > 0.0 ? r - h : r + h
+            out.push(Vertex(to.x, to.y, r > 0.0 ? around.max(0.0) : 0.0))
+        }
+        return Polyline(out, self.closed)
+    }
+
+    // The largest radii that fit: two arcs share the side between them, and a small one leaves the rest to
+    // the other.
+    private function fitted(self): Polyline {
+        let length = self.lengths()
+        // What an arc of radius 1 takes of its sides, then what each arc takes.
+        let share: Array<float> = []
+        var taken: Array<float> = []
+        for i, v in self.vertices.indexed() {
+            let r = v.r ?? 0.0
+            let isRound = r != 0.0 && !self.isEnd(i)
+            share.push(isRound ? (self.corner(i).turn / 2.0).tan().abs() : 0.0)
+            taken.push(r * share[i])
+        }
+        for pass in 0..<6 { taken = self.squeezed(taken, length) }
+        let out: Array<Vertex> = []
+        for i, v in self.vertices.indexed() {
+            let radius = share[i] > 0.000000001 ? taken[i] / share[i] : 0.0
+            out.push(Vertex(v.x, v.y, radius))
+        }
+        return Polyline(out, self.closed)
+    }
+
+    private function squeezed(self, taken: Array<float>, length: Array<float>): Array<float> {
+        let next: Array<float> = []
+        for i, t in taken.indexed() {
+            let before = self.before(i)
+            let ahead = (length[i] / 2.0).max(length[i] - taken[self.next(i)])
+            let behind = (length[before] / 2.0).max(length[before] - taken[before])
+            next.push(t.min(ahead.min(behind)))
+        }
+        return next
+    }
+
+    // The line under a pen: a stem is w wide, a bar contrast * w high. The pen draws on a page as much
+    // taller, scaled back at the end.
+    function stroke(self, w: float, contrast: float): Path {
+        let tall: Array<Vertex> = []
+        for v in self.vertices { tall.push(Vertex(v.x, v.y / contrast, v.r)) }
+        let centre = Polyline(tall, self.closed).fitted()
+        let left = centre.beside(w / 2.0)
+        let right = centre.beside(-w / 2.0)
+        if !self.closed {
+            for i = right.size() - 1, 0, -1 { left.vertices.push(right.vertices[i]) }
+            return polygon(left.vertices).scale(1.0, contrast)
+        }
+        let a = polygon(left.vertices).scale(1.0, contrast)
+        let b = polygon(right.vertices).scale(1.0, contrast)
+        return a.bounds().width() > b.bounds().width() ? a.without(b) : b.without(a)
+    }
+}
+
+// What each arc takes of the two sides it joins.
+function arcTakes(vertices: Array<Vertex>, corners: Array<Corner>): Array<float> {
+    let out: Array<float> = []
+    for i, v in vertices.indexed() {
+        let k = corners[i]
+        let r = v.r ?? 0.0
+        let isRound = r > 0.0 && k.turn.abs() > 0.000001
+        out.push(isRound ? r * (k.turn / 2.0).tan().abs() : 0.0)
+    }
+    return out
+}
+
+function drawn(vertices: Array<Vertex>, corners: Array<Corner>, taken: Array<float>): Contour {
+    let starts: Array<Vec2> = []
+    for i, v in vertices.indexed() {
+        let here = Vec2(v.x, v.y)
+        starts.push(taken[i] > 0.0 ? here - corners[i].into * taken[i] : here)
+    }
+    let compass = Compass(at: starts[0])
+    for i, k in corners.indexed() {
+        compass.lineTo(starts[i])
+        if taken[i] > 0.0 { compass.arcBy(k.into, k.turn, taken[i] / (k.turn / 2.0).tan().abs()) }
+    }
+    compass.lineTo(starts[0])
+    return compass.sides
+}
+
+// The corner of a closed line at its vertex i.
+function corner(line: Polyline, i: int): Corner {
+    let a = line.vertices[(i + line.vertices.length() - 1) % line.vertices.length()]
+    let b = line.vertices[i]
+    let c = line.vertices[line.next(i)]
+    let ab = Vec2(b.x - a.x, b.y - a.y)
+    let bc = Vec2(c.x - b.x, c.y - b.y)
+    let into = ab / ab.length()
+    let out = bc / bc.length()
+    return Corner(into, out, turnTo(into, out))
+}
+
+export function polygon(vertices: Array<Vertex>): Path { return Path([Polyline(vertices).contour()]) }
+
+export function rect(x0: float, y0: float, x1: float, y1: float): Path {
+    return polygon([Vertex(x0, y0), Vertex(x1, y0), Vertex(x1, y1), Vertex(x0, y1)])
+}
