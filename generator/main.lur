@@ -1,0 +1,73 @@
+# Builds the family: mirasans [--name "Mira Sans Web"] [--a round] [--zero slashed] [--weights Regular,Bold] [--finish <program>]
+# Fonts go to fonts/, a variant to variants/<Name>/. The finisher, in C, hints each file and writes its WOFF2.
+import { args, exit } from "std:os"
+import { mkdir } from "std:fs"
+import { processExitCode, processStderr, run } from "std:process"
+import { Path, Pt, Side } from "./path"
+import { Sign, Weight, weights } from "./sign"
+import { signs } from "./set"
+import { simplify } from "./ops"
+import { writeFont } from "./font"
+
+let released = "Mira Sans"
+
+function stop(text: string) {
+    print(text)
+    exit(2)
+}
+
+var family = released
+var roundA = false
+var slashedZero = false
+var wanted = ""
+var finisher = "finisher/build/finish"
+let argv = args()
+var i = 0
+while i < argv.len() {
+    let key = argv[i]
+    if i + 1 >= argv.len() { stop("a value is missing after " .. key) }
+    let value = argv[i + 1]
+    if key == "--name" {
+        family = value
+    } else if key == "--a" && (value == "round" || value == "double") {
+        roundA = value == "round"
+    } else if key == "--zero" && (value == "slashed" || value == "open") {
+        slashedZero = value == "slashed"
+    } else if key == "--weights" {
+        wanted = value
+    } else if key == "--finish" {
+        finisher = value
+    } else {
+        stop("unknown option: " .. key .. " " .. value)
+    }
+    i = i + 2
+}
+if (roundA || slashedZero) && family == released { stop("a variant needs a name of its own: --name \"Mira Sans Web\"") }
+
+let slug = family.split(" ").join("")
+var folder = "fonts"
+if family != released {
+    mkdir("variants")
+    folder = "variants/" .. slug
+}
+mkdir(folder)
+mkdir("build")
+
+let chosen = wanted.split(",")
+var built = 0
+for w in weights() {
+    if wanted != "" && !chosen.contains(w.name) { continue }
+    let drawn = signs(w, roundA, slashedZero)
+    let clean: Array<Path> = []
+    for s in drawn { clean.push(simplify(s.path)) }
+    let raw = "build/" .. slug .. "-" .. w.name .. ".ttf"
+    writeFont(raw, family, w, drawn, clean, roundA, slashedZero)
+    let done = run(finisher, [raw, folder .. "/" .. slug .. "-" .. w.name])
+    if done.exitCode() != 0 {
+        print("finish: " .. done.stderr())
+        exit(1)
+    }
+    print(w.name .. ": " .. drawn.len() .. " signs")
+    built = built + 1
+}
+if built == 0 { stop("no such weight: " .. wanted) }

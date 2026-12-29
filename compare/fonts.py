@@ -1,14 +1,73 @@
-"""Holds a font against the reference, table by table, by content: python compare/fonts.py <reference.ttf> <other.ttf>
+"""Holds a font against the reference, table by table, by content: python compare/fonts.py <reference.ttf> <other.ttf> [--shapes <units>]
 
 GPOS and GSUB are held by effect: the same adjustment for every pair of glyphs, the same substitutions for every feature.
-Ignored: head.created, head.modified and head.checkSumAdjustment. loca only follows glyf and is not read."""
+Ignored: head.created, head.modified and head.checkSumAdjustment. loca only follows glyf and is not read.
+With --shapes, two outlines are equal when no point of one is farther than that from the other: where they start and how
+they are cut no longer count, nor do maxp and the boxes that follow from it."""
 import io
+import os
 import sys
 
 from fontTools.misc.xmlWriter import XMLWriter
 from fontTools.ttLib import TTFont
 
 SHOWN = 12
+FOLLOW_POINTS = {"maxp": ("maxPoints", "maxCompositePoints", "maxSizeOfInstructions")}
+
+
+def rings(font, name):
+    """Each ring as its list of (x, y, on), started at its lowest leftmost point."""
+    points, ends, flags = font["glyf"][name].getCoordinates(font["glyf"])
+    out, start = [], 0
+    for end in ends:
+        ring = [(x, y, f & 1) for (x, y), f in zip(points[start:end + 1], flags[start:end + 1])]
+        first = ring.index(min(p for p in ring if p[2]))
+        out.append(tuple(ring[first:] + ring[:first]))
+        start = end + 1
+    return sorted(out)
+
+
+def chords(ring):
+    """Quadratic ring as short chords x0 y0 x1 y1, the form outlines.distance reads."""
+    import numpy as np
+
+    full = []
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        full.append(a)
+        if not a[2] and not b[2]:
+            full.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1))
+    pts, n, i = [], len(full), 0
+    while i < n:
+        a, b = full[i], full[(i + 1) % n]
+        if b[2]:
+            k = max(1, round(np.hypot(b[0] - a[0], b[1] - a[1]) / 6))
+            pts += [(a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k) for j in range(k)]
+            i += 1
+        else:
+            c = full[(i + 2) % n]
+            pts += [((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * b[0] + t * t * c[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * b[1] + t * t * c[1]) for t in (j / 12 for j in range(12))]
+            i += 2
+    return np.array([(*p, *q) for p, q in zip(pts, pts[1:] + pts[:1])], float)
+
+
+def shapes(one, two, limit):
+    """Names of the signs farther than the limit, and a line that sums up the rest."""
+    import numpy as np
+
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from outlines import distance
+
+    far, same, worst = [], 0, ("-", 0.0)
+    for name in one.getGlyphOrder():
+        a, b = rings(one, name) if one["glyf"][name].numberOfContours else [], rings(two, name) if two["glyf"][name].numberOfContours else []
+        if a == b:
+            same += 1
+            continue
+        d = distance(tuple(np.concatenate([chords(list(r)) for r in x]) if x else np.zeros((0, 4)) for x in (a, b)))
+        worst = max(worst, (name, d), key=lambda x: x[1])
+        if d > limit or len(a) != len(b):
+            far.append(f"{name}: {len(a)} / {len(b)} rings, off by {d:.2f}")
+    return far, f"{same} signs have the very same points, {len(one.getGlyphOrder()) - same - len(far)} the same shape within {limit} unit, worst {worst[0]} {worst[1]:.2f}"
 
 
 def xml(font, tag):
@@ -155,10 +214,17 @@ def differences(a, b):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: python compare/fonts.py <reference.ttf> <other.ttf>")
+    if len(sys.argv) not in (3, 5) or len(sys.argv) == 5 and sys.argv[3] != "--shapes":
+        sys.exit("usage: python compare/fonts.py <reference.ttf> <other.ttf> [--shapes <units>]")
     one, two = content(sys.argv[1]), content(sys.argv[2])
     bad = [k for k in dict.fromkeys([*one, *two]) if one.get(k) != two.get(k)]
+    if len(sys.argv) == 5:
+        far, summary = shapes(TTFont(sys.argv[1]), TTFont(sys.argv[2]), float(sys.argv[4]))
+        for line in far:
+            print("SHAPE", line)
+        print(summary)
+        follows = lambda k: k.startswith("glyf ") or k in FOLLOW_POINTS and all(any(f in l for f in FOLLOW_POINTS[k]) for l in differences(one[k], two[k]))
+        bad = [k for k in bad if not follows(k)] + far
     for key in bad[:40]:
         found = differences(one.get(key, "absent"), two.get(key, "absent"))
         print(f"DIFFERS {key} ({len(found)})")

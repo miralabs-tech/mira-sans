@@ -152,7 +152,8 @@ function quadratics(a: Pt, b: Pt, c: Pt, d: Pt): Array<Pt> {
     return out
 }
 
-function round(v: float): int { return int(floor(v + 0.5)) }
+# A half that arrives as 42.49999999999998 is still a half: it rounds up.
+function round(v: float): int { return int(floor(v + 0.5 + 0.000001)) }
 
 export function emptyGlyph(): Glyph { return Glyph(xs: [], ys: [], onCurve: [], ends: []) }
 
