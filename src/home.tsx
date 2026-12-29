@@ -380,7 +380,7 @@ const Closing = ({ night }: { readonly night: string }) => (
         <h2 className="mira-title-1">
           <SplitText>{"Un a rond, un zéro barré\u00a0? Composez la vôtre"}</SplitText>
         </h2>
-        <p className="mira-lead lead">Cochez vos formes et vos graisses, donnez un nom, téléchargez. Rien à installer.</p>
+        <p className="mira-lead lead">Mira Sans ou Mira Mono : cochez vos formes et vos graisses, donnez un nom, téléchargez. Rien à installer.</p>
         <div className="actions">
           <a href="composer/" data-part="button:root" data-variant="filled">
             Composer une variante

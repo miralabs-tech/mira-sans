@@ -56,7 +56,7 @@ function Sections() {
 const Pages = () => (
   <nav aria-label="Pages" data-part="tabs:list">
     <a href="../" data-part="tabs:trigger">
-      Mira Sans
+      Les polices
     </a>
     <a href="./" data-part="tabs:trigger" aria-current="page">
       <span data-mira="shard" />

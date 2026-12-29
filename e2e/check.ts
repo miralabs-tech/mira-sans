@@ -1,8 +1,9 @@
 /** Checks the built site in real browsers: bun e2e/check.ts [folder for screenshots]. Exit 1 when something is off. */
 import { join } from "node:path";
-import { type Browser, type BrowserContextOptions, chromium, firefox, type Page, webkit } from "playwright";
+import { type Browser, type BrowserContextOptions, chromium, type Download, firefox, type Page, webkit } from "playwright";
 import { build } from "../scripts/build";
 import { serve } from "../scripts/serve";
+import { FONTS, shapes } from "../src/font";
 
 const WIDTHS = [320, 390, 768, 1024, 1110, 1440, 1920];
 const AT_ONCE = 5;
@@ -48,6 +49,30 @@ const shot = async (page: Page, name: string, fullPage = false) => {
 
 /** The inputs of standarui are hidden behind their label, which is what a visitor presses. */
 const press = (page: Page, label: string) => page.locator("label", { hasText: new RegExp(`^${label}$`) }).click();
+
+/** The entries of the archive, each font loaded by the browser, with the advances of i and m in it. */
+const readArchive = async (page: Page, download: Download) =>
+  page.evaluate(async (all) => {
+    const file = Uint8Array.from(all);
+    const v = new DataView(file.buffer);
+    const read: { name: string; i: number; m: number }[] = [];
+    const ink = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+    for (let at = 0; v.getUint32(at, true) === 0x04034b50; ) {
+      const size = v.getUint32(at + 18, true);
+      const start = at + 30 + v.getUint16(at + 26, true);
+      const name = new TextDecoder().decode(file.subarray(at + 30, start));
+      let [i, m] = [0, 0];
+      if (!name.endsWith(".txt")) {
+        const face = await new FontFace(`Trial${read.length}`, file.slice(start, start + size)).load();
+        document.fonts.add(face);
+        ink.font = `100px Trial${read.length}, serif`;
+        [i, m] = [ink.measureText("i").width, ink.measureText("m").width];
+      }
+      read.push({ name, i, m });
+      at = start + size;
+    }
+    return read;
+  }, [...(await Bun.file(await download.path()).bytes())]);
 
 /** Overflow, targets under 44 px, cut labels and weak contrast, read on what is painted. */
 const audit = (page: Page) =>
@@ -187,21 +212,7 @@ for (const [name, browser] of Object.entries(browsers))
         expect((await button.boundingBox())?.width === width, `${name}: the button changes width`);
         expect(download.suggestedFilename() === "Ete2027.zip", `${name}: the archive is called ${download.suggestedFilename()}`);
         expect(await page.locator(".next pre").textContent().then((t) => ['font-family: "Été 2027"', 'url("Ete2027-Bold.woff2")'].every((x) => t?.includes(x))), `${name}: the end does not say how to use the variant`);
-        const bytes = [...(await Bun.file(await download.path()).bytes())];
-        const fonts = await page.evaluate(async (all) => {
-          const file = Uint8Array.from(all);
-          const v = new DataView(file.buffer);
-          const read: string[] = [];
-          for (let at = 0; v.getUint32(at, true) === 0x04034b50; ) {
-            const size = v.getUint32(at + 18, true);
-            const start = at + 30 + v.getUint16(at + 26, true);
-            const entry = new TextDecoder().decode(file.subarray(at + 30, start));
-            if (!entry.endsWith(".txt")) await new FontFace("Trial", file.slice(start, start + size)).load();
-            read.push(entry);
-            at = start + size;
-          }
-          return read;
-        }, bytes);
+        const fonts = (await readArchive(page, download)).map((f) => f.name);
         const want = ["Regular", "SemiBold", "Bold"].flatMap((s) => [`Ete2027-${s}.ttf`, `Ete2027-${s}.woff2`]);
         expect(fonts.join() === [...want, "OFL.txt"].join(), `${name}: the archive holds ${fonts.join(", ")}`);
         console.log(`${name} loads the ${fonts.length - 1} fonts of the archive`);
@@ -211,6 +222,87 @@ for (const [name, browser] of Object.entries(browsers))
       { browser, acceptDownloads: true },
     ),
   );
+
+for (const [name, browser] of Object.entries(browsers))
+  jobs.push(() =>
+    visit(
+      "composer/",
+      async (page) => {
+        await press(page, "iMira Mono");
+        const typed = await page.getByRole("textbox", { name: "Nom" }).inputValue();
+        expect(typed === "Mira Mono Code", `${name}: Mira Mono suggests ${typed}`);
+        const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Télécharger 2 graisses" }).click()]);
+        await page.waitForTimeout(700);
+        await shot(page, `downloaded-mono-${name}`);
+        expect(download.suggestedFilename() === "MiraMonoCode.zip", `${name}: the archive is called ${download.suggestedFilename()}`);
+        const entries = await readArchive(page, download);
+        const want = ["Regular", "SemiBold"].flatMap((s) => [`MiraMonoCode-${s}.ttf`, `MiraMonoCode-${s}.woff2`]);
+        const names = entries.map((f) => f.name).join(", ");
+        expect(names === [...want, "OFL.txt"].join(", "), `${name}: the archive of Mira Mono holds ${names}`);
+        for (const f of entries.filter((f) => f.name !== "OFL.txt")) expect(f.i > 0 && f.i === f.m, `${name}: in ${f.name} i advances ${f.i} and m ${f.m}`);
+        console.log(`${name} loads the ${entries.length - 1} fonts of Mira Mono, all of one width`);
+      },
+      { browser, acceptDownloads: true },
+    ),
+  );
+
+for (const width of [320, 1440])
+  jobs.push(() =>
+    visit(
+      "composer/",
+      async (page) => {
+        const box = page.getByRole("textbox", { name: "Nom" });
+        await press(page, "iMira Mono");
+        expect((await box.inputValue()) === "Mira Mono Code", `${width}: Mira Mono suggests ${await box.inputValue()}`);
+        await page.waitForTimeout(700);
+        for (const f of await audit(page)) fault(`compose Mira Mono ${width}: ${f}`);
+        await shot(page, `compose-mono-${width}`, true);
+        for (const typed of ["Quai 8", ""]) {
+          await box.fill(typed);
+          await press(page, "iMira Sans");
+          expect((await box.inputValue()) === typed, `${width}: a change of family turns "${typed}" into "${await box.inputValue()}"`);
+          await press(page, "iMira Mono");
+        }
+      },
+      { width },
+    ),
+  );
+
+jobs.push(() =>
+  visit("", async (page) => {
+    const tried = FONTS.flatMap((f) =>
+      (["double", "round"] as const).flatMap((a) =>
+        (["open", "slashed"] as const).map((zero) => ({ family: f.name, path: `variants/${f.id}/${a}-${zero}/Regular.woff2`, features: shapes(a, zero, f.zero) })),
+      ),
+    );
+    await page.evaluate(() => {
+      const line = document.createElement("div");
+      line.id = "trial";
+      line.textContent = "a0 Aa0";
+      line.style.cssText = "position: fixed; inset: 0 auto auto 0; z-index: 99; padding: 20px; background: #fff; color: #000; font-size: 120px; line-height: 1.4; white-space: pre";
+      document.body.append(line);
+    });
+    const paint = async (family: string, features: string) => {
+      await page.locator("#trial").evaluate(
+        async (e, [family, features]) => {
+          e.style.fontFamily = `"${family}"`;
+          e.style.fontFeatureSettings = features as string;
+          await document.fonts.load(`120px "${family}"`, "a0 Aa0");
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        },
+        [family, features] as const,
+      );
+      return page.locator("#trial").screenshot();
+    };
+    for (const [n, { family, path, features }] of tried.entries()) {
+      await page.evaluate(async ([name, url]) => document.fonts.add(await new FontFace(name as string, `url(${url})`).load()), [`Variant${n}`, path] as const);
+      const released = await paint(family, features);
+      const variant = await paint(`Variant${n}`, "normal");
+      expect(released.equals(variant), `${path} does not look like ${family} with ${features}`);
+    }
+    console.log(`${tried.length} previews compared with their download`);
+  }),
+);
 
 jobs.push(() =>
   visit("composer/", async (page) => {
@@ -226,9 +318,19 @@ jobs.push(() =>
     await refused("Mettez au moins une lettre");
     await name.fill("mira sans");
     await refused("Choisissez un autre nom");
-    await page.locator(".choices label").nth(0).click();
-    await page.locator(".choices label").nth(2).click();
+    const choose = (i: number) => page.locator(".choices label").nth(i).click();
+    await choose(2);
+    await choose(4);
     expect(await button.isEnabled(), "the released font under its own name is refused");
+    await choose(1);
+    await name.fill("Mira Sans");
+    await refused("Mira Sans existe déjà.");
+    await name.fill("Mira Mono");
+    await choose(3);
+    await refused("Mira Mono existe déjà.");
+    await choose(2);
+    await choose(5);
+    expect(await button.isEnabled(), "Mira Mono under its own name and shapes is refused");
     for (const style of ["Regular", "SemiBold"]) await press(page, style);
     await refused("Choisissez au moins une graisse.");
     for (const f of await audit(page)) fault(`refusals: ${f}`);
@@ -534,7 +636,7 @@ jobs.push(() =>
       await page.waitForURL("**/composer/");
       await page.waitForTimeout(700);
       expect(await crossed(), "no transition towards the variant page");
-      await page.locator(".bar").getByRole("link", { name: "Mira Sans" }).click();
+      await page.locator(".bar").getByRole("link", { name: "Les polices" }).click();
       await page.waitForURL(site);
       await page.waitForTimeout(700);
       expect(await crossed(), "no transition back to the home page");

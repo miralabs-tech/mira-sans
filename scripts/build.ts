@@ -23,8 +23,8 @@ const TEXTS: Readonly<Record<Page, { readonly title: string; readonly descriptio
     description: "Deux polices libres, tracées avec les règles du m de miralabs : Mira Sans pour lire, Mira Mono pour coder. Cinq graisses, le français au complet.",
   },
   compose: {
-    title: "Composer une variante de Mira Sans",
-    description: "Choisissez la forme du a et du zéro, vos graisses et un nom, puis téléchargez votre variante de Mira Sans.",
+    title: "Composer une variante de Mira Sans ou de Mira Mono",
+    description: "Choisissez la famille, la forme du a et du zéro, vos graisses et un nom, puis téléchargez votre variante.",
   },
 };
 

@@ -90,7 +90,7 @@ test("a PostScript name keeps plain letters and figures", () => {
   expect(slugOf("  ")).toBe("");
 });
 
-for (const key of ["double-open", "double-slashed", "round-open", "round-slashed"])
+for (const key of ["sans", "mono"].flatMap((family) => ["double-open", "double-slashed", "round-open", "round-slashed"].map((shape) => `${family}/${shape}`)))
   for (const [ext, rename, read] of [["ttf", renameTtf, readTtf], ["woff2", renameWoff2, readWoff2]] as const)
     test.concurrent(`the ${ext} of ${key} takes a name, and nothing else moves`, async () => {
       for (const { style } of WEIGHTS) {
@@ -114,8 +114,8 @@ for (const key of ["double-open", "double-slashed", "round-open", "round-slashed
     });
 
 test("the readers of this file refuse a broken font", async () => {
-  const ttf = await Bun.file(join(variants, "round-open/Bold.ttf")).bytes();
-  const woff2 = await Bun.file(join(variants, "round-open/Bold.woff2")).bytes();
+  const ttf = await Bun.file(join(variants, "sans/round-open/Bold.ttf")).bytes();
+  const woff2 = await Bun.file(join(variants, "sans/round-open/Bold.woff2")).bytes();
   ttf[5000] = (ttf[5000] as number) ^ 1;
   expect(() => readTtf(ttf)).toThrow("checksum");
   expect(() => readWoff2(woff2.subarray(0, woff2.length - 9))).toThrow();
@@ -124,7 +124,7 @@ test("the readers of this file refuse a broken font", async () => {
 test("another program opens the archive and finds the same bytes", async () => {
   const dir = await mkdtemp(join(tmpdir(), "mira-sans-"));
   made.push(dir);
-  const data = await Bun.file(join(variants, "round-open/Bold.woff2")).bytes();
+  const data = await Bun.file(join(variants, "sans/round-open/Bold.woff2")).bytes();
   await Bun.write(join(dir, "a.zip"), zip([{ name: "Ete-Bold.woff2", data }, { name: "OFL.txt", data: new TextEncoder().encode("licence") }]));
   const open = process.platform === "win32" ? ["C:/Windows/System32/tar.exe", "-xf", "a.zip"] : ["unzip", "-q", "a.zip"];
   expect(Bun.spawnSync(open, { cwd: dir }).exitCode).toBe(0);
