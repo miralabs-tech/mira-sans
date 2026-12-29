@@ -1,0 +1,461 @@
+# Lowercase and capital letters.
+import { max, min } from "std:math"
+import { Path, Pt, Side, Vertex, Box, bounds, flipx, hypot, move, poly, rect, tr, turn, vertex } from "./path"
+import { stroke } from "./stroke"
+import { add, both, sub } from "./ops"
+import { P, above, below, crossing, cutFoot, cutTop, dbowl, dg, drop, endLeft, endLow, endRight, flush, mline, mloop, mouth, nib, orElse, pill, pointed, pv, slant, slit, span, stem, widthCapO, widthH, widthN, widthO } from "./glyphs"
+
+let unit = 112.0
+let xLine = 532.0
+let capLine = 728.0
+let ascLine = 784.0
+let descLine = -224.0
+let slope = 0.64
+let big = 9999.0
+let pieceTop = 4.89
+let midCap = 3.375
+
+export function arch(p: P, wide: float, y?: float, x0?: float): Path {
+    let a = p.a
+    let h = p.h
+    let level = y ?? xLine
+    let left = x0 ?? 0.0
+    return stroke([pv(left + a, level - h), vertex(left + wide - a, level - h, wide / 2.0 - a), pv(left + wide - a, 0.0)], p.s, p.c, false)
+}
+
+export function lowerN(p: P): Path {
+    let wide = widthN(p)
+    let a = p.a
+    let h = p.h
+    return stroke([pv(a, 0.0), pv(a, xLine - h), vertex(wide - a, xLine - h, wide / 2.0 - a), pv(wide - a, 0.0)], p.s, p.c, false)
+}
+
+export function lowerU(p: P): Path { return turn(lowerN(p), widthN(p), xLine) }
+
+export function lowerI0(p: P): Path { return rect(0.0, 0.0, p.s, xLine) }
+
+export function slashed(p: P, path: Path, high: float, k?: float): Path {
+    let box = bounds(path)
+    let wide = box.x1 - box.x0
+    let by = k ?? 0.05
+    return add([path, dg(p, box.x0 + wide * 0.02, -by * high - 10.0, box.x1 - wide * 0.02, high + by * high + 10.0, p.s * 0.72)])
+}
+
+export function lowerOslash(p: P): Path { return slashed(p, lowerO(p), xLine) }
+
+export function lowerThorn(p: P): Path {
+    return cutFoot(p, add([rect(0.0, descLine - 60.0, p.s, ascLine), dbowl(p, widthN(p) + 14.0, 0.0, xLine)]), 0.0, p.s, descLine)
+}
+
+export function lowerLslash(p: P): Path {
+    return add([lowerL(p), poly([pv(-70.0, 0.62 * xLine), pv(p.s + 70.0, 0.62 * xLine + slope * (p.s + 140.0)), pv(p.s + 70.0, 0.62 * xLine + slope * (p.s + 140.0) + 1.7 * p.h), pv(-70.0, 0.62 * xLine + 1.7 * p.h)])])
+}
+
+export function capOslash(p: P): Path { return slashed(p, capO(p), capLine, 0.03) }
+
+export function capLslash(p: P): Path {
+    return add([move(capL(p), 70.0, 0.0), poly([pv(0.0, 0.33 * capLine), pv(p.s + 210.0, 0.33 * capLine + slope * (p.s + 210.0)), pv(p.s + 210.0, 0.33 * capLine + slope * (p.s + 210.0) + 1.8 * p.h), pv(0.0, 0.33 * capLine + 1.8 * p.h)])])
+}
+
+export function lowerM(p: P): Path {
+    let a = p.a
+    let h = p.h
+    let step = p.s + p.cnt
+    let l = mline(p, [pv(a, 0.0), pv(a, xLine - h), vertex(a + step, xLine - h, step / 2.0), pv(a + step, 0.0)])
+    let q = mline(p, [pv(a + step, 0.0), vertex(a + step, xLine - h, step / 2.0), vertex(a + 2.0 * step, xLine - h, step / 2.0), pv(a + 2.0 * step, 0.0)])
+    return add([l, q])
+}
+
+export function lowerW(p: P): Path { return turn(lowerM(p), 3.0 * p.s + 2.0 * p.cnt, xLine) }
+
+export function lowerH(p: P): Path { return add([stem(p, 0.0, ascLine), arch(p, widthN(p))]) }
+
+export function lowerB(p: P): Path { return add([stem(p, 0.0, ascLine), dbowl(p, widthN(p), 0.0, xLine)]) }
+
+export function lowerD(p: P): Path {
+    let wide = widthN(p)
+    return add([stem(p, wide - p.s, ascLine), flipx(dbowl(p, wide, 0.0, xLine), wide)])
+}
+
+export function lowerP(p: P): Path {
+    return cutFoot(p, add([rect(0.0, descLine - 60.0, p.s, xLine), dbowl(p, widthN(p), 0.0, xLine)]), 0.0, p.s, descLine)
+}
+
+export function lowerQ(p: P): Path {
+    let wide = widthN(p)
+    return cutFoot(p, add([rect(wide - p.s, descLine - 60.0, wide, xLine), flipx(dbowl(p, wide, 0.0, xLine), wide)]), wide - p.s, wide, descLine)
+}
+
+export function lowerA1(p: P): Path { return flipx(dbowl(p, widthN(p), 0.0, xLine), widthN(p)) }
+
+function descender(p: P): Path {
+    let wide = widthN(p)
+    let a = p.a
+    let h = p.h
+    return sub(mline(p, [pv(wide - a, xLine), vertex(wide - a, descLine + h, -(descLine + h) / p.c), pv(0.0, descLine + h)]), nib(p, 0.0, descLine, descLine + 2.0 * h, -1.0))
+}
+
+export function lowerG(p: P): Path { return add([lowerA1(p), descender(p)]) }
+
+# The u, on the foot of the g.
+export function lowerY(p: P): Path { return add([lowerU(p), descender(p)]) }
+
+export function lowerF(p: P): Path {
+    let x = span(p, 0.5, 0.5)
+    let wide = span(p, 1.0, 2.0)
+    let top = sub(mline(p, [pv(x, 0.0), vertex(x, ascLine - p.h, span(p, 0.5, 0.75)), pv(wide, ascLine - p.h)]), nib(p, wide, ascLine - 2.0 * p.h, ascLine))
+    return add([top, rect(0.0, xLine - 2.0 * p.h, wide, xLine)])
+}
+
+export function lowerT(p: P): Path {
+    let x = span(p, 0.5, 0.5)
+    let wide = span(p, 1.0, 2.0)
+    let st = mline(p, [pv(x, 6.0 * unit + 200.0), vertex(x, p.h, span(p, 0.5, 0.75)), pv(wide, p.h)])
+    return add([cutTop(p, st, x - p.a, x + p.a, 6.0 * unit), rect(0.0, xLine - 2.0 * p.h, wide, xLine)])
+}
+
+export function lowerL(p: P): Path {
+    let st = mline(p, [pv(p.a, ascLine + 200.0), vertex(p.a, p.h, span(p, 0.5, 0.5)), pv(span(p, 1.0, 1.0), p.h)])
+    return cutTop(p, st, 0.0, p.s, ascLine)
+}
+
+# Bar cut under the x-height, and its piece above the slit.
+export function sliced(p: P, x?: float): Array<Path> {
+    let at = x ?? 0.0
+    let top = pieceTop * unit
+    return [stem(p, at, top), move(drop(p), at, top + slit(p) - slope * p.s)]
+}
+
+export function lowerI(p: P): Path { return add(sliced(p)) }
+
+export function lowerJ(p: P): Path {
+    let x = p.k
+    let st = mline(p, [pv(x + p.a, xLine + 200.0), vertex(x + p.a, descLine + p.h, span(p, 0.5, 0.5)), pv(0.0, descLine + p.h)])
+    return add([cutTop(p, st, x, x + p.s, pieceTop * unit), sliced(p, x)[1]])
+}
+
+export function lowerJ0(p: P): Path {
+    let x = p.k
+    return mline(p, [pv(x + p.a, xLine), vertex(x + p.a, descLine + p.h, span(p, 0.5, 0.5)), pv(0.0, descLine + p.h)])
+}
+
+# The circle of the o, set on a stem and stopped by the logo's cut.
+export function lowerR(p: P): Path {
+    let r = widthO(p) / 2.0 - p.a
+    return add([rect(0.0, 0.0, p.s, xLine), endRight(p, span(p, 0.5, 0.5) + r, xLine - p.h, r, 0.0)])
+}
+
+export function lowerO(p: P): Path { return pill(p, widthO(p), 0.0, xLine) }
+
+export function lowerC(p: P): Path {
+    let wide = widthO(p)
+    let r = min(wide / 2.0 - p.a, (xLine - 2.0 * p.h) / 2.0 / p.c)
+    let d = xLine / 2.0 - p.h - r * p.c + slope * r * p.c
+    return sub(pill(p, wide, 0.0, xLine), mouth(wide, p.a, xLine / 2.0 + d, xLine / 2.0 - d))
+}
+
+# Under the bar the round opens, and its end comes back to the right edge, cut on the logo's slope.
+export function eTail(p: P, body: Path, wide: float, y: float): Path {
+    let x = wide - span(p, 0.5, 1.0)
+    let r = flush(p, wide - x)
+    let tail = tr(endRight(p, x + r, -p.h, r, wide / 2.0 - 2.0), 1.0, 0.0, 0.0, -1.0, 0.0, 0.0)
+    return add([sub(body, rect(wide / 2.0, -50.0, wide + 50.0, y - p.h)), tail, rect(p.a, y - p.h, wide - p.a, y + p.h)])
+}
+
+export function lowerE(p: P): Path { return eTail(p, lowerO(p), widthO(p), eBar(p)) }
+
+export function eHalf(p: P, wide: float, high: float, y: float): Path { return eTail(p, dbowl(p, wide, 0.0, high), wide, y) }
+
+export function eBar(p: P): float { return xLine / 2.0 }
+
+# Opening of the e: under its bar, down to a cut on the logo's slope.
+export function eCut(p: P, wide: float, y0: float, y1: float, y: float): Path {
+    let x = wide - p.a
+    let yb = y - p.h - max(74.0, 0.21 * (y1 - y0) - 0.10 * p.s) - 0.10 * p.s
+    return both(rect(wide * 0.5, -300.0, wide + 300.0, y - p.h), above(x, yb, -slope))
+}
+
+export function lowerA(p: P): Path {
+    let wide = span(p, 2.0, 2.25)
+    let a = p.a
+    let h = p.h
+    let r = wide / 2.0 - a
+    let crown = xLine - h
+    let y = 2.75 * unit - h
+    let q = flush(p, wide / 2.0)
+    let top = mline(p, [pv(wide / 2.0, crown), vertex(wide - a, crown, r), pv(wide - a, 0.0)])
+    let bowl = mline(p, [pv(wide - a, y), vertex(a, y, big), vertex(a, h, big), pv(wide - a, h)])
+    return add([top, endLeft(p, wide / 2.0 - q, crown, q, wide / 2.0 + 2.0), bowl])
+}
+
+# S made of four arcs on a level spine; both ends come back to the edge, cut on the logo's slope.
+export function esh(p: P, wide: float, y0: float, y1: float, m: float): Path {
+    let a = p.a
+    let h = p.h
+    let cx = wide / 2.0
+    let crown = y1 - h
+    let bot = y0 + h
+    let q = flush(p, wide / 2.0)
+    let body = mline(p, [pv(cx, crown), vertex(a, crown, big), vertex(a, m, big), vertex(wide - a, m, big), vertex(wide - a, bot, big), pv(cx, bot)])
+    return add([body, endRight(p, cx + q, crown, q, cx - 2.0), endLow(p, cx - q, bot, q, cx + 2.0)])
+}
+
+export function lowerS(p: P): Path { return esh(p, span(p, 2.0, 2.0), 0.0, xLine, xLine / 2.0) }
+
+export function lowerV(p: P): Path { return pointed(p, widthN(p), xLine, 300.0) }
+
+export function lowerX(p: P): Path { return crossing(p, span(p, 2.0, 2.25), xLine, 1.0, 260.0) }
+
+export function lowerZ(p: P): Path { return zed(p, span(p, 2.0, 2.0), xLine) }
+
+export function zed(p: P, wide: float, high: float): Path {
+    let b = 2.0 * p.h
+    return add([sub(rect(0.0, high - b, wide, high), nib(p, 0.0, high - b, high, -1.0)), rect(0.0, 0.0, wide, b), slant(p, 0.0, b, wide, high - b)])
+}
+
+# Stem, and the right half of an arch over its mirror.
+export function kay(p: P, wide: float, high: float, top: float, m: float): Path {
+    let a = p.a
+    let r = min(min(wide - 3.0 * a, (high - m) / p.c), min(m / p.c, span(p, 0.5, 2.25)))
+    let upper = mline(p, [pv(a, m), vertex(wide - a, m, r), pv(wide - a, high)])
+    let lower = mline(p, [pv(a, m), vertex(wide - a, m, r), pv(wide - a, 0.0)])
+    return add([stem(p, 0.0, top), upper, lower])
+}
+
+export function lowerK(p: P): Path { return kay(p, span(p, 2.0, 2.25), xLine, ascLine, xLine / 2.0) }
+
+export function lowerAe(p: P): Path { return add([lowerA(p), move(eHalf(p, widthN(p), xLine, eBar(p)), span(p, 1.0, 2.25), 0.0)]) }
+
+export function lowerOe(p: P): Path { return add([lowerA1(p), move(eHalf(p, widthN(p), xLine, eBar(p)), span(p, 1.0, 2.5), 0.0)]) }
+
+export function lowerDcroat(p: P): Path {
+    let wide = widthN(p)
+    return add([lowerD(p), rect(wide - p.s - 1.4 * p.k, 5.125 * unit, wide + 0.35 * p.k, 5.125 * unit + 1.6 * p.h)])
+}
+
+export function lowerEth(p: P): Path {
+    let wide = widthO(p)
+    let a = p.a
+    let h = p.h
+    let top = 0.94 * xLine
+    let st = mline(p, [pv(0.24 * wide, ascLine - h), vertex(wide - a, ascLine - h, wide / 2.0 - a), pv(wide - a, top / 2.0)])
+    let t = min(1.5 * h, 62.0)
+    let x0 = 0.34 * wide
+    let x1 = 0.92 * wide
+    let y = ascLine - 2.0 * h - t - 32.0
+    return add([pill(p, wide, 0.0, top), st, poly([pv(x0, y), pv(x1, y + slope * (x1 - x0)), pv(x1, y + slope * (x1 - x0) + t), pv(x0, y + t)])])
+}
+
+export function lowerGermandbls(p: P): Path {
+    let wide = span(p, 2.0, 2.75)
+    let a = p.a
+    let h = p.h
+    let crown = ascLine - h
+    let m = 2.875 * unit
+    let xu = span(p, 1.5, 2.5)
+    let up = mline(p, [pv(a, 0.0), vertex(a, crown, (xu - a) / 2.0), vertex(xu, crown, big), vertex(xu, m, big), pv(span(p, 1.0, 1.0), m)])
+    let lo = mline(p, [pv(span(p, 1.0, 1.0), m), vertex(wide - a, m, big), vertex(wide - a, h, big), pv(span(p, 1.0, 0.75), h)])
+    return add([up, lo])
+}
+
+export function capN(p: P): Path {
+    let wide = widthH(p)
+    let a = p.a
+    let h = p.h
+    return mline(p, [pv(a, 0.0), pv(a, capLine - h), vertex(wide - a, capLine - h, wide / 2.0 - a), pv(wide - a, 0.0)])
+}
+
+export function capU(p: P): Path { return turn(capN(p), widthH(p), capLine) }
+
+export function capV(p: P): Path { return pointed(p, widthH(p), capLine, 360.0) }
+
+export function capA(p: P): Path {
+    let wide = widthH(p)
+    let a = p.a
+    let h = p.h
+    let y = 2.0 * unit
+    return add([mline(p, [pv(a, 0.0), pv(a, capLine - h), vertex(wide - a, capLine - h, wide / 2.0 - a), pv(wide - a, 0.0)]), rect(a, y - h, wide - a, y + h)])
+}
+
+export function capB(p: P): Path {
+    let m = midCap * unit
+    return add([dbowl(p, span(p, 2.0, 2.5), m - p.h, capLine), dbowl(p, span(p, 2.0, 2.75), 0.0, m + p.h)])
+}
+
+export function capD(p: P): Path { return dbowl(p, widthH(p), 0.0, capLine) }
+
+export function capE(p: P): Path {
+    let wide = span(p, 1.0, 3.0)
+    let m = midCap * unit
+    let h = p.h
+    let mid = sub(rect(0.0, m - h, span(p, 1.0, 2.75), m + h), nib(p, span(p, 1.0, 2.75), m - h, m + h))
+    return add([rect(0.0, 0.0, p.s, capLine), rect(0.0, 0.0, wide, 2.0 * h), rect(0.0, capLine - 2.0 * h, wide, capLine), mid])
+}
+
+export function capF(p: P): Path {
+    let wide = span(p, 1.0, 3.0)
+    let m = 3.0 * unit
+    let h = p.h
+    let mid = sub(rect(0.0, m - h, span(p, 1.0, 2.75), m + h), nib(p, span(p, 1.0, 2.75), m - h, m + h))
+    return add([rect(0.0, 0.0, p.s, capLine), rect(0.0, capLine - 2.0 * h, wide, capLine), mid])
+}
+
+export function capH(p: P): Path {
+    let wide = widthH(p)
+    let m = midCap * unit
+    return add([stem(p, 0.0, capLine), rect(wide - p.s, 0.0, wide, capLine), rect(p.a, m - p.h, wide, m + p.h)])
+}
+
+export function capI(p: P): Path { return stem(p, 0.0, capLine) }
+
+export function capJ(p: P): Path {
+    let wide = span(p, 2.0, 2.0)
+    let a = p.a
+    let bot = p.h
+    let q = flush(p, wide / 2.0)
+    return add([mline(p, [pv(wide - a, capLine), vertex(wide - a, bot, wide / 2.0 - a), pv(wide / 2.0 - 2.0, bot)]), endLow(p, wide / 2.0 - q, bot, q, wide / 2.0 + 2.0)])
+}
+
+export function capK(p: P): Path { return kay(p, span(p, 2.0, 2.75), capLine, capLine, midCap * unit) }
+
+export function capL(p: P): Path { return add([stem(p, 0.0, capLine), rect(0.0, 0.0, span(p, 1.0, 2.75), 2.0 * p.h)]) }
+
+export function capM(p: P): Path {
+    let a = p.a
+    let h = p.h
+    let step = p.s + p.cnt * p.w
+    return add([mline(p, [pv(a, 0.0), pv(a, capLine - h), vertex(a + step, capLine - h, step / 2.0), pv(a + step, 0.0)]),
+        mline(p, [pv(a + step, 0.0), vertex(a + step, capLine - h, step / 2.0), vertex(a + 2.0 * step, capLine - h, step / 2.0), pv(a + 2.0 * step, 0.0)])])
+}
+
+export function capW(p: P): Path { return turn(capM(p), 3.0 * p.s + 2.0 * p.cnt * p.w, capLine) }
+
+export function capO(p: P): Path { return pill(p, widthCapO(p), 0.0, capLine) }
+
+export function capC(p: P): Path {
+    let wide = widthH(p)
+    return sub(pill(p, wide, 0.0, capLine), mouth(wide, p.a, 4.5 * unit, 2.0 * unit))
+}
+
+export function capG(p: P): Path {
+    let wide = widthCapO(p)
+    let y = 3.25 * unit
+    let gap = both(rect(wide * 0.5, y, wide + 300.0, capLine), below(wide - p.a, 4.5 * unit, slope))
+    return add([sub(pill(p, wide, 0.0, capLine), gap), rect(span(p, 1.0, 1.75), y - 2.0 * p.h, wide - p.a, y)])
+}
+
+export function capP(p: P): Path { return add([rect(0.0, 0.0, p.s, capLine), dbowl(p, span(p, 2.0, 2.75), 3.0 * unit - p.h, capLine)]) }
+
+# The O and the logo's shard, set across it.
+export function capQ(p: P): Path {
+    let x0 = span(p, 1.0, 1.75)
+    let w = p.s
+    let y0 = -1.25 * unit
+    let y1 = 2.25 * unit - slope * w
+    return add([capO(p), poly([pv(x0, y0), pv(x0 + w, y0 + slope * w), pv(x0 + w, y1 + slope * w), pv(x0, y1)])])
+}
+
+# The bowl of the P on an arch, as the two arches of the m meet.
+export function capR(p: P): Path {
+    let wide = span(p, 2.0, 2.75)
+    let a = p.a
+    let m = 3.0 * unit
+    let leg = mline(p, [pv(a, m), vertex(wide - a, m, min(span(p, 0.5, 1.75), m / p.c)), pv(wide - a, 0.0)])
+    return add([rect(0.0, 0.0, p.s, capLine), dbowl(p, wide, m - p.h, capLine), leg])
+}
+
+export function capS(p: P): Path { return esh(p, span(p, 2.0, 2.5), 0.0, capLine, midCap * unit) }
+
+export function capT(p: P): Path {
+    let wide = span(p, 1.0, 4.0)
+    return add([sub(rect(0.0, capLine - 2.0 * p.h, wide, capLine), nib(p, 0.0, capLine - 2.0 * p.h, capLine, -1.0)), rect(wide / 2.0 - p.a, 0.0, wide / 2.0 + p.a, capLine)])
+}
+
+export function capY(p: P): Path {
+    let wide = widthH(p)
+    let a = p.a
+    let y = 2.5 * unit + p.h
+    let r = min(wide / 2.0 - a, (capLine - y) / p.c)
+    return add([mline(p, [pv(a, capLine), vertex(a, y, r), vertex(wide - a, y, r), pv(wide - a, capLine)]), rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, y)])
+}
+
+export function capZ(p: P): Path { return zed(p, span(p, 2.0, 2.5), capLine) }
+
+export function capX(p: P): Path { return crossing(p, widthH(p), capLine, 1.25, 330.0) }
+
+export function capAE(p: P): Path {
+    let w1 = span(p, 1.0, 3.0)
+    let a = p.a
+    let h = p.h
+    let y = 2.0 * unit
+    return add([move(capE(p), w1, 0.0), mline(p, [pv(a, 0.0), vertex(a, capLine - h, w1 / 2.0), pv(w1 + p.s, capLine - h)]), rect(a, y - h, w1 + a, y + h)])
+}
+
+export function capOE(p: P): Path {
+    let w1 = widthH(p)
+    return add([flipx(dbowl(p, w1, 0.0, capLine), w1), move(capE(p), w1 - p.s, 0.0)])
+}
+
+export function capEth(p: P): Path {
+    let m = midCap * unit
+    return add([move(capD(p), 0.5 * p.k, 0.0), rect(0.0, m - p.h, span(p, 1.0, 1.75), m + p.h)])
+}
+
+export function capThorn(p: P): Path { return add([stem(p, 0.0, capLine), dbowl(p, span(p, 2.0, 2.75), 1.25 * unit, 5.25 * unit)]) }
+
+export function letterShapes(): HashMap<string, function(P): Path> {
+    return {
+        "a": function(p: P): Path { return lowerA(p) },
+        "b": function(p: P): Path { return lowerB(p) },
+        "c": function(p: P): Path { return lowerC(p) },
+        "d": function(p: P): Path { return lowerD(p) },
+        "e": function(p: P): Path { return lowerE(p) },
+        "f": function(p: P): Path { return lowerF(p) },
+        "g": function(p: P): Path { return lowerG(p) },
+        "h": function(p: P): Path { return lowerH(p) },
+        "i": function(p: P): Path { return lowerI(p) },
+        "j": function(p: P): Path { return lowerJ(p) },
+        "k": function(p: P): Path { return lowerK(p) },
+        "l": function(p: P): Path { return lowerL(p) },
+        "m": function(p: P): Path { return lowerM(p) },
+        "n": function(p: P): Path { return lowerN(p) },
+        "o": function(p: P): Path { return lowerO(p) },
+        "p": function(p: P): Path { return lowerP(p) },
+        "q": function(p: P): Path { return lowerQ(p) },
+        "r": function(p: P): Path { return lowerR(p) },
+        "s": function(p: P): Path { return lowerS(p) },
+        "t": function(p: P): Path { return lowerT(p) },
+        "u": function(p: P): Path { return lowerU(p) },
+        "v": function(p: P): Path { return lowerV(p) },
+        "w": function(p: P): Path { return lowerW(p) },
+        "x": function(p: P): Path { return lowerX(p) },
+        "y": function(p: P): Path { return lowerY(p) },
+        "z": function(p: P): Path { return lowerZ(p) },
+        "A": function(p: P): Path { return capA(p) },
+        "B": function(p: P): Path { return capB(p) },
+        "C": function(p: P): Path { return capC(p) },
+        "D": function(p: P): Path { return capD(p) },
+        "E": function(p: P): Path { return capE(p) },
+        "F": function(p: P): Path { return capF(p) },
+        "G": function(p: P): Path { return capG(p) },
+        "H": function(p: P): Path { return capH(p) },
+        "I": function(p: P): Path { return capI(p) },
+        "J": function(p: P): Path { return capJ(p) },
+        "K": function(p: P): Path { return capK(p) },
+        "L": function(p: P): Path { return capL(p) },
+        "M": function(p: P): Path { return capM(p) },
+        "N": function(p: P): Path { return capN(p) },
+        "O": function(p: P): Path { return capO(p) },
+        "P": function(p: P): Path { return capP(p) },
+        "Q": function(p: P): Path { return capQ(p) },
+        "R": function(p: P): Path { return capR(p) },
+        "S": function(p: P): Path { return capS(p) },
+        "T": function(p: P): Path { return capT(p) },
+        "U": function(p: P): Path { return capU(p) },
+        "V": function(p: P): Path { return capV(p) },
+        "W": function(p: P): Path { return capW(p) },
+        "X": function(p: P): Path { return capX(p) },
+        "Y": function(p: P): Path { return capY(p) },
+        "Z": function(p: P): Path { return capZ(p) },
+    }
+}

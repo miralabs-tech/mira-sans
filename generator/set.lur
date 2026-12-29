@@ -1,0 +1,390 @@
+# The signs of one weight: bearings, extra signs, marks and accented letters.
+import { floor, max } from "std:math"
+import { Path, Pt, Side, Vertex, Box, bounds, flipx, flipy, move, poly, rect, tr, turn, vertex } from "./path"
+import { Sign, Weight } from "./sign"
+import { add } from "./ops"
+import { P, cutFoot, dg, newP, pieceEdge, pieceWidth, pv, widthFig, widthN } from "./glyphs"
+import { capAE, capC, capEth, capLslash, capOE, capOslash, capR, capThorn, letterShapes, lowerA, lowerA1, lowerAe, lowerC, lowerDcroat, lowerEth, lowerGermandbls, lowerI0, lowerJ0, lowerLslash, lowerN, lowerO, lowerOe, lowerOslash, lowerThorn } from "./letters"
+import { apostrophe, brace, bracket, circled, dot, dotTop, ds, figure, figure0, figure0Slashed, figure1, figure2, figure3, figure4, frac, lowQuote, markAcute, markBreve, markCaron, markCedilla, markCirc, markComma, markDier, markDot, markGrave, markHung, markMacron, markOgonek, markRing, markTilde, mathBar, mathWidth, paren, quoteLeft, quoteRight, signAmp, signArrow, signAster, signAt, signCheck, signCircum, signComma, signDivide, signDollar, signEqual, signEuro, signExclam, signGuil, signHash, signLess, signMult, signPara, signPercent, signPlus, signQuestion, signSection, signSterling, signTilde, signTm, signYen, small, tick } from "./symbols"
+
+let xLine = 532.0
+let capLine = 728.0
+let ascLine = 784.0
+let descLine = -224.0
+let slope = 0.64
+let baseLine = -0.25
+let mathLine = 345.0
+
+type Book(list: Array<Sign>, index: HashMap<string, int>)
+
+type Extra(name: string, shape: function(P): Path, left: float, right: float, code: int)
+
+type Borrowed(name: string, base: string, more: float)
+
+function store(book: Book, name: string, path: Path, l: float, r: float, codes: Array<int>) {
+    let sign = Sign(name: name, path: path, left: l, right: r, advance: 0, codes: codes)
+    let i = book.index.get(name) ?? -1
+    if i >= 0 {
+        book.list[i] = sign
+    } else {
+        book.index[name] = book.list.len()
+        book.list.push(sign)
+    }
+}
+
+function put(book: Book, name: string, path: Path, l: float, r: float, codes: Array<int>) {
+    store(book, name, move(path, l - bounds(path).x0, 0.0), l, r, codes)
+}
+
+function find(book: Book, name: string): Sign { return book.list[book.index.get(name) ?? -1] }
+
+function roundEven(x: float): int {
+    let low = floor(x)
+    let n = int(low)
+    if x - low > 0.5 { return n + 1 }
+    if x - low < 0.5 { return n }
+    if n % 2 == 0 { return n }
+    return n + 1
+}
+
+export function hex4(n: int): string {
+    let digits = "0123456789ABCDEF"
+    var out = ""
+    for i = 3, 0, -1 { out = out .. digits.charAt((n >> (4 * i)) & 15) }
+    return out
+}
+
+function markShape(p: P, mark: int): Path {
+    if mark == 0x301 { return markAcute(p) }
+    if mark == 0x300 { return markGrave(p) }
+    if mark == 0x302 { return markCirc(p) }
+    if mark == 0x30C { return markCaron(p) }
+    if mark == 0x308 { return markDier(p) }
+    if mark == 0x307 { return markDot(p) }
+    if mark == 0x303 { return markTilde(p) }
+    if mark == 0x30A { return markRing(p) }
+    if mark == 0x304 { return markMacron(p) }
+    if mark == 0x306 { return markBreve(p) }
+    if mark == 0x30B { return markHung(p) }
+    if mark == 0x327 { return markCedilla(p) }
+    if mark == 0x328 { return markOgonek(p) }
+    return markComma(p)
+}
+
+export function signs(w: Weight, roundA: bool, slashedZero: bool): Array<Sign> {
+    let p = newP(w.stem, w.bearing, w.contrast, 1.0, w.counter)
+    let sb = p.sb
+    let rs = sb * 0.60
+    let vs = sb * 0.17
+    let ts = sb * 0.34
+    let os = sb * 0.40
+    let cs = sb * 1.08
+    let cr = sb * 0.80
+    let book = Book(list: [], index: {})
+
+    let shapes = letterShapes()
+    let lowNames = "abcdefghijklmnopqrstuvwxyz"
+    let low: Array<Array<float>> = [[rs, sb], [sb, rs], [rs, os], [rs, sb], [rs, os * 1.05], [ts, vs * 0.6], [rs, sb], [sb, sb], [sb, sb], [vs, sb], [sb, sb * 0.86], [sb, os * 0.8], [sb, sb], [sb, sb], [rs, rs],
+        [sb, rs], [rs, sb], [sb, vs * 0.8], [os, os], [ts, os * 0.8], [sb, sb], [sb * 0.88, sb * 0.88], [sb, sb], [sb * 0.86, sb * 0.86], [sb, sb], [os, os]]
+    for i = 0, 25 {
+        let c = lowNames.charAt(i)
+        let shape = shapes[c]
+        put(book, c, shape(p), low[i][0], low[i][1], [c.codeAt(0)])
+    }
+    var first = lowerA(p)
+    var second = lowerA1(p)
+    if roundA {
+        first = lowerA1(p)
+        second = lowerA(p)
+    }
+    put(book, "a", first, rs, sb, [0x61])
+    put(book, "a.ss01", second, rs, sb, [])
+    put(book, "dotlessi", lowerI0(p), sb, sb, [0x131])
+    put(book, "dotlessj", lowerJ0(p), vs, sb, [0x237])
+
+    let capNames = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    let cap: Array<Array<float>> = [[cs, cs], [cs, rs], [cr, os], [cs, cr], [cs, os], [cs, vs], [cr, sb * 0.92], [cs, cs], [cs, cs], [os, cs], [cs, sb * 0.90], [cs, vs], [cs, cs], [cs, cs], [cr, cr],
+        [cs, os], [cr, cr], [cs, sb * 0.92], [os * 1.1, os * 1.1], [ts * 0.8, ts * 0.8], [cs, cs], [sb * 0.92, sb * 0.92], [cs, cs], [sb * 0.92, sb * 0.92], [sb * 0.92, sb * 0.92], [os, os]]
+    for i = 0, 25 {
+        let c = capNames.charAt(i)
+        let shape = shapes[c]
+        put(book, c, shape(p), cap[i][0], cap[i][1], [c.codeAt(0)])
+    }
+
+    let adv = float(roundEven(widthFig(p) + 2.0 * rs * 1.06))
+    let digits = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+    for i = 0, 9 {
+        let g = figure(p, i)
+        let box = bounds(g)
+        var nudge = 0.0
+        if i == 1 { nudge = -0.10 * p.s - 6.0 }
+        let l = (adv - (box.x1 - box.x0)) / 2.0 + nudge
+        put(book, digits[i], g, l, adv - (box.x1 - box.x0) - l, [48 + i])
+    }
+    var zero = figure0(p)
+    var other = figure0Slashed(p)
+    if slashedZero {
+        zero = figure0Slashed(p)
+        other = figure0(p)
+    }
+    put(book, "zero", zero, (adv - bounds(zero).x1) / 2.0, (adv - bounds(zero).x1) / 2.0, [48])
+    put(book, "zero.alt", other, (adv - bounds(other).x1) / 2.0, (adv - bounds(other).x1) / 2.0, [])
+
+    let more = [
+        Extra(name: "germandbls", shape: function(q: P): Path { return lowerGermandbls(q) }, left: sb, right: rs, code: 0xDF),
+        Extra(name: "ae", shape: function(q: P): Path { return lowerAe(q) }, left: rs, right: os, code: 0xE6),
+        Extra(name: "oe", shape: function(q: P): Path { return lowerOe(q) }, left: rs, right: os, code: 0x153),
+        Extra(name: "oslash", shape: function(q: P): Path { return lowerOslash(q) }, left: rs * 0.8, right: rs * 0.8, code: 0xF8),
+        Extra(name: "dcroat", shape: function(q: P): Path { return lowerDcroat(q) }, left: rs, right: sb * 0.5, code: 0x111),
+        Extra(name: "eth", shape: function(q: P): Path { return lowerEth(q) }, left: rs, right: rs, code: 0xF0),
+        Extra(name: "thorn", shape: function(q: P): Path { return lowerThorn(q) }, left: sb, right: rs, code: 0xFE),
+        Extra(name: "lslash", shape: function(q: P): Path { return lowerLslash(q) }, left: vs, right: vs, code: 0x142),
+        Extra(name: "AE", shape: function(q: P): Path { return capAE(q) }, left: cs, right: os, code: 0xC6),
+        Extra(name: "OE", shape: function(q: P): Path { return capOE(q) }, left: cr, right: os, code: 0x152),
+        Extra(name: "Oslash", shape: function(q: P): Path { return capOslash(q) }, left: cr * 0.8, right: cr * 0.8, code: 0xD8),
+        Extra(name: "Eth", shape: function(q: P): Path { return capEth(q) }, left: vs, right: cr, code: 0xD0),
+        Extra(name: "Dcroat", shape: function(q: P): Path { return capEth(q) }, left: vs, right: cr, code: 0x110),
+        Extra(name: "Thorn", shape: function(q: P): Path { return capThorn(q) }, left: cs, right: os, code: 0xDE),
+        Extra(name: "Lslash", shape: function(q: P): Path { return capLslash(q) }, left: vs, right: vs, code: 0x141),
+        Extra(name: "question", shape: function(q: P): Path { return signQuestion(q) }, left: os, right: os, code: 0x3F),
+        Extra(name: "exclam", shape: function(q: P): Path { return signExclam(q) }, left: sb, right: sb, code: 0x21),
+        Extra(name: "parenleft", shape: function(q: P): Path { return paren(q) }, left: sb * 0.8, right: os * 0.6, code: 0x28),
+        Extra(name: "bracketleft", shape: function(q: P): Path { return bracket(q) }, left: sb, right: os * 0.6, code: 0x5B),
+        Extra(name: "braceleft", shape: function(q: P): Path { return brace(q) }, left: os * 0.7, right: os * 0.6, code: 0x7B),
+        Extra(name: "plus", shape: function(q: P): Path { return signPlus(q) }, left: sb * 0.75, right: sb * 0.75, code: 0x2B),
+        Extra(name: "equal", shape: function(q: P): Path { return signEqual(q) }, left: sb * 0.75, right: sb * 0.75, code: 0x3D),
+        Extra(name: "multiply", shape: function(q: P): Path { return signMult(q) }, left: sb, right: sb, code: 0xD7),
+        Extra(name: "divide", shape: function(q: P): Path { return signDivide(q) }, left: sb * 0.75, right: sb * 0.75, code: 0xF7),
+        Extra(name: "less", shape: function(q: P): Path { return signLess(q) }, left: sb * 0.75, right: sb * 0.75, code: 0x3C),
+        Extra(name: "asciitilde", shape: function(q: P): Path { return signTilde(q) }, left: sb * 0.75, right: sb * 0.75, code: 0x7E),
+        Extra(name: "asciicircum", shape: function(q: P): Path { return signCircum(q) }, left: os, right: os, code: 0x5E),
+        Extra(name: "asterisk", shape: function(q: P): Path { return signAster(q) }, left: os, right: os, code: 0x2A),
+        Extra(name: "numbersign", shape: function(q: P): Path { return signHash(q) }, left: os, right: os, code: 0x23),
+        Extra(name: "percent", shape: function(q: P): Path { return signPercent(q) }, left: rs, right: rs, code: 0x25),
+        Extra(name: "ampersand", shape: function(q: P): Path { return signAmp(q) }, left: rs, right: vs, code: 0x26),
+        Extra(name: "at", shape: function(q: P): Path { return signAt(q) }, left: rs, right: rs, code: 0x40),
+        Extra(name: "dollar", shape: function(q: P): Path { return signDollar(q) }, left: os * 1.1, right: os * 1.1, code: 0x24),
+        Extra(name: "Euro", shape: function(q: P): Path { return signEuro(q) }, left: ts, right: os, code: 0x20AC),
+        Extra(name: "sterling", shape: function(q: P): Path { return signSterling(q) }, left: os, right: os, code: 0xA3),
+        Extra(name: "yen", shape: function(q: P): Path { return signYen(q) }, left: vs, right: vs, code: 0xA5),
+        Extra(name: "section", shape: function(q: P): Path { return signSection(q) }, left: os, right: os, code: 0xA7),
+        Extra(name: "paragraph", shape: function(q: P): Path { return signPara(q) }, left: os, right: sb, code: 0xB6),
+        Extra(name: "trademark", shape: function(q: P): Path { return signTm(q) }, left: os, right: os, code: 0x2122),
+        Extra(name: "arrowright", shape: function(q: P): Path { return signArrow(q) }, left: sb, right: sb, code: 0x2192),
+        Extra(name: "checkmark", shape: function(q: P): Path { return signCheck(q) }, left: os, right: os, code: 0x2713),
+        Extra(name: "guilsinglleft", shape: function(q: P): Path { return signGuil(q, 1) }, left: os, right: os * 0.8, code: 0x2039),
+    ]
+    for e in more {
+        let shape = e.shape
+        put(book, e.name, shape(p), e.left, e.right, [e.code])
+    }
+    put(book, "guillemotleft", signGuil(p, 2), os, os * 0.8, [0xAB])
+    let mirrored = ["parenleft", "parenright", "bracketleft", "bracketright", "braceleft", "braceright", "less", "greater", "guilsinglleft", "guilsinglright", "guillemotleft", "guillemotright", "arrowright", "arrowleft"]
+    let mirrorCodes = [0x29, 0x5D, 0x7D, 0x3E, 0x203A, 0xBB, 0x2190]
+    for i = 0, 6 {
+        let source = find(book, mirrored[2 * i])
+        put(book, mirrored[2 * i + 1], flipx(source.path, 0.0), source.right, source.left, [mirrorCodes[i]])
+    }
+    let ar = signArrow(p)
+    let arBox = bounds(ar)
+    let cx = (arBox.x0 + arBox.x1) / 2.0
+    let cy = mathLine
+    let up = tr(ar, 0.0, 1.0, -1.0, 0.0, cx + cy, cy - cx)
+    put(book, "arrowup", up, sb, sb, [0x2191])
+    put(book, "arrowdown", flipy(up, 2.0 * cy), sb, sb, [0x2193])
+
+    let d = ds(p)
+    let pb = sb * 0.72
+    put(book, "period", dot(p), pb, pb, [0x2E])
+    put(book, "comma", signComma(p), pb, pb, [0x2C])
+    put(book, "colon", add([dot(p), dotTop(p)]), pb * 1.1, pb * 1.1, [0x3A])
+    put(book, "semicolon", add([signComma(p), dotTop(p)]), pb * 1.1, pb * 1.1, [0x3B])
+    put(book, "periodcentered", dot(p, mathLine - (pieceEdge(p) + slope * d) / 2.0 - baseLine * p.s), pb, pb, [0xB7, 0x2219])
+    put(book, "ellipsis", add([dot(p), dot(p, 0.0, d + 1.55 * pb), dot(p, 0.0, 2.0 * (d + 1.55 * pb))]), pb, pb, [0x2026])
+    let gq = d + 46.0
+    put(book, "quotesingle", apostrophe(p), pb * 0.8, pb * 0.8, [0x27])
+    put(book, "quotedbl", add([tick(p), tick(p, gq)]), pb, pb, [0x22])
+    put(book, "quoteright", apostrophe(p), pb * 0.6, pb * 0.6, [0x2019])
+    put(book, "quoteleft", flipx(apostrophe(p), 0.0), pb * 0.6, pb * 0.6, [0x2018])
+    put(book, "quotedblright", add([quoteRight(p), quoteRight(p, gq)]), pb * 0.7, pb * 0.7, [0x201D])
+    put(book, "quotedblleft", add([quoteLeft(p), quoteLeft(p, gq)]), pb * 0.7, pb * 0.7, [0x201C])
+    put(book, "quotesinglbase", lowQuote(p), pb * 0.7, pb * 0.7, [0x201A])
+    put(book, "quotedblbase", add([lowQuote(p), lowQuote(p, gq)]), pb * 0.7, pb * 0.7, [0x201E])
+    put(book, "hyphen", rect(0.0, 0.46 * xLine, 250.0 + p.s * 0.4, 0.46 * xLine + p.s * 0.92), os * 1.1, os * 1.1, [0x2D, 0x2010, 0x2011, 0xAD])
+    put(book, "endash", rect(0.0, 0.46 * xLine, 500.0, 0.46 * xLine + p.s * 0.92), os * 1.1, os * 1.1, [0x2013])
+    put(book, "emdash", rect(0.0, 0.46 * xLine, 860.0, 0.46 * xLine + p.s * 0.92), os * 1.1, os * 1.1, [0x2014])
+    put(book, "minus", mathBar(p, mathLine), sb * 0.75, sb * 0.75, [0x2212])
+    put(book, "underscore", rect(0.0, -120.0, 520.0, -120.0 + p.s * 0.8), 0.0, 0.0, [0x5F])
+    put(book, "bar", rect(0.0, descLine - 20.0, p.s * 0.86, ascLine + 60.0), sb * 1.2, sb * 1.2, [0x7C])
+    put(book, "brokenbar", add([rect(0.0, descLine - 20.0, p.s * 0.86, 0.32 * capLine), rect(0.0, 0.52 * capLine, p.s * 0.86, ascLine + 60.0)]), sb * 1.2, sb * 1.2, [0xA6])
+    let sl = dg(p, 0.0, -90.0, 300.0, ascLine + 30.0, p.s * 0.92)
+    put(book, "slash", sl, vs, vs, [0x2F, 0x2044])
+    put(book, "backslash", flipx(sl, 0.0), vs, vs, [0x5C])
+    let r = 86.0 + p.s * 0.3
+    put(book, "bullet", poly([vertex(0.0, mathLine - r, r), vertex(2.0 * r, mathLine - r, r), vertex(2.0 * r, mathLine + r, r), vertex(0.0, mathLine + r, r)]), sb, sb, [0x2022])
+    put(book, "degree", move(markRing(p), 0.0, capLine - bounds(markRing(p)).y1 + 14.0), os, os, [0xB0])
+    put(book, "plusminus", add([move(signPlus(p), 0.0, 60.0), mathBar(p, 40.0)]), sb * 0.75, sb * 0.75, [0xB1])
+    let neq = add([signEqual(p), dg(p, mathWidth(p) * 0.28, mathLine - 225.0, mathWidth(p) * 0.72, mathLine + 225.0, p.s * 0.8)])
+    put(book, "notequal", neq, sb * 0.75, sb * 0.75, [0x2260])
+    let le = add([move(signLess(p), 0.0, 62.0), mathBar(p, 18.0)])
+    put(book, "lessequal", le, sb * 0.75, sb * 0.75, [0x2264])
+    put(book, "greaterequal", add([flipx(move(signLess(p), 0.0, 62.0), mathWidth(p)), mathBar(p, 18.0)]), sb * 0.75, sb * 0.75, [0x2265])
+    let t = move(signTilde(p), 0.0, 0.0)
+    put(book, "approxequal", add([move(t, 0.0, 92.0), move(t, 0.0, -92.0)]), sb * 0.75, sb * 0.75, [0x2248])
+    put(book, "exclamdown", turn(signExclam(p), 0.0, xLine), sb, sb, [0xA1])
+    put(book, "questiondown", turn(signQuestion(p), 0.0, xLine), os, os, [0xBF])
+    put(book, "copyright", circled(p, function(q: P): Path { return capC(q) }, 0.54), rs, rs, [0xA9])
+    put(book, "registered", circled(p, function(q: P): Path { return capR(q) }, 0.54), rs, rs, [0xAE])
+
+    let superiors = [small(p, function(q: P): Path { return figure1(q) }, 0.58), small(p, function(q: P): Path { return figure2(q) }, 0.58), small(p, function(q: P): Path { return figure3(q) }, 0.58)]
+    let superiorNames = ["onesuperior", "twosuperior", "threesuperior"]
+    let superiorCodes = [0xB9, 0xB2, 0xB3]
+    for i = 0, 2 {
+        let g = superiors[i]
+        put(book, superiorNames[i], move(g, 0.0, capLine + 20.0 - bounds(g).y1), os * 0.7, os * 0.7, [superiorCodes[i]])
+    }
+    let feminine = small(p, function(q: P): Path { return lowerA(q) }, 0.62, 0.0, 0.82)
+    put(book, "ordfeminine", move(feminine, 0.0, capLine + 10.0 - bounds(feminine).y1), os * 0.7, os * 0.7, [0xAA])
+    let masculine = small(p, function(q: P): Path { return lowerO(q) }, 0.62, 0.0, 0.82)
+    put(book, "ordmasculine", move(masculine, 0.0, capLine + 10.0 - bounds(masculine).y1), os * 0.7, os * 0.7, [0xBA])
+    put(book, "onehalf", frac(p, function(q: P): Path { return figure1(q) }, function(q: P): Path { return figure2(q) }), os, os, [0xBD])
+    put(book, "onequarter", frac(p, function(q: P): Path { return figure1(q) }, function(q: P): Path { return figure4(q) }), os, os, [0xBC])
+    put(book, "threequarters", frac(p, function(q: P): Path { return figure3(q) }, function(q: P): Path { return figure4(q) }), os, os, [0xBE])
+
+    let cg = tr(lowerC(p), 1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+    let cgBox = bounds(cg)
+    let mid = (cgBox.x0 + cgBox.x1) / 2.0
+    put(book, "cent", add([cg, rect(mid - p.a * 0.92, xLine - 40.0, mid + p.a * 0.92, xLine + 96.0), rect(mid - p.a * 0.92, -96.0, mid + p.a * 0.92, 40.0)]), rs, os, [0xA2])
+    let wn = widthN(p)
+    put(book, "mu", cutFoot(p, add([turn(lowerN(p), wn, xLine), rect(0.0, descLine - 60.0, p.s, xLine)]), 0.0, p.s, descLine), sb, sb, [0xB5, 0x3BC])
+
+    let borrowed = accented(p, book)
+    let advance: HashMap<string, float> = {}
+    for s in book.list { advance[s.name] = bounds(s.path).x1 + s.right }
+    for b in borrowed { advance[b.name] = advance[b.base] + b.more }
+    for s in book.list { s.advance = roundEven(advance[s.name]) }
+    return book.list
+}
+
+function accented(p: P, book: Book): Array<Borrowed> {
+    let byCode: HashMap<string, string> = {}
+    for s in book.list {
+        for u in s.codes { byCode[u.toString()] = s.name }
+    }
+    let borrowed: Array<Borrowed> = []
+    let table = decompositions()
+    for i = 0, table.len() / 3 - 1 {
+        let u = table[3 * i]
+        let baseCode = table[3 * i + 1]
+        var mark = table[3 * i + 2]
+        if (byCode.get(u.toString()) ?? "") != "" || (byCode.get(baseCode.toString()) ?? "") == "" { continue }
+        let base = fromCode(baseCode)
+        var adv = base
+        if base == "i" { adv = "dotlessi" }
+        if base == "j" { adv = "dotlessj" }
+        var more = 0.0
+        if "dl".contains(base) && mark == 0x30C { more = 0.9 * ds(p) }
+        if "gGkKlLnNrR".contains(base) && mark == 0x327 { mark = 0x326 }
+        var src = base
+        if mark != 0x327 && mark != 0x328 && mark != 0x326 { src = adv }
+        let source = find(book, src)
+        let path = source.path
+        let l = source.left
+        let r = source.right
+        let box = bounds(path)
+        let x0 = box.x0
+        let x1 = box.x1
+        var cx = (x0 + x1) / 2.0
+        if base == "j" { cx = x1 - p.a }
+        let name = "uni" .. hex4(u)
+        borrowed.push(Borrowed(name: name, base: adv, more: more))
+        if "dtlL".contains(base) && mark == 0x30C {
+            let q = quoteRight(p)
+            var gap = 0.26 * p.s + 14.0
+            if base == "L" { gap = -0.32 * (x1 - x0) }
+            if base == "t" { gap = -0.10 * (x1 - x0) }
+            var near = x1
+            if base == "l" { near = x0 + p.s }
+            var rise = 24.0
+            if base == "t" { rise = max(24.0, xLine + 36.0 - bounds(q).y0) }
+            let m2 = move(q, near + gap - bounds(q).x0, rise)
+            store(book, name, add([path, m2]), l, 0.55 * r, [u])
+            continue
+        }
+        var m = markShape(p, mark)
+        var y = 0.0
+        if mark == 0x327 || mark == 0x326 {
+            if base == "g" {
+                m = move(turn(m, 0.0, 0.0), 0.0, 0.0)
+                y = xLine + 40.0 - 70.0
+            }
+        } else if mark == 0x328 {
+            let flushed = "aAuUiI".contains(base)
+            m = markOgonek(p, flushed)
+            var share = 0.30
+            if base == "e" { share = 0.42 }
+            var inset = share * (x1 - x0)
+            if flushed { inset = p.a }
+            cx = x1 - inset
+        } else if base == "l" {
+            cx = x0 + p.a
+            y = ascLine + 46.0
+        } else if base == "h" {
+            y = ascLine + 40.0
+        } else if baseCode >= 65 && baseCode <= 90 {
+            y = capLine + 52.0
+            m = tr(m, 1.0, 0.0, 0.0, 0.90, 0.0, 0.0)
+        } else {
+            y = xLine + 84.0
+        }
+        if mark == 0x326 && base == "g" {
+            let mb = bounds(m)
+            m = move(m, -(mb.x0 + mb.x1) / 2.0, 0.0)
+        }
+        store(book, name, add([path, move(m, cx, y)]), l, r, [u])
+        if base == "a" {
+            let alt = find(book, "a.ss01")
+            let ab = bounds(alt.path)
+            var ax = (ab.x0 + ab.x1) / 2.0
+            if mark == 0x328 { ax = cx - x1 + ab.x1 }
+            store(book, name .. ".ss01", add([alt.path, move(m, ax, y)]), alt.left, alt.right, [])
+            borrowed.push(Borrowed(name: name .. ".ss01", base: adv .. ".ss01", more: more))
+        }
+    }
+    return borrowed
+}
+
+# Canonical decompositions of the accented letters drawn: code, base, combining mark.
+function decompositions(): Array<int> {
+    return [
+        0x00C0, 65, 0x300, 0x00C1, 65, 0x301, 0x00C2, 65, 0x302, 0x00C3, 65, 0x303, 0x00C4, 65, 0x308, 0x00C5, 65, 0x30A,
+        0x00C7, 67, 0x327, 0x00C8, 69, 0x300, 0x00C9, 69, 0x301, 0x00CA, 69, 0x302, 0x00CB, 69, 0x308, 0x00CC, 73, 0x300,
+        0x00CD, 73, 0x301, 0x00CE, 73, 0x302, 0x00CF, 73, 0x308, 0x00D1, 78, 0x303, 0x00D2, 79, 0x300, 0x00D3, 79, 0x301,
+        0x00D4, 79, 0x302, 0x00D5, 79, 0x303, 0x00D6, 79, 0x308, 0x00D9, 85, 0x300, 0x00DA, 85, 0x301, 0x00DB, 85, 0x302,
+        0x00DC, 85, 0x308, 0x00DD, 89, 0x301, 0x00E0, 97, 0x300, 0x00E1, 97, 0x301, 0x00E2, 97, 0x302, 0x00E3, 97, 0x303,
+        0x00E4, 97, 0x308, 0x00E5, 97, 0x30A, 0x00E7, 99, 0x327, 0x00E8, 101, 0x300, 0x00E9, 101, 0x301, 0x00EA, 101, 0x302,
+        0x00EB, 101, 0x308, 0x00EC, 105, 0x300, 0x00ED, 105, 0x301, 0x00EE, 105, 0x302, 0x00EF, 105, 0x308, 0x00F1, 110, 0x303,
+        0x00F2, 111, 0x300, 0x00F3, 111, 0x301, 0x00F4, 111, 0x302, 0x00F5, 111, 0x303, 0x00F6, 111, 0x308, 0x00F9, 117, 0x300,
+        0x00FA, 117, 0x301, 0x00FB, 117, 0x302, 0x00FC, 117, 0x308, 0x00FD, 121, 0x301, 0x00FF, 121, 0x308, 0x0100, 65, 0x304,
+        0x0101, 97, 0x304, 0x0102, 65, 0x306, 0x0103, 97, 0x306, 0x0104, 65, 0x328, 0x0105, 97, 0x328, 0x0106, 67, 0x301,
+        0x0107, 99, 0x301, 0x0108, 67, 0x302, 0x0109, 99, 0x302, 0x010A, 67, 0x307, 0x010B, 99, 0x307, 0x010C, 67, 0x30C,
+        0x010D, 99, 0x30C, 0x010E, 68, 0x30C, 0x010F, 100, 0x30C, 0x0112, 69, 0x304, 0x0113, 101, 0x304, 0x0114, 69, 0x306,
+        0x0115, 101, 0x306, 0x0116, 69, 0x307, 0x0117, 101, 0x307, 0x0118, 69, 0x328, 0x0119, 101, 0x328, 0x011A, 69, 0x30C,
+        0x011B, 101, 0x30C, 0x011C, 71, 0x302, 0x011D, 103, 0x302, 0x011E, 71, 0x306, 0x011F, 103, 0x306, 0x0120, 71, 0x307,
+        0x0121, 103, 0x307, 0x0122, 71, 0x327, 0x0123, 103, 0x327, 0x0124, 72, 0x302, 0x0125, 104, 0x302, 0x0128, 73, 0x303,
+        0x0129, 105, 0x303, 0x012A, 73, 0x304, 0x012B, 105, 0x304, 0x012C, 73, 0x306, 0x012D, 105, 0x306, 0x012E, 73, 0x328,
+        0x012F, 105, 0x328, 0x0130, 73, 0x307, 0x0134, 74, 0x302, 0x0135, 106, 0x302, 0x0136, 75, 0x327, 0x0137, 107, 0x327,
+        0x0139, 76, 0x301, 0x013A, 108, 0x301, 0x013B, 76, 0x327, 0x013C, 108, 0x327, 0x013D, 76, 0x30C, 0x013E, 108, 0x30C,
+        0x0143, 78, 0x301, 0x0144, 110, 0x301, 0x0145, 78, 0x327, 0x0146, 110, 0x327, 0x0147, 78, 0x30C, 0x0148, 110, 0x30C,
+        0x014C, 79, 0x304, 0x014D, 111, 0x304, 0x014E, 79, 0x306, 0x014F, 111, 0x306, 0x0150, 79, 0x30B, 0x0151, 111, 0x30B,
+        0x0154, 82, 0x301, 0x0155, 114, 0x301, 0x0156, 82, 0x327, 0x0157, 114, 0x327, 0x0158, 82, 0x30C, 0x0159, 114, 0x30C,
+        0x015A, 83, 0x301, 0x015B, 115, 0x301, 0x015C, 83, 0x302, 0x015D, 115, 0x302, 0x015E, 83, 0x327, 0x015F, 115, 0x327,
+        0x0160, 83, 0x30C, 0x0161, 115, 0x30C, 0x0162, 84, 0x327, 0x0163, 116, 0x327, 0x0164, 84, 0x30C, 0x0165, 116, 0x30C,
+        0x0168, 85, 0x303, 0x0169, 117, 0x303, 0x016A, 85, 0x304, 0x016B, 117, 0x304, 0x016C, 85, 0x306, 0x016D, 117, 0x306,
+        0x016E, 85, 0x30A, 0x016F, 117, 0x30A, 0x0170, 85, 0x30B, 0x0171, 117, 0x30B, 0x0172, 85, 0x328, 0x0173, 117, 0x328,
+        0x0174, 87, 0x302, 0x0175, 119, 0x302, 0x0176, 89, 0x302, 0x0177, 121, 0x302, 0x0178, 89, 0x308, 0x0179, 90, 0x301,
+        0x017A, 122, 0x301, 0x017B, 90, 0x307, 0x017C, 122, 0x307, 0x017D, 90, 0x30C, 0x017E, 122, 0x30C, 0x0218, 83, 0x326,
+        0x0219, 115, 0x326, 0x021A, 84, 0x326, 0x021B, 116, 0x326, 0x1EF2, 89, 0x300, 0x1EF3, 121, 0x300, 0x1E80, 87, 0x300,
+        0x1E81, 119, 0x300, 0x1E82, 87, 0x301, 0x1E83, 119, 0x301, 0x1E84, 87, 0x308, 0x1E85, 119, 0x308,
+    ]
+}

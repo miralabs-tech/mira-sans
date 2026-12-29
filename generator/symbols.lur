@@ -1,0 +1,582 @@
+# Figures, punctuation, symbols and marks.
+import { cos, max, min, sin } from "std:math"
+import { Path, Pt, Side, Vertex, Box, bounds, flipx, flipy, hypot, move, poly, pt, rect, tr, turn, vertex } from "./path"
+import { stroke } from "./stroke"
+import { add, both, sub } from "./ops"
+import { P, above, chevron, cutFoot, cutTop, dbowl, dg, drop, edge, endLeft, endLow, endRight, flush, mline, mouth, newP, nib, orElse, pieceEdge, pieceWidth, pill, pv, quad, ring, shard, slant, slit, span, spline, stem, widthCapO, widthFig } from "./glyphs"
+import { capM, capS, capT, capY } from "./letters"
+
+let unit = 112.0
+let xLine = 532.0
+let capLine = 728.0
+let ascLine = 784.0
+let descLine = -224.0
+let overshoot = 0.0
+let slope = 0.64
+let big = 9999.0
+let midCap = 3.375
+let baseLine = -0.25
+let mathLine = 345.0
+let pi = 3.141592653589793
+
+export function paren(p: P): Path {
+    let t = ascLine + 24.0
+    let b = descLine + 24.0
+    let w = 0.18 * 720.0 + p.s
+    let a = p.a
+    let m = (t + b) / 2.0
+    let w2 = p.s * 0.92
+    return stroke([pv(w - a, t), vertex(a - 62.0, m, big), pv(w - a, b)], w2, 1.0, false)
+}
+
+export function bracket(p: P): Path {
+    let t = ascLine + 24.0
+    let b = descLine + 24.0
+    let w = 150.0 + p.s
+    let v = p.s * 0.94
+    let k = p.h * 1.8
+    return add([rect(0.0, b, v, t), rect(0.0, b, w, b + k), rect(0.0, t - k, w, t)])
+}
+
+export function brace(p: P): Path {
+    let t = ascLine + 24.0
+    let b = descLine + 24.0
+    let a = p.a
+    let m = (t + b) / 2.0
+    let x = 92.0 + a
+    let k = p.s * 0.92
+    let w = x + 118.0 + a
+    let up = stroke([pv(w, t - k / 2.0 * p.c), vertex(x, t - k / 2.0 * p.c, 70.0), vertex(x, m, 90.0), pv(0.0, m)], k, p.c, false)
+    let dn = stroke([pv(w, b + k / 2.0 * p.c), vertex(x, b + k / 2.0 * p.c, 70.0), vertex(x, m, 90.0), pv(0.0, m)], k, p.c, false)
+    return add([up, dn])
+}
+
+export function mathWidth(p: P): float { return 430.0 + p.s * 0.5 }
+
+export function mathBar(p: P, y: float, wide?: float, t?: float): Path {
+    let thick = orElse(t ?? 0.0, p.s * 0.90)
+    return rect(0.0, y - thick / 2.0, orElse(wide ?? 0.0, mathWidth(p)), y + thick / 2.0)
+}
+
+export function signPlus(p: P): Path {
+    let wide = mathWidth(p)
+    let t = p.s * 0.90
+    return add([mathBar(p, mathLine), rect(wide / 2.0 - t / 2.0, mathLine - wide / 2.0, wide / 2.0 + t / 2.0, mathLine + wide / 2.0)])
+}
+
+export function signEqual(p: P): Path {
+    let g = 62.0 + p.s * 0.52
+    return add([mathBar(p, mathLine + g), mathBar(p, mathLine - g)])
+}
+
+export function signMult(p: P): Path {
+    let wide = mathWidth(p) * 0.86
+    let t = p.s * 0.90
+    let k = wide / 2.0 - t * 0.35
+    let cx = wide / 2.0
+    return add([stroke([pv(cx - k, mathLine - k), pv(cx + k, mathLine + k)], t, 1.0, false), stroke([pv(cx - k, mathLine + k), pv(cx + k, mathLine - k)], t, 1.0, false)])
+}
+
+export function signLess(p: P): Path {
+    let wide = mathWidth(p)
+    let t = p.s * 0.90
+    return both(stroke([pv(wide + 80.0, mathLine + 262.0), pv(0.0, mathLine), pv(wide + 80.0, mathLine - 262.0)], t, 1.0, false), rect(-200.0, -200.0, wide, 900.0))
+}
+
+export function signGuil(p: P, n: int): Path {
+    let w = 0.225 * 720.0
+    let raw = chevron(p, w, 0.115 * xLine, 0.885 * xLine)
+    let one = move(raw, -bounds(raw).x0, 0.0)
+    if n == 1 { return one }
+    return add([one, move(one, 0.165 * 720.0 + p.s * 1.0, 0.0)])
+}
+
+export function signCircum(p: P): Path {
+    let wide = 380.0 + p.s * 0.4
+    return both(stroke([pv(-60.0, 0.42 * capLine - 90.0), pv(wide / 2.0, capLine + 10.0), pv(wide + 60.0, 0.42 * capLine - 90.0)], p.s * 0.88, 1.0, false), rect(-200.0, 0.52 * capLine, wide + 200.0, capLine))
+}
+
+export function signAster(p: P): Path {
+    let t = p.s * 0.82
+    let r = 158.0
+    let cy = capLine - 140.0
+    let parts: Array<Path> = []
+    for k = 0, 2 {
+        let an = pi / 2.0 + float(k) * pi / 3.0
+        parts.push(stroke([pv(-r * cos(an), cy - r * sin(an)), pv(r * cos(an), cy + r * sin(an))], t, 1.0, false))
+    }
+    return add(parts)
+}
+
+export function signHash(p: P): Path {
+    let wide = 560.0 + p.s * 0.4
+    let t = p.s * 0.84
+    let sl = 0.15
+    let q: Array<Path> = []
+    for x in [0.33, 0.67] {
+        let cx = x * wide
+        q.push(poly([pv(cx - t / 2.0 - sl * capLine / 2.0, 0.0), pv(cx + t / 2.0 - sl * capLine / 2.0, 0.0), pv(cx + t / 2.0 + sl * capLine / 2.0, capLine), pv(cx - t / 2.0 + sl * capLine / 2.0, capLine)]))
+    }
+    for y in [0.34, 0.66] {
+        q.push(rect(0.0, y * capLine - t * 0.46, wide, y * capLine + t * 0.46))
+    }
+    return add(q)
+}
+
+export function signPercent(p: P): Path {
+    let r = 290.0 + p.s * 0.45
+    let q = newP(p.s * 0.88, 0.0, 1.0, 1.0, 280.0)
+    let a = ring(q, r, 0.46 * capLine, capLine + overshoot)
+    let wide = 2.0 * r + 126.0
+    return add([a, move(ring(q, r, -overshoot, 0.54 * capLine), wide - r, 0.0), dg(q, wide * 0.27, 0.0, wide * 0.73, capLine)])
+}
+
+export function signDollar(p: P): Path {
+    let b = bounds(capS(p))
+    let m = (b.x0 + b.x1) / 2.0
+    let t = p.a * 0.92
+    return add([capS(p), rect(m - t, capLine - 10.0, m + t, capLine + 92.0), rect(m - t, -92.0, m + t, 10.0)])
+}
+
+export function signPara(p: P): Path {
+    let s2 = p.s * 0.86
+    let body = both(add([flipx(dbowl(p, 300.0 + p.s, 0.40 * capLine, capLine), 300.0 + p.s), rect(150.0, 0.40 * capLine + p.h, 300.0, capLine - p.h)]), rect(0.0, 0.0, 300.0 + p.s, capLine))
+    let left = poly([pv(300.0, capLine), vertex(0.0, capLine, 0.29 * capLine), vertex(0.0, 0.42 * capLine, 0.29 * capLine), pv(300.0, 0.42 * capLine)])
+    let x1 = 300.0 + s2 * 0.2
+    return add([left, rect(x1 - s2, -90.0, x1, capLine), rect(x1 + 86.0, -90.0, x1 + 86.0 + s2, capLine), rect(x1 - 5.0, capLine - 2.0 * p.h, x1 + 90.0, capLine)])
+}
+
+export function small(p: P, f: function(P): Path, k: float, y?: float, boost?: float): Path {
+    let q = newP(p.s / k * 0.84 * (boost ?? 1.0), 0.0, p.c, p.w, p.cnt)
+    let g = f(q)
+    let x0 = bounds(g).x0
+    return tr(g, k, 0.0, 0.0, k, -x0 * k, y ?? 0.0)
+}
+
+export function circled(p: P, f: function(P): Path, k: float): Path {
+    let wide = 790.0
+    let q = newP(p.s * 0.70, 0.0, 1.0, 1.0, 280.0)
+    let r = ring(q, wide, capLine / 2.0 - wide / 2.0, capLine / 2.0 + wide / 2.0)
+    let g = small(p, f, k, 0.0, 0.82)
+    let box = bounds(g)
+    return add([r, move(g, wide / 2.0 - (box.x0 + box.x1) / 2.0, capLine / 2.0 - (box.y0 + box.y1) / 2.0)])
+}
+
+export function signTm(p: P): Path {
+    let t = small(p, function(q: P): Path { return capT(q) }, 0.46, 0.0)
+    let m = small(p, function(q: P): Path { return capM(q) }, 0.46, 0.0)
+    let g = add([t, move(m, bounds(t).x1 + 34.0, 0.0)])
+    return move(g, 0.0, capLine - bounds(g).y1)
+}
+
+export function signArrow(p: P): Path {
+    let wide = 780.0
+    let y = mathLine
+    let t = p.s * 0.92
+    let hd = both(stroke([pv(wide - 300.0, y + 300.0 * 1.0), pv(wide, y), pv(wide - 300.0, y - 300.0)], t, 1.0, false), rect(-100.0, y - 236.0, wide + 200.0, y + 236.0))
+    let tip = bounds(hd).x1
+    return add([hd, rect(0.0, y - t / 2.0, tip - t * 0.8, y + t / 2.0)])
+}
+
+export function frac(p: P, a: function(P): Path, b: function(P): Path): Path {
+    let up = small(p, a, 0.58, 0.0)
+    let d = small(p, b, 0.58, 0.0)
+    let n = move(up, 0.0, capLine - bounds(up).y1)
+    let q = newP(p.s * 0.80, 0.0, 1.0, 1.0, 280.0)
+    let x = bounds(n).x1
+    let sl = dg(q, x - 30.0, 0.0, x + 250.0, capLine)
+    return add([n, sl, move(d, x + 178.0, 0.0)])
+}
+
+# Marks, centred on x = 0, bottom at 0.
+export function markAcute(p: P): Path {
+    let w = 158.0 + p.s * 0.45
+    let th = 0.98 * p.s + 8.0
+    return move(poly([pv(0.0, 0.0), pv(w, slope * w), pv(w, slope * w + th), pv(0.0, th)]), -w * 0.42, 0.0)
+}
+
+export function markGrave(p: P): Path { return flipx(markAcute(p), 0.0) }
+
+export function markCirc(p: P): Path {
+    let w = 132.0 + p.s * 0.42
+    let th = 0.95 * p.s + 4.0
+    let k = slope * w
+    return poly([pv(-w, 0.0), pv(0.0, k), pv(w, 0.0), pv(w, th), pv(0.0, k + th), pv(-w, th)])
+}
+
+export function markCaron(p: P): Path {
+    let g = markCirc(p)
+    return flipy(g, bounds(g).y1)
+}
+
+export function markRing(p: P): Path {
+    let q = newP(p.s * 0.72, 0.0, 1.0, 1.0, 280.0)
+    let wide = 176.0 + p.s * 0.7
+    return move(ring(q, wide, 0.0, wide), -wide / 2.0, -6.0)
+}
+
+export function markMacron(p: P): Path {
+    let w = 160.0 + p.s * 0.2
+    return rect(-w, 26.0, w, 26.0 + 1.7 * p.h)
+}
+
+export function markBreve(p: P): Path {
+    let w = 142.0 + p.s * 0.3
+    let t = p.s * 0.84
+    return both(stroke([pv(-w, 230.0), vertex(-w, t / 2.0, big), vertex(w, t / 2.0, big), pv(w, 230.0)], t, 1.0, false), rect(-400.0, 0.0, 400.0, 168.0))
+}
+
+export function markHung(p: P): Path {
+    let g = tr(markAcute(p), 0.72, 0.0, 0.0, 1.0, 0.0, 0.0)
+    let k = 0.72 * (158.0 + p.s * 0.45) + 34.0 + p.s * 0.2
+    return move(add([g, move(g, k, 0.0)]), -k / 2.0, 0.0)
+}
+
+export function signExclam(p: P): Path {
+    let y = baseLine * p.s
+    let y1 = y + edge(p) + slit(p)
+    return add([move(drop(p), 0.0, y), cutFoot(p, rect(0.0, -200.0, p.s, capLine), 0.0, p.s, y1)])
+}
+
+export function ds(p: P): float { return pieceWidth(p) }
+
+export function dot(p: P, y?: float, x?: float): Path {
+    return move(drop(p, pieceWidth(p), pieceEdge(p)), x ?? 0.0, (y ?? 0.0) + baseLine * p.s)
+}
+
+export function dotTop(p: P, x?: float): Path {
+    let w = pieceWidth(p)
+    return move(drop(p, w, pieceEdge(p)), x ?? 0.0, xLine + 0.10 * p.s - pieceEdge(p) - slope * w)
+}
+
+export function qmark(p: P): Path {
+    let w = pieceWidth(p) * 0.94
+    let e = 1.05 * p.s + 62.0
+    return move(shard(p, w, e), 0.0, capLine + 26.0 - e - slope * w)
+}
+
+export function quoteRight(p: P, x?: float): Path { return move(qmark(p), x ?? 0.0, 0.0) }
+
+export function quoteLeft(p: P, x?: float): Path { return move(flipx(qmark(p), pieceWidth(p) * 0.94), x ?? 0.0, 0.0) }
+
+export function tick(p: P, x?: float): Path {
+    let at = x ?? 0.0
+    let w = pieceWidth(p) * 0.88
+    let y = capLine - 0.95 * p.s - 128.0
+    return poly([pv(at, y), pv(at + w, y + slope * w), pv(at + w, capLine + 14.0), pv(at, capLine + 14.0)])
+}
+
+export function markDier(p: P): Path {
+    let w = p.s * 0.96
+    let g = 62.0 + p.s * 0.46
+    let d = drop(p, w, edge(p) * 0.92)
+    return move(add([move(d, -g / 2.0 - w, 0.0), move(d, g / 2.0, 0.0)]), 0.0, 0.0)
+}
+
+export function markDot(p: P): Path { return move(drop(p, p.s), -p.a, 0.0) }
+
+export function signDivide(p: P): Path {
+    let wide = mathWidth(p)
+    let w = pieceWidth(p)
+    let d = drop(p, w, pieceEdge(p))
+    let mid = (pieceEdge(p) + slope * w) / 2.0
+    let gap = 0.225 * 720.0 + p.s * 0.35
+    return add([mathBar(p, mathLine), move(d, wide / 2.0 - w / 2.0, mathLine + gap - mid), move(d, wide / 2.0 - w / 2.0, mathLine - gap - mid)])
+}
+
+export function signAt(p: P): Path {
+    let q = newP(p.s * 0.78, 0.0, p.c, 1.0, 280.0)
+    let wide = 900.0
+    let y0 = -170.0
+    let y1 = 740.0
+    let a = q.a
+    let h = q.h
+    let cy = (y0 + y1) / 2.0
+    let xr = wide - a
+    let xs = 0.655 * wide
+    let out = spline(q, pt(0.70 * wide, y0 + 0.075 * (y1 - y0) + h), [
+        [pt(0.62 * wide, y0 + h + 6.0), pt(0.56 * wide, y0 + h), pt(0.50 * wide, y0 + h)],
+        quad(pt(0.50 * wide, y0 + h), pt(a, cy), false),
+        quad(pt(a, cy), pt(wide / 2.0, y1 - h), true),
+        quad(pt(wide / 2.0, y1 - h), pt(xr, cy + 30.0), false),
+        [pt(xr, cy - 130.0), pt(xr - 0.05 * wide, 0.115 * capLine + h), pt(0.79 * wide, 0.115 * capLine + h)],
+        [pt(0.70 * wide, 0.115 * capLine + h), pt(xs, 0.17 * capLine), pt(xs, 0.32 * capLine)],
+        [pt(xs, 0.665 * capLine)],
+    ])
+    return add([out, move(ring(q, xs + a - 0.24 * wide, 0.115 * capLine, 0.665 * capLine), 0.24 * wide, 0.0)])
+}
+
+export function figure0(p: P): Path { return pill(p, widthFig(p), 0.0, capLine) }
+
+export function figure0Slashed(p: P): Path {
+    let wide = widthFig(p)
+    let t = 0.78 * p.h
+    let left = 0.5 * capLine + slope * (p.a - wide / 2.0)
+    let right = 0.5 * capLine + slope * (wide - p.a - wide / 2.0)
+    let core = poly([pv(p.a, left - t), pv(wide - p.a, right - t), pv(wide - p.a, right + t), pv(p.a, left + t)])
+    return add([figure0(p), core])
+}
+
+# Stem cut like the bar of the i; the flag runs on the same cut.
+export function figure1(p: P): Path {
+    let f = 1.25 * p.k
+    let low = capLine - slope * (f + p.s - 0.0)
+    let high = capLine - slope * (f + p.s - (f + 1.0))
+    let flag = poly([pv(0.0, low - 2.0 * p.h), pv(f + 1.0, high - 2.0 * p.h), pv(f + 1.0, high), pv(0.0, low)])
+    return add([stem(p, f, capLine), flag])
+}
+
+export function figure2(p: P): Path {
+    let wide = widthFig(p)
+    let a = p.a
+    let h = p.h
+    let crown = capLine - h
+    let b = 2.0 * h
+    let xr = wide - a
+    let ym = 3.75 * unit
+    let cx = wide / 2.0
+    var k = p.s
+    for i = 1, 30 { k = p.a * hypot(xr - k, (ym - b) / p.c) / ((ym - b) / p.c) }
+    let ux = xr - k
+    let uy = ym - b
+    let r = flush(p, cx)
+    let st = mline(p, [pv(cx, crown), vertex(xr, crown, xr - cx), vertex(xr, ym, 0.55 * (xr - cx)), pv(k - ux, b - uy)])
+    return add([both(st, rect(-50.0, b, wide + 50.0, capLine + 50.0)), endLeft(p, cx - r, crown, r, cx + 2.0), rect(0.0, 0.0, wide, b)])
+}
+
+export function figure3(p: P): Path {
+    let wide = widthFig(p)
+    let a = p.a
+    let h = p.h
+    let m = midCap * unit
+    let crown = capLine - h
+    let bot = h
+    let xu = span(p, 1.5, 2.25)
+    let xm = span(p, 0.5, 1.25)
+    let cx = wide / 2.0
+    let q = flush(p, cx)
+    let up = mline(p, [pv(cx - 1.0, crown), vertex(xu, crown, big), vertex(xu, m, big), pv(xm, m)])
+    let lo = mline(p, [pv(xm, m), vertex(wide - a, m, big), vertex(wide - a, bot, big), pv(cx - 1.0, bot)])
+    return add([up, lo, endLeft(p, cx - q, crown, q, cx + 2.0), endLow(p, cx - q, bot, q, cx + 2.0)])
+}
+
+export function figure4(p: P): Path {
+    let x = span(p, 1.0, 2.0)
+    let y = 1.25 * unit
+    let b = 2.0 * p.h
+    let wide = span(p, 2.0, 2.75)
+    let g = add([rect(x, 0.0, x + p.s, capLine), rect(0.0, y, wide, y + b), slant(p, 0.0, y + b, x + p.s, capLine)])
+    return cutTop(p, g, 0.0, x + p.s, capLine)
+}
+
+export function figure5(p: P): Path {
+    let wide = widthFig(p)
+    let a = p.a
+    let h = p.h
+    let w = span(p, 2.0, 2.25)
+    let bot = h
+    let m = 4.0 * unit - h
+    let cx = wide / 2.0
+    let q = flush(p, cx)
+    let top = sub(rect(0.0, capLine - 2.0 * h, w, capLine), nib(p, w, capLine - 2.0 * h, capLine))
+    let st = mline(p, [pv(a, capLine), pv(a, m), vertex(wide - a, m, big), vertex(wide - a, bot, big), pv(cx - 1.0, bot)])
+    return add([top, st, endLow(p, cx - q, bot, q, cx + 2.0)])
+}
+
+export function figure6(p: P): Path {
+    let wide = widthFig(p)
+    let a = p.a
+    let crown = capLine - p.h
+    let r = wide / 2.0 - a
+    let top = 4.0 * unit
+    let q = flush(p, wide / 2.0)
+    return add([mline(p, [pv(a, top / 2.0), vertex(a, crown, r), pv(wide / 2.0 + 2.0, crown)]), endRight(p, wide / 2.0 + q, crown, q, wide / 2.0 - 2.0), pill(p, wide, 0.0, top)])
+}
+
+export function figure9(p: P): Path { return turn(figure6(p), widthFig(p), capLine) }
+
+export function figure7(p: P): Path {
+    let wide = span(p, 2.0, 2.25)
+    let b = 2.0 * p.h
+    return add([sub(rect(0.0, capLine - b, wide, capLine), nib(p, 0.0, capLine - b, capLine, -1.0)), slant(p, 0.75 * p.k, 0.0, wide, capLine - b)])
+}
+
+export function figure8(p: P): Path {
+    let wide = widthFig(p)
+    let m = midCap * unit
+    return add([move(pill(p, span(p, 2.0, 2.25), m - p.h, capLine), 0.125 * p.k, 0.0), pill(p, wide, 0.0, m + p.h)])
+}
+
+export function figure(p: P, i: int): Path {
+    if i == 0 { return figure0(p) }
+    if i == 1 { return figure1(p) }
+    if i == 2 { return figure2(p) }
+    if i == 3 { return figure3(p) }
+    if i == 4 { return figure4(p) }
+    if i == 5 { return figure5(p) }
+    if i == 6 { return figure6(p) }
+    if i == 7 { return figure7(p) }
+    if i == 8 { return figure8(p) }
+    return figure9(p)
+}
+
+# The logo's shard, hung under the letter as it hangs under the m.
+export function markCedilla(p: P): Path {
+    let w = 0.92 * p.s + 10.0
+    let top = -0.72 * slit(p)
+    let low = -140.0 - 0.1 * p.s
+    return poly([pv(-w / 2.0, top - slope * w / 2.0), pv(w / 2.0, top + slope * w / 2.0), pv(w / 2.0, low), pv(-w / 2.0, low - slope * w)])
+}
+
+export function signSection(p: P): Path {
+    let q = newP(p.s * 0.88, 0.0, p.c, 1.0, 280.0)
+    let wide = 0.86 * p.cnt + 1.5 * p.s
+    let a = q.a
+    let h = q.h
+    let crown = capLine + overshoot - h
+    let bot = -0.19 * capLine + h
+    let u = (crown - bot) / 3.0
+    let xl = a
+    let xr = wide - a
+    let cx = wide / 2.0
+    let rad = min(cx - a, 0.54 * u / p.c)
+    let one = mline(q, [pv(cx, crown), vertex(xl, crown, big), vertex(xl, crown - u, big), vertex(xr, crown - u, big), vertex(xr, crown - 2.0 * u, big), pv(cx, crown - 2.0 * u)])
+    let two = mline(q, [pv(cx, crown - u), vertex(xl, crown - u, big), vertex(xl, bot + u, big), vertex(xr, bot + u, big), vertex(xr, bot, big), pv(cx, bot)])
+    return add([one, two, endRight(q, xr, crown, rad, cx - 2.0), endLow(q, xl, bot, rad, cx + 2.0)])
+}
+
+export function signEuro(p: P): Path {
+    let wide = widthFig(p) + 0.12 * p.cnt
+    let k = min(1.55 * p.h, 76.0)
+    let base = move(sub(pill(p, wide, -overshoot, capLine + overshoot), mouth(wide, p.a, 0.735 * capLine, 0.265 * capLine)), 58.0, 0.0)
+    return add([base, euroBar(wide, k, 0.5 * capLine - 26.0 - k), euroBar(wide, k, 0.5 * capLine + 26.0)])
+}
+
+function euroBar(wide: float, k: float, y: float): Path {
+    return poly([pv(0.0, y), pv(0.66 * wide, y), pv(0.66 * wide + slope * k, y + k), pv(0.0, y + k)])
+}
+
+export function signTilde(p: P): Path {
+    let wide = mathWidth(p)
+    let t = p.s * 0.9
+    let k = 238.0 / (0.27 * wide + 40.0)
+    return both(stroke([pv(-240.0, mathLine - 120.0 - 200.0 * k), vertex(wide * 0.27, mathLine + 118.0, 96.0), vertex(wide * 0.73, mathLine - 118.0, 96.0), pv(wide + 240.0, mathLine + 120.0 + 200.0 * k)], t, 1.0, false), rect(4.0, -300.0, wide - 4.0, 1100.0))
+}
+
+export function signCheck(p: P): Path {
+    let x = 0.27 * 640.0
+    return both(stroke([pv(-60.0, 0.50 * capLine), pv(x, 0.12 * capLine), pv(x + 700.0, 0.12 * capLine + 700.0)], p.s, 1.0, false), rect(0.0, -100.0, 900.0, 0.80 * capLine))
+}
+
+export function signYen(p: P): Path {
+    let y = capY(p)
+    let box = bounds(y)
+    let m = (box.x0 + box.x1) / 2.0
+    let k = min(1.5 * p.h, 78.0)
+    let g = 50.0
+    let first = 0.40 * capLine - 30.0
+    let second = 0.40 * capLine - 30.0 - k - g
+    return add([y, rect(m - 188.0, first - k, m + 188.0, first), rect(m - 188.0, second - k, m + 188.0, second)])
+}
+
+export function signAmp(p: P): Path {
+    let wide = 0.96 * widthCapO(p) + 0.75 * p.s
+    let a = p.a
+    let h = p.h
+    let crown = capLine + overshoot - h
+    let bot = h - overshoot
+    let qx = 0.235 * wide
+    let qy = 0.625 * capLine
+    let dx = 0.235 * wide - wide - 20.0
+    let dy = 0.625 * capLine + 40.0
+    let pth = spline(p, pt(qx - 1.4 * dx, qy - 1.4 * dy), [
+        [pt(qx, qy)],
+        [pt(qx + 0.12 * dx, qy + 0.12 * dy), pt(0.165 * wide, crown), pt(0.40 * wide, crown)],
+        quad(pt(0.40 * wide, crown), pt(0.605 * wide, 0.795 * capLine), false),
+        [pt(0.605 * wide, 0.56 * capLine), pt(a, 0.52 * capLine), pt(a, 0.245 * capLine)],
+        quad(pt(a, 0.245 * capLine), pt(0.36 * wide, bot), true),
+        [pt(0.64 * wide, bot), pt(0.80 * wide, 0.20 * capLine), pt(0.845 * wide, 0.44 * capLine)],
+    ])
+    return both(pth, add([rect(-50.0, -overshoot, 0.7 * wide, capLine + 20.0), rect(0.7 * wide - 1.0, 0.0, 2.0 * wide, capLine + 20.0)]))
+}
+
+export function markTilde(p: P): Path {
+    let t = p.s * 0.86
+    let w = 172.0 + p.s * 0.3
+    let k = 162.0 / (0.56 * w + 40.0)
+    let g = both(stroke([pv(-w - 240.0, -40.0 - 200.0 * k), vertex(-w * 0.44, 122.0, 60.0), vertex(w * 0.44, 18.0, 60.0), pv(w + 240.0, 180.0 + 200.0 * k)], t, p.c, false), rect(-w, -900.0, w, 1200.0))
+    return move(g, 0.0, -bounds(g).y0 + 14.0)
+}
+
+function disc(cx: float, cy: float, r: float): Path {
+    return poly([vertex(cx - r, cy - r, r), vertex(cx + r, cy - r, r), vertex(cx + r, cy + r, r), vertex(cx - r, cy + r, r)])
+}
+
+# The dot, whole, and a horn under its right half: two true arcs that leave it upright, stopped by the logo's cut as the arm of the r.
+export function signComma(p: P, y?: float, x?: float): Path {
+    let w = pieceWidth(p)
+    let y0 = baseLine * p.s
+    let xi = 0.44 * w
+    let yi = y0 + slope * xi
+    let yb = y0 + slope * w - 0.25 * p.s
+    let xt = 0.12 * p.s
+    let yt = y0 - 0.6 * p.s - 56.0
+    let r1 = ((w - xt) * (w - xt) + (yb - yt) * (yb - yt)) / (2.0 * (w - xt))
+    let r2 = ((xi - xt) * (xi - xt) + (yi - yt) * (yi - yt)) / (2.0 * (xi - xt))
+    let hook = add([rect(xi, yb, w, y0 + slope * w), both(disc(w - r1, yb, r1), rect(xi - 900.0, yt - 9.0, w, yb))])
+    let horn = sub(sub(hook, disc(xi - r2, yi, r2)), rect(xi - 1900.0, yt - 99.0, xi - r2, yb + 99.0))
+    return move(both(add([dot(p), horn]), above(xt, yt + 0.16 * p.s + 8.0, slope)), x ?? 0.0, y ?? 0.0)
+}
+
+export function lowQuote(p: P, x?: float): Path {
+    let tail = 0.84 * p.s + 14.0
+    return move(drop(p, pieceWidth(p), pieceEdge(p) + tail), x ?? 0.0, baseLine * p.s - tail)
+}
+
+# Between the upright tick and the acute: the tick's left flank, the acute's slanted top, a right flank leaning to a foot on the logo's cut.
+export function apostrophe(p: P): Path {
+    let w = pieceWidth(p)
+    let h = 93.0 + 1.475 * p.s
+    let top = capLine + 26.0
+    let f = 0.42 * w
+    return poly([pv(0.0, top - h), pv(f, top - h + slope * f), pv(w, top), pv(0.0, top - slope * w)])
+}
+
+export function signQuestion(p: P): Path {
+    let wide = span(p, 2.0, 2.25)
+    let a = p.a
+    let h = p.h
+    let r = wide / 2.0 - a
+    let crown = capLine - h
+    let y1 = baseLine * p.s + edge(p) + slit(p)
+    let ym = max(3.0 * unit, y1 + slope * p.s + h + 26.0)
+    let xs = wide / 2.0
+    let q = flush(p, wide / 2.0)
+    let st = mline(p, [pv(xs, crown), vertex(wide - a, crown, r), vertex(wide - a, ym, r), pv(xs, ym), pv(xs, -200.0)])
+    return add([cutFoot(p, st, xs - a, xs + a, y1), endLeft(p, xs - q, crown, q, xs + 2.0), move(drop(p), xs - a, baseLine * p.s)])
+}
+
+export function signSterling(p: P): Path {
+    let wide = span(p, 2.0, 2.75)
+    let a = p.a
+    let h = p.h
+    let crown = capLine - h
+    let x = span(p, 0.5, 0.75)
+    let cx = (x + wide - a) / 2.0
+    let q = flush(p, wide - cx)
+    let st = mline(p, [pv(x, h), vertex(x, crown, cx - x), pv(cx + 2.0, crown)])
+    return add([st, endRight(p, cx + q, crown, q, cx - 2.0), rect(0.0, 0.0, wide, 2.0 * h), rect(0.0, 3.0 * unit - h, span(p, 1.0, 2.25), 3.0 * unit + h)])
+}
+
+export function markComma(p: P): Path { return markCedilla(p) }
+
+# Leaves the letter flush with its right edge, turns once, ends flat.
+export function markOgonek(p: P, onStem?: bool): Path {
+    let k = 82.0 / 118.0
+    let t = min(0.26 * p.s + 32.6, p.s / hypot(1.0, k))
+    let x = p.a - t / 2.0 * hypot(1.0, k)
+    let yb = -218.0 + t / 2.0
+    let g = mline(newP(t, 0.0, 1.0, 1.0, 280.0), [pv(x + 26.0 * k, 26.0), vertex(x - 92.0 * k, -92.0, 60.0), vertex(x - 92.0 * k, yb, 74.0), pv(x + 62.0, yb)])
+    if onStem ?? false { return both(g, rect(-400.0, -400.0, 400.0, 0.0)) }
+    return g
+}
