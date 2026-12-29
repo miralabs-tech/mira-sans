@@ -2,6 +2,7 @@
 import * as math from "std:math"
 import { assert } from "std:test"
 import { hex4, roundEven } from "../core/number"
+import { Cell } from "../design/cell"
 import { Level, Logo } from "../design/logo"
 import { Pen } from "../design/pen"
 import { Bearings } from "../design/weight"
@@ -9,6 +10,7 @@ import { Arc, Vertex, polygon, rect } from "../geometry/line"
 import { Path, union } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Extent, Outline, Point, outline } from "../truetype/outline"
+import { Lowercase } from "./lowercase"
 import { Punctuation } from "./punctuation"
 import { Alphabet, Sign } from "./sign"
 
@@ -227,14 +229,17 @@ export class Accents(): Marks, Alphabet {
         return Punctuation(stem: self.stem, contrast: self.contrast, counter: self.counter)
     }
 
+    // The middle of the stem of the l, which its marks follow.
+    function stemOfL(self, box: Box): float { return box.x0 + self.halfStem() }
+
     // On a tall letter the caron becomes a quote at its side.
-    private function besideCaron(self, letter: Path, base: string): Path {
+    function besideCaron(self, letter: Path, base: string): Path {
         let box = letter.bounds()
         let quote = self.punctuation().highQuote()
         let x = match base {
             "L" => box.x1 - 0.32 * box.width(),
             "t" => box.x1 - 0.10 * box.width(),
-            "l" => box.x0 + self.stem + 0.26 * self.stem + 14.0,
+            "l" => self.stemOfL(box) + self.halfStem() + 0.26 * self.stem + 14.0,
             _ => box.x1 + 0.26 * self.stem + 14.0,
         }
         let y = base == "t" ? math.max(24.0, Level.x + 36.0 - quote.bounds().y0) : 24.0
@@ -270,13 +275,27 @@ export class Accents(): Marks, Alphabet {
         let x = base == "j" ? box.x1 - self.halfStem() : box.centre().x
         // The g has no room below: its comma stands on its head.
         if mark.hangs() { return Vec2(x, base == "g" ? Level.x - 30.0 : 0.0) }
-        if base == "l" { return Vec2(box.x0 + self.halfStem(), Level.ascender + 46.0) }
+        if base == "l" { return Vec2(self.stemOfL(box), Level.ascender + 46.0) }
         return Vec2(x, heightAbove(base))
     }
 
     private function ogonekFoot(self, box: Box, base: string): float {
         if growsFromStem(base) { return box.x1 - self.halfStem() }
         return box.x1 - (base == "e" ? 0.42 : 0.30) * box.width()
+    }
+}
+
+// The accents of the fixed-width family: a letter and its quote share one cell.
+export class MonoAccents(): Accents {
+    function stemOfL(self, box: Box): float { return Cell.stemOfL }
+
+    function besideCaron(self, letter: Path, base: string): Path {
+        let drawing = super.besideCaron(base == "d" ? self.narrowD() : letter, base)
+        return drawing.move(Cell.width / 2.0 - drawing.bounds().centre().x, 0.0)
+    }
+
+    private function narrowD(self): Path {
+        return Lowercase(stem: 0.90 * self.stem, contrast: self.contrast, counter: 0.62 * self.counter).d()
     }
 }
 

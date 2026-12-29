@@ -1,5 +1,7 @@
 // Draws the signs of one weight, in the order of the font.
+import * as math from "std:math"
 import { roundEven } from "../core/number"
+import { Cell } from "../design/cell"
 import { Level } from "../design/logo"
 import { Pen } from "../design/pen"
 import { Bearings, Weight } from "../design/weight"
@@ -7,14 +9,15 @@ import { Vertex } from "../geometry/line"
 import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Extent, Outline, Point } from "../truetype/outline"
-import { Accents } from "./accents"
+import { Accents, MonoAccents } from "./accents"
 import { Capitals, ForeignCapitals } from "./capitals"
 import { Currency } from "./currency"
 import { Figures, SlashedFigures } from "./figures"
 import { ForeignLowercase, Lowercase, RoundLowercase } from "./lowercase"
 import { Operators } from "./operators"
 import { Punctuation } from "./punctuation"
-import { Alphabet, Sign } from "./sign"
+import { Mono } from "./mono"
+import { Alphabet, Sign, centre } from "./sign"
 import { Symbols } from "./symbols"
 
 // The shapes a variant of the family chooses.
@@ -81,4 +84,41 @@ export function draw(w: Weight, choice: Choice) {
         Spaces(),
     ]
     for alphabet in alphabets { alphabet.list(w.bearings()) }
+}
+
+// The stem of a weight in the cell: over the Regular it grows more slowly, or the m would have no white left.
+function stemInCell(stem: float): float {
+    let regular = 85.0
+    return stem.min(regular + 0.69 * (stem - regular))
+}
+
+// The same signs, each in a cell of one width, on counters of their own.
+export function drawMono(w: Weight, choice: Choice) {
+    for sign in Sign { sign.remove() }
+    let b = w.bearings()
+    let s = stemInCell(w.pen.stem)
+    let c = w.pen.contrast
+    let small = 334.0 - 0.45 * s
+    let capital = 340.0 - 1.02 * s
+    let alphabets: Array<Alphabet> = [
+        First(stem: s, contrast: c, counter: small),
+        choice.roundA
+            ? RoundLowercase(stem: s, contrast: c, counter: small)
+            : Lowercase(stem: s, contrast: c, counter: small),
+        Capitals(stem: s, contrast: c, counter: capital),
+        choice.slashedZero
+            ? SlashedFigures(stem: s, contrast: c, counter: small)
+            : Figures(stem: s, contrast: c, counter: small),
+        ForeignLowercase(stem: s, contrast: c, counter: small),
+        ForeignCapitals(stem: s, contrast: c, counter: capital),
+        Symbols(stem: s, contrast: c, counter: small),
+    ]
+    for alphabet in alphabets { alphabet.list(b) }
+    for sign in Sign {
+        if sign.isDrawn() { sign.centre(sign.path, 0.0) }
+    }
+    Mono(stem: s, contrast: c, counter: small).list(b)
+    MonoAccents(stem: s, contrast: c, counter: small).list(b)
+    Spaces().list(b)
+    for sign in Sign { sign.advance = int(Cell.width) }
 }

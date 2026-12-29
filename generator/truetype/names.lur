@@ -71,7 +71,8 @@ export class Post(): Table {
         out.u32(0x00020000)
             .u32(0)
             .words([-110, self.face.lineWidth()])
-        for i in 0..<5 { out.u32(0) }
+        out.u32(self.face.isFixed ? 1 : 0)
+        for i in 0..<4 { out.u32(0) }
         out.u16(Sign.count())
         self.signNames(out)
     }

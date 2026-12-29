@@ -69,7 +69,7 @@ export class Os2(): Coded {
         let selection = self.face.isBold() ? 0xA0 : 0xC0
         out.words([4, averageWidth(), self.face.weight.value, 5, 0])
             .words([0, 0, 0, 0, 0, 0, 0, 0, self.face.lineWidth(), 300, 0])
-        for i in 0..<10 { out.u8(0) }
+        for v in panose(self.face) { out.u8(v) }
         for word in unicodeBits(characters) { out.u32(word) }
         out.tag("MIRA")
             .words([selection, characters[0].code, characters.last().code])
@@ -78,6 +78,11 @@ export class Os2(): Coded {
             .u32(0)
             .words([532, 728, 0, 32, 2])
     }
+}
+
+// Terminals read there that every sign is of one width: a Latin text face, 9 for its proportion.
+function panose(face: Face): Array<int> {
+    return face.isFixed ? [2, 0, 0, 9, 0, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 }
 
 function averageWidth(): int {

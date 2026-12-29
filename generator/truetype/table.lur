@@ -12,7 +12,15 @@ export type Kern(left: int, right: int, value: int)
 
 // `kerns` is sorted.
 // `otherA` names the a that ss01 brings.
-export type Face(family: string, weight: Weight, otherA: string, kerns: Array<Kern>, time: int)
+// `isFixed` says that every sign is of one width.
+export type Face(
+    family: string,
+    weight: Weight,
+    otherA: string,
+    kerns: Array<Kern>,
+    time: int,
+    isFixed: bool,
+)
 
 // A table of the font. What cannot be written leaves its reason in the `fault` of the writer it is given.
 export class Table(face: Face) {

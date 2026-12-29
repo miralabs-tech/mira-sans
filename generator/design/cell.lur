@@ -1,0 +1,8 @@
+// The cell every sign of the fixed-width family stands in, whatever its weight.
+export class Cell {
+    let width = 600.0
+    // The ink of the widest letters.
+    let wide = 532.0
+    // The middle of the stem of the l, whose flag and tail share the rest.
+    let stemOfL = 282.0
+}
