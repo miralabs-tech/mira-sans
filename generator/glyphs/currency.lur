@@ -1,0 +1,84 @@
+import * as math from "std:math"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Capitals } from "./capitals"
+import { Lowercase } from "./lowercase"
+
+function euroBar(wide: float, k: float, y: float): Path {
+    return polygon([
+        Vertex(0.0, y),
+        Vertex(0.66 * wide, y),
+        Vertex(0.66 * wide + Logo.slope * k, y + k),
+        Vertex(0.0, y + k),
+    ])
+}
+
+export class Currency(): Pen {
+    function dollar(self): Path {
+        let letter = self.capitals().s()
+        let x = letter.bounds().centre().x
+        let t = self.halfStem() * 0.92
+        let above = rect(x - t, Level.cap - 10.0, x + t, Level.cap + 92.0)
+        let below = rect(x - t, -92.0, x + t, 10.0)
+        return [letter, above, below].union()
+    }
+
+    function euro(self): Path {
+        let wide = self.widthN() + 0.12 * self.counter
+        let k = math.min(1.55 * self.halfBar(), 76.0)
+        let mouth = self.mouth(wide, 0.735 * Level.cap, 0.265 * Level.cap)
+        let round = self.pill(wide, 0.0, Level.cap).without(mouth)
+        return [
+            round.move(58.0, 0.0),
+            euroBar(wide, k, 0.5 * Level.cap - 26.0 - k),
+            euroBar(wide, k, 0.5 * Level.cap + 26.0),
+        ].union()
+    }
+
+    function sterling(self): Path {
+        let wide = self.span(2.0, 2.75)
+        let h = self.halfBar()
+        let crown = Level.cap - h
+        let x = self.span(0.5, 0.75)
+        let cx = (x + wide - self.halfStem()) / 2.0
+        let q = self.flush(wide - cx)
+        let y = 3.0 * Logo.unit
+        return [
+            self.line([Vertex(x, h), Vertex(x, crown, cx - x), Vertex(cx + 2.0, crown)]),
+            self.endRight(cx + q, crown, q, cx - 2.0),
+            rect(0.0, 0.0, wide, 2.0 * h),
+            rect(0.0, y - h, self.span(1.0, 2.25), y + h),
+        ].union()
+    }
+
+    function yen(self): Path {
+        let letter = self.capitals().y()
+        let x = letter.bounds().centre().x
+        let k = math.min(1.5 * self.halfBar(), 78.0)
+        let y = 0.40 * Level.cap - 30.0
+        let upper = rect(x - 188.0, y - k, x + 188.0, y)
+        let lower = rect(x - 188.0, y - k - 50.0 - k, x + 188.0, y - k - 50.0)
+        return [letter, upper, lower].union()
+    }
+
+    function cent(self): Path {
+        let letter = self.lowercase().c()
+        let x = letter.bounds().centre().x
+        let t = self.halfStem() * 0.92
+        let above = rect(x - t, Level.x - 40.0, x + t, Level.x + 96.0)
+        let below = rect(x - t, -96.0, x + t, 40.0)
+        return [letter, above, below].union()
+    }
+
+    private function capitals(self): Capitals {
+        return Capitals(stem: self.stem, contrast: self.contrast, counter: self.counter)
+    }
+
+    private function lowercase(self): Lowercase {
+        return Lowercase(stem: self.stem, contrast: self.contrast, counter: self.counter)
+    }
+}

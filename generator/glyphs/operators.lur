@@ -1,0 +1,88 @@
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Vertex, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Punctuation } from "./punctuation"
+
+// The operators are a little lighter than the letters.
+let mathStroke = 0.90
+
+export class Operators(): Pen {
+    function mathWidth(self): float { return 430.0 + self.stem * 0.5 }
+
+    function mathBar(self, y: float): Path {
+        let half = self.flat(mathStroke).stem / 2.0
+        return rect(0.0, y - half, self.mathWidth(), y + half)
+    }
+
+    function plus(self): Path {
+        let cx = self.mathWidth() / 2.0
+        let half = self.flat(mathStroke).stem / 2.0
+        let upright = rect(cx - half, Level.math - cx, cx + half, Level.math + cx)
+        return [self.mathBar(Level.math), upright].union()
+    }
+
+    function equal(self): Path {
+        let g = 62.0 + self.stem * 0.52
+        return [self.mathBar(Level.math + g), self.mathBar(Level.math - g)].union()
+    }
+
+    function times(self): Path {
+        let cx = self.mathWidth() * 0.86 / 2.0
+        let pen = self.flat(mathStroke)
+        let k = cx - pen.stem * 0.35
+        let y = Level.math
+        let rising = pen.line([Vertex(cx - k, y - k), Vertex(cx + k, y + k)])
+        let falling = pen.line([Vertex(cx - k, y + k), Vertex(cx + k, y - k)])
+        return [rising, falling].union()
+    }
+
+    function divide(self): Path {
+        let text = self.punctuation()
+        let x = self.mathWidth() / 2.0 - text.dotWidth() / 2.0
+        let half = (text.dotHeight() + Logo.slope * text.dotWidth()) / 2.0
+        let gap = 0.225 * 720.0 + self.stem * 0.35
+        let above = text.dotAt(Level.math + gap - half).move(x, 0.0)
+        let below = text.dotAt(Level.math - gap - half).move(x, 0.0)
+        return [self.mathBar(Level.math), above, below].union()
+    }
+
+    function less(self): Path {
+        let wide = self.mathWidth()
+        let arms = [
+            Vertex(wide + 80.0, Level.math + 262.0),
+            Vertex(0.0, Level.math),
+            Vertex(wide + 80.0, Level.math - 262.0),
+        ]
+        return self.flat(mathStroke).line(arms).within(rect(-200.0, -200.0, wide, 900.0))
+    }
+
+    function wave(self): Path {
+        let wide = self.mathWidth()
+        let y = Level.math
+        let k = 238.0 / (0.27 * wide + 40.0)
+        let centre = [
+            Vertex(-240.0, y - 120.0 - 200.0 * k),
+            Vertex(wide * 0.27, y + 118.0, 96.0),
+            Vertex(wide * 0.73, y - 118.0, 96.0),
+            Vertex(wide + 240.0, y + 120.0 + 200.0 * k),
+        ]
+        return self.flat(mathStroke).line(centre).within(rect(4.0, -300.0, wide - 4.0, 1100.0))
+    }
+
+    function caret(self): Path {
+        let wide = 380.0 + self.stem * 0.4
+        let foot = 0.42 * Level.cap - 90.0
+        let arms = [
+            Vertex(-60.0, foot),
+            Vertex(wide / 2.0, Level.cap + 10.0),
+            Vertex(wide + 60.0, foot),
+        ]
+        return self.flat(0.88).line(arms).within(rect(-200.0, 0.52 * Level.cap, wide + 200.0, Level.cap))
+    }
+
+    private function punctuation(self): Punctuation {
+        return Punctuation(stem: self.stem, contrast: self.contrast, counter: self.counter)
+    }
+}

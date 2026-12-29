@@ -11,18 +11,18 @@ import { Alphabet, Sign, put } from "./sign"
 export class Figures(): Pen, Alphabet {
     function list(self, b: Bearings) {
         let advance = float(roundEven(self.widthN() + 2.0 * b.round * 1.06))
-        figure("zero", self.zero(), advance, 0.0, "0")
+        self.zero().figure("zero", "0", advance, 0.0)
         // The flag of the 1 makes it look too far right.
-        figure("one", self.one(), advance, -0.10 * self.stem - 6.0, "1")
-        figure("two", self.two(), advance, 0.0, "2")
-        figure("three", self.three(), advance, 0.0, "3")
-        figure("four", self.four(), advance, 0.0, "4")
-        figure("five", self.five(), advance, 0.0, "5")
-        figure("six", self.six(), advance, 0.0, "6")
-        figure("seven", self.seven(), advance, 0.0, "7")
-        figure("eight", self.eight(), advance, 0.0, "8")
-        figure("nine", self.nine(), advance, 0.0, "9")
-        figure("zero.alt", self.otherZero(), advance, 0.0, "")
+        self.one().figure("one", "1", advance, -0.10 * self.stem - 6.0)
+        self.two().figure("two", "2", advance, 0.0)
+        self.three().figure("three", "3", advance, 0.0)
+        self.four().figure("four", "4", advance, 0.0)
+        self.five().figure("five", "5", advance, 0.0)
+        self.six().figure("six", "6", advance, 0.0)
+        self.seven().figure("seven", "7", advance, 0.0)
+        self.eight().figure("eight", "8", advance, 0.0)
+        self.nine().figure("nine", "9", advance, 0.0)
+        self.otherZero().figure("zero.alt", "", advance, 0.0)
     }
 
     // The zero the font offers beside its own.
@@ -141,8 +141,8 @@ export class SlashedFigures(): Figures {
     function otherZero(self): Path { return super.zero() }
 }
 
-function figure(name: string, path: Path, advance: float, nudge: float, chars: string) {
-    let white = advance - path.bounds().width()
+function figure(drawing: Path, name: string, chars: string, advance: float, nudge: float) {
+    let white = advance - drawing.bounds().width()
     let left = white / 2.0 + nudge
-    put(name, path, left, white - left, chars)
+    drawing.put(name, chars, left, white - left)
 }

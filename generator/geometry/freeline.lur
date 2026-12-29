@@ -45,42 +45,57 @@ function flip(contour: Contour): Contour {
 }
 
 // The centre line of a stroke, side after side.
-export class FreeLine(): Tracer {
+export class FreeLine(tracer: Tracer) {
+    function lineTo(self, d: Vec2): FreeLine {
+        self.tracer.lineTo(d)
+        return self
+    }
+
+    function curveTo(self, b: Vec2, c: Vec2, d: Vec2): FreeLine {
+        self.tracer.curveTo(b, c, d)
+        return self
+    }
+
     // Quarter of an ellipse to b, leaving upright or level.
-    function quarterUp(self, b: Vec2) {
-        let a = self.at
-        self.curveTo(Vec2(a.x, a.y + handle * (b.y - a.y)), Vec2(b.x - handle * (b.x - a.x), b.y), b)
+    function quarterUp(self, b: Vec2): FreeLine {
+        let a = self.tracer.at
+        return self.curveTo(Vec2(a.x, a.y + handle * (b.y - a.y)), Vec2(b.x - handle * (b.x - a.x), b.y), b)
     }
 
-    function quarterAcross(self, b: Vec2) {
-        let a = self.at
-        self.curveTo(Vec2(a.x + handle * (b.x - a.x), a.y), Vec2(b.x, b.y - handle * (b.y - a.y)), b)
+    function quarterAcross(self, b: Vec2): FreeLine {
+        let a = self.tracer.at
+        return self.curveTo(Vec2(a.x + handle * (b.x - a.x), a.y), Vec2(b.x, b.y - handle * (b.y - a.y)), b)
     }
 
-    // One flank of the stroke: mitred outside a corner, up to four times its half width, through the centre inside.
+    // One flank of the stroke: mitred outside a corner, up to four times its half width, through the centre
+    // inside.
     private function flank(self, h: float): Contour {
-        let tracer = Tracer(self.sides[0].offsetAt(0.0, h))
-        for i, s in self.sides.indexed() {
+        let tracer = Tracer(self.tracer.sides[0].offsetAt(0.0, h))
+        for i, s in self.tracer.sides.indexed() {
             let part = s.offset(h)
-            if i > 0 && (part[0].a - tracer.at).length() > 0.000001 {
-                let u = self.sides[i - 1].speed(1.0)
-                let v = s.speed(0.0)
-                let before = u / u.length()
-                let after = v / v.length()
-                let meet = before.dot(after)
-                if (before.x * after.y - before.y * after.x) * h > 0.0 {
-                    tracer.lineTo(s.a)
-                } else if (1.0 + meet) / 2.0 >= 0.0625 {
-                    tracer.lineTo(s.a + leftOf(before + after) * h / (1.0 + meet))
-                }
-            }
+            if i > 0 && (part[0].a - tracer.at).length() > 0.000001 { self.join(tracer, i, part[0].a, h) }
             tracer.follow(part)
         }
         return tracer.sides
     }
 
+    // The corner between the side i and the one before it, up to where the flank of the side i starts.
+    private function join(self, tracer: Tracer, i: int, start: Vec2, h: float) {
+        let u = self.tracer.sides[i - 1].speed(1.0)
+        let v = self.tracer.sides[i].speed(0.0)
+        let before = u / u.length()
+        let after = v / v.length()
+        let meet = before.dot(after)
+        if (before.x * after.y - before.y * after.x) * h > 0.0 {
+            tracer.lineTo(start)
+        } else if (1.0 + meet) / 2.0 >= 0.0625 {
+            tracer.lineTo(start + leftOf(before + after) * h / (1.0 + meet))
+        }
+    }
+
     function stroke(self, w: float, contrast: float): Path {
-        let tall = FreeLine(at: self.at, sides: Path([self.sides]).scale(1.0, 1.0 / contrast).contours[0])
+        let sides = Path([self.tracer.sides]).scale(1.0, 1.0 / contrast).contours[0]
+        let tall = FreeLine(Tracer(at: self.tracer.at, sides: sides))
         let left = tall.flank(w / 2.0)
         let outline = Tracer(left[0].a)
         outline.follow(left)

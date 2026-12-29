@@ -10,7 +10,17 @@ import { Extent, Outline, Point, outline } from "../truetype/outline"
 // The path is clean, without overlap and its outer contours clockwise: what comes from an operation is, a bare polygon or a
 // mirrored path needs `clean`.
 // `chars` holds every character the sign stands for; `base` is the letter an accented one kerns like.
-export class Sign(@id name: string, path: Path, outline: Outline, left: float, right: float, advance: int, chars: string, base?: Sign.id, number: int = Sign.count()) {
+export class Sign(
+    @id name: string,
+    path: Path,
+    outline: Outline,
+    left: float,
+    right: float,
+    advance: int,
+    chars: string,
+    base?: Sign.id,
+    number: int = Sign.count(),
+) {
     // False for a space and the missing sign.
     function isDrawn(self): bool { return self.path.contours.length() > 0 }
 
@@ -23,12 +33,12 @@ export class Alphabet {
     function list(self, b: Bearings)
 }
 
-export function put(name: string, path: Path, left: float, right: float, chars: string): Sign {
-    let placed = path.move(left - path.bounds().x0, 0.0)
+export function put(drawing: Path, name: string, chars: string, left: float, right: float): Sign {
+    let placed = drawing.move(left - drawing.bounds().x0, 0.0)
     let sign = new Sign(name, placed, placed.outline(), left, right, 0, chars)
     sign.advance = roundEven(sign.exactAdvance())
     return sign
 }
 
 // A letter is named by itself.
-export function letter(char: string, path: Path, left: float, right: float) { put(char, path, left, right, char) }
+export function letter(drawing: Path, char: string, left: float, right: float) { drawing.put(char, char, left, right) }
