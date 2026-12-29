@@ -143,6 +143,13 @@ jobs.push(() =>
       const n = await tiles.count();
       expect(n >= least && n <= most, `searching ${query} finds ${n} signs`);
     }
+    for (const [query, want] of [["&#233;", "é"], ["\\u00e9", "é"], ["été", "té"], ["  zéro ", "0"]] as const) {
+      await box.fill(query);
+      const got = (await tiles.allTextContents()).join("");
+      expect(got === want, `searching ${query} finds ${got} instead of ${want}`);
+    }
+    await box.fill("thé ж");
+    expect(await page.getByText("Absents de la police : ж").isVisible(), "a sign the font lacks is not named");
     await box.fill("ж");
     expect(await page.getByText("Aucun signe ne correspond").isVisible(), "an empty search says nothing");
     await page.getByRole("button", { name: "Tout afficher" }).click();
@@ -179,6 +186,7 @@ for (const [name, browser] of Object.entries(browsers))
         expect((await button.getAttribute("data-status")) === "done", `${name}: the button does not say it is done`);
         expect((await button.boundingBox())?.width === width, `${name}: the button changes width`);
         expect(download.suggestedFilename() === "Ete2027.zip", `${name}: the archive is called ${download.suggestedFilename()}`);
+        expect(await page.locator(".next pre").textContent().then((t) => ['font-family: "Été 2027"', 'url("Ete2027-Bold.woff2")'].every((x) => t?.includes(x))), `${name}: the end does not say how to use the variant`);
         const bytes = [...(await Bun.file(await download.path()).bytes())];
         const fonts = await page.evaluate(async (all) => {
           const file = Uint8Array.from(all);
@@ -245,8 +253,10 @@ jobs.push(() =>
   visit(
     "",
     async (page) => {
-      const moving = await page.evaluate(() => document.getAnimations().length);
+      const moving = await page.evaluate(() => document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline).length);
       expect(moving === 0, `${moving} animations with reduced motion`);
+      const veiled = await page.evaluate(() => [...document.querySelectorAll(".ink, [data-split-text-unit], [data-wipe-reveal]")].filter((e) => getComputedStyle(e).opacity !== "1" || !["none", ""].includes(getComputedStyle(e).maskImage)).length);
+      expect(veiled === 0, `${veiled} contents wait for the scroll with reduced motion`);
     },
     { reducedMotion: "reduce", settle: 300 },
   ),
@@ -304,6 +314,198 @@ for (const [path, want] of [["", "normal"], ["composer/", "normal"], ["games/", 
       if (path === "games/") expect((await page.locator(".type").evaluate((e) => getComputedStyle(e).fontFeatureSettings)).startsWith('"ss01"'), "the text to try on games starts with the other a");
     }),
   );
+
+/* The laws of the design system that can be measured. */
+
+jobs.push(() =>
+  visit("", async (page) => {
+    for (const [link, title] of [["Essayer", "Essayez-la"], ["Alphabet", "caractères"], ["Télécharger", "Cinq graisses"]] as const) {
+      await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: link, exact: true }).click();
+      await page.waitForTimeout(1300);
+      const here = await page.locator(".bar [aria-current]").textContent();
+      expect(here === link, `you are here says ${here} on ${link}`);
+      const under = await page.evaluate(() => document.querySelector(".bar")?.getBoundingClientRect().bottom ?? 0);
+      const top = (await page.getByRole("heading", { name: title }).boundingBox())?.y ?? 0;
+      expect(top >= under && top < 400, `${link} lands with its title at ${Math.round(top)} px, the bar ends at ${Math.round(under)}`);
+      const shard = await page.evaluate(() => Math.round((document.querySelector(".bar [data-part~='tabs:indicator']")?.getBoundingClientRect().x ?? 0) - (document.querySelector(".bar [aria-current]")?.getBoundingClientRect().x ?? 0)));
+      expect(shard >= 0 && shard <= 12, `the shard stands ${shard} px from ${link}`);
+      await shot(page, `here-${link}`);
+    }
+  }),
+);
+
+for (const width of [390, 1440])
+  jobs.push(() =>
+    visit(
+      "",
+      async (page) => {
+        await page.getByRole("button", { name: /Filtres/ }).click();
+        await press(page, "Signes");
+        await press(page, "Accents");
+        await page.keyboard.press("Escape");
+        const last = page.locator(".tiles label").last();
+        await last.scrollIntoViewIfNeeded();
+        await last.click();
+        await page.waitForTimeout(700);
+        const big = await page.locator(".big").evaluate((e) => ({ text: e.textContent, top: e.getBoundingClientRect().top, bottom: e.getBoundingClientRect().bottom }));
+        expect(big.text === (await last.textContent()), `${width}: the big sign is ${big.text}`);
+        expect(big.top >= 0 && big.bottom <= 900, `${width}: the chosen sign is off the screen, from ${Math.round(big.top)} to ${Math.round(big.bottom)}`);
+        await shot(page, `chosen-${width}`);
+      },
+      { width },
+    ),
+  );
+
+for (const [path, width] of [["", 390], ["", 1440], ["composer/", 1440]] as const)
+  jobs.push(() =>
+    visit(
+      path,
+      async (page) => {
+        const height = await page.evaluate(() => document.documentElement.scrollHeight);
+        for (let y = 0; y < height; y += 300) {
+          await page.evaluate((to) => window.scrollTo({ top: to, behavior: "instant" }), y);
+          const lights = await page.locator("[data-variant='filled']").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().bottom > 0 && e.getBoundingClientRect().top < innerHeight).length);
+          expect(lights <= 1, `/${path} ${width}: ${lights} main actions on the screen at ${y} px`);
+        }
+      },
+      { width, settle: 300 },
+    ),
+  );
+
+jobs.push(() =>
+  visit("", async (page) => {
+    const slow = await page.evaluate(() => {
+      const ms = (list: string) => list.split(",").map((t) => Number.parseFloat(t) * (t.includes("ms") ? 1 : 1000));
+      return [...document.querySelectorAll(".page *")]
+        .filter((e) => !e.closest(".mark") && Math.max(...ms(getComputedStyle(e).transitionDuration), ...document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline && (a.effect as KeyframeEffect).target === e).map((a) => Number(a.effect?.getComputedTiming().duration))) > 700)
+        .map((e) => `${e.tagName}.${e.className}`);
+    });
+    for (const s of new Set(slow)) fault(`slower than 700 ms: ${s}`);
+    for (const target of [".tiles label", ".rules label", ".weights label", ".actions a"]) {
+      const one = page.locator(target).first();
+      await one.scrollIntoViewIfNeeded();
+      await one.hover();
+      await page.mouse.down();
+      await page.waitForTimeout(130);
+      const scale = await one.evaluate((e) => getComputedStyle(e).scale);
+      expect(Math.abs(Number(scale) - 0.97) < 0.004, `pressing ${target} for 130 ms shows ${scale}`);
+      await page.mouse.move(2, 400);
+      await page.mouse.up();
+    }
+  }),
+);
+
+jobs.push(() =>
+  visit("", async (page) => {
+    const gaps = await page.evaluate(() => {
+      const box = (q: string, i = 0) => (document.querySelectorAll(q)[i] as Element).getBoundingClientRect();
+      return [
+        ["title to its content", box("#construction .build").top - box("#construction .head").bottom, "section to section", box("#alphabet .head").top - box("#construction .build").bottom],
+        ["rule title to its text", box(".rules label span span").top - box(".rules strong").bottom, "rule to rule", box(".rules strong", 1).top - box(".rules label > span > span").bottom],
+        ["search to filters", box(".filter").left - box(".lookup").right, "sign to signs", box(".glyphs > div", 1).left - box(".inspect").right],
+      ] as const;
+    });
+    for (const [inner, a, outer, b] of gaps) expect(a < b, `${inner} is ${Math.round(a)} px, ${outer} is ${Math.round(b)} px`);
+  }),
+);
+
+jobs.push(() =>
+  visit("", async (page) => {
+    const covered = await page.evaluate(async () => {
+      const found: string[] = [];
+      for (const e of document.querySelectorAll<HTMLElement>("main :is(a, button, textarea, input, [role='slider'])")) {
+        if (!e.checkVisibility()) continue;
+        e.focus();
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const box = (e.closest("label") ?? e).getBoundingClientRect();
+        const bar = document.querySelector(".bar")?.getBoundingClientRect().bottom ?? 0;
+        if (scrollY > 130 && box.bottom <= bar) found.push(e.textContent || e.tagName);
+      }
+      return found;
+    });
+    for (const c of covered) fault(`the bar covers the focused ${c}`);
+    await page.locator(".tiles input").nth(3).focus();
+    await page.keyboard.press("ArrowDown");
+    const move = await page.evaluate(() => {
+      const all = [...document.querySelectorAll(".tiles label")];
+      const from = all[3]?.getBoundingClientRect();
+      const to = document.activeElement?.closest("label")?.getBoundingClientRect();
+      return { column: from?.x === to?.x, row: (to?.y ?? 0) > (from?.y ?? 0), chosen: document.querySelector(".tiles [data-state='checked']") === document.activeElement?.closest("label") };
+    });
+    expect(move.column && move.row && move.chosen, `arrow down in the signs: ${JSON.stringify(move)}`);
+    await page.locator("body").click({ position: { x: 5, y: 300 } });
+    await page.keyboard.press("/");
+    expect(await page.getByRole("searchbox").evaluate((e) => e === document.activeElement), "/ does not reach the search");
+  }),
+);
+
+jobs.push(() =>
+  visit("", async (page) => {
+    await page.evaluate(() => {
+      const pad = { id: "check", index: 0, connected: true, mapping: "standard", axes: [0, 0, 0, 0], timestamp: 0, buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+      Object.assign(window, { pad });
+      navigator.getGamepads = () => [pad as unknown as Gamepad, null, null, null];
+      window.dispatchEvent(Object.assign(new Event("gamepadconnected"), { gamepad: pad }));
+    });
+    const push = async (button: number) => {
+      for (const pressed of [true, false]) {
+        await page.evaluate(
+          ([b, down]) => {
+            const { pad } = window as unknown as { pad: { timestamp: number; buttons: object[] } };
+            pad.buttons[b as number] = { pressed: down, touched: down, value: down ? 1 : 0 };
+            pad.timestamp = performance.now();
+          },
+          [button, pressed] as const,
+        );
+        await page.waitForTimeout(90);
+      }
+    };
+    const DOWN = 13;
+    const A = 0;
+    const path: string[] = [];
+    const at = () => page.evaluate(() => (document.activeElement?.closest("label") ?? document.activeElement)?.textContent?.trim().slice(0, 14) || document.activeElement?.getAttribute("aria-label") || document.activeElement?.tagName || "");
+    const arrived = () => page.evaluate(() => document.activeElement?.closest("footer") !== null);
+    for (let i = 0; i < 40 && !(await arrived()); i++) {
+      await push(DOWN);
+      path.push(await at());
+    }
+    console.log("gamepad, down:", path.join(" > "));
+    expect(await arrived(), `the gamepad stops at ${path.at(-1)} on its way down`);
+    const ring = await page.evaluate(() => [document.activeElement, document.activeElement?.closest("label")].some((e) => e && getComputedStyle(e).outlineStyle === "solid"));
+    expect(ring, "the gamepad's focus wears no ring");
+    await page.locator(".actions a").nth(1).focus();
+    await Promise.all([page.waitForURL("**/composer/"), push(A).catch(() => {})]);
+  }),
+);
+
+jobs.push(() =>
+  visit("", async (page) => {
+    await page.addInitScript(() => addEventListener("pagereveal", (e) => Object.assign(window, { crossed: (e as unknown as { viewTransition: object | null }).viewTransition !== null })));
+    const crossed = () => page.evaluate(() => (window as unknown as { crossed?: boolean }).crossed === true);
+    for (let i = 0; i < 3; i++) {
+      await page.locator(".actions a").nth(1).click();
+      await page.waitForURL("**/composer/");
+      await page.waitForTimeout(700);
+      expect(await crossed(), "no transition towards the variant page");
+      await page.locator(".bar").getByRole("link", { name: "Mira Sans" }).click();
+      await page.waitForURL(site);
+      await page.waitForTimeout(700);
+      expect(await crossed(), "no transition back to the home page");
+    }
+  }),
+);
+
+jobs.push(() =>
+  visit(
+    "",
+    async (page) => {
+      const lost = await page.evaluate(() => [".rules > [data-mira]", "[data-part~='slider:range']", ".tiles label[data-state='checked']", "[data-part~='toggle-group:indicator']"].filter((q) => ["rgba(0, 0, 0, 0)", "rgb(255, 255, 255)"].includes(getComputedStyle(document.querySelector(q) as Element).backgroundColor)));
+      for (const l of lost) fault(`${l} vanishes under a system palette`);
+      await shot(page, "forced-colors", true);
+    },
+    { forcedColors: "active" },
+  ),
+);
 
 const started = performance.now();
 const queue = jobs.values();
