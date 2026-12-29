@@ -1,17 +1,18 @@
 import { roundEven } from "../core/number"
 import { Sign } from "../glyphs/sign"
-import { Kern } from "../truetype/tables"
+import { Kern } from "../truetype/table"
 import { Pair } from "./white"
 
 // Kerning by the numbers of the signs; the first value set for a pair stays.
 class Kerning(count: int, values: HashMap<int, int> = {}) {
-    function set(self, lefts: Array<Sign>, rights: Array<Sign>, value: int) {
+    function set(self, lefts: Array<Sign>, rights: Array<Sign>, value: int): Kerning {
         for a in lefts {
             for b in rights {
                 let key = a.number * self.count + b.number
                 if !self.values.has(key) { self.values[key] = value }
             }
         }
+        return self
     }
 
     function sorted(self): Array<Kern> {
@@ -26,13 +27,16 @@ class Kerning(count: int, values: HashMap<int, int> = {}) {
     }
 }
 
-// What kerns like a letter: its forms, and the accented letters made of it. The class keeps those already gathered.
+// What kerns like a letter: its forms, and the accented letters made of it. The class keeps those already
+// gathered.
 class Kin(@id name: string, forms: Array<Sign>, accented: Array<Sign>)
 
 function kin(name: string): Kin {
     return Kin.get(name) ?? new Kin(
         name,
-        forms: Sign.where(function(s: Sign): bool { return s.name == name || s.name == name .. ".ss01" }),
+        forms: Sign.where(function(s: Sign): bool {
+            return s.name == name || s.name == name .. ".ss01"
+        }),
         accented: Sign.where(function(s: Sign): bool { return s.base == name }),
     )
 }
@@ -47,8 +51,7 @@ export function kerns(pairs: Array<Pair>): Array<Kern> {
         let under = "TVWYFP".contains(a.name) && "aceimnopqrsuvwxyz".contains(b.name)
         let withAccents = under ? roundEven(pair.amount * 0.45) : pair.amount
         for lefts in [a.forms, a.accented] {
-            kerning.set(lefts, b.forms, pair.amount)
-            kerning.set(lefts, b.accented, withAccents)
+            kerning.set(lefts, b.forms, pair.amount).set(lefts, b.accented, withAccents)
         }
     }
     // The accents of the i are wider than it and meet a quote.

@@ -19,7 +19,32 @@ type White(mean: float, least?: float)
 let step = 20
 let lowercase = "abcdefghijklmnopqrstuvwxyz"
 let capitals = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-let punctuation = ["period", "comma", "hyphen", "quoteright", "quoteleft", "colon", "slash", "parenright", "guillemotright", "guillemotleft"]
+let punctuation = [
+    "period",
+    "comma",
+    "hyphen",
+    "quoteright",
+    "quoteleft",
+    "colon",
+    "slash",
+    "parenright",
+    "guillemotright",
+    "guillemotleft",
+]
+
+let openRightLetters = "rvwyxkftzcLTVWYAPFKXRDOQUJ"
+let openRightMarks = ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotleft"]
+let openLeftLetters = "vwyxTVWYAXJjz"
+let openLeftMarks = ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotright"]
+
+let lettersBeforeMark = "rvwyTVWYPFDOQAL"
+let lettersAfterMark = "vwyTVWYAXJ"
+
+let leaningRight = "kvwxyKRVWXY"
+let leaningLeft = "vwxyVWXY"
+
+let tightest = -115.0
+let unnoticed = 7.0
 
 function among(name: string, letters: string): bool { return name.length() == 1 && letters.contains(name) }
 
@@ -41,7 +66,8 @@ function flattened(contour: Contour): Contour {
     return tracer.sides
 }
 
-// The ink of a sign at the levels 0, 20, 40..., nil where there is none. The class keeps those of the weight at work.
+// The ink of a sign at the levels 0, 20, 40..., nil where there is none. The class keeps those of the weight
+// at work.
 class Profile(@id name: string, advance: int, levels: Array<Ink?>) {
     // The white between this sign and the next up to the height `top`; no level counts for more than `most`.
     function white(self, next: Profile, top: float, most: float): White {
@@ -53,23 +79,48 @@ class Profile(@id name: string, advance: int, levels: Array<Ink?>) {
             let right = next.levels[i]
             let after = left == nil ? most : self.advance - left.right
             let before = right == nil ? most : right.left
-            if left != nil && right != nil { least = math.min(least ?? after + before, after + before) }
-            sum += math.min(after + before, most)
+            let between = after + before
+            if left != nil && right != nil { least = (least ?? between).min(between) }
+            sum += between.min(most)
         }
         return White(sum / count, least)
     }
 
     function isMark(self): bool { return punctuation.contains(self.name) }
 
-    // Whether the pair is worth measuring: one of the two at least has a side that opens, and the two can follow each other.
-    function meets(self, next: Profile): bool {
-        let a = self.name
-        let b = next.name
-        let aOpens = among(a, "rvwyxkftzcLTVWYAPFKXRDOQUJ") || ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotleft"].contains(a)
-        let bOpens = among(b, "vwyxTVWYAXJjz") || ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotright"].contains(b)
-        if !aOpens && !bOpens || self.isMark() && next.isMark() || among(a, lowercase) && among(b, capitals) { return false }
-        return !(next.isMark() && !among(a, "rvwyTVWYPFDOQAL")) && !(self.isMark() && !among(b, "vwyTVWYAXJ"))
+    function opensRight(self): bool {
+        return among(self.name, openRightLetters) || openRightMarks.contains(self.name)
     }
+
+    function opensLeft(self): bool {
+        return among(self.name, openLeftLetters) || openLeftMarks.contains(self.name)
+    }
+
+    // Whether the pair is worth measuring: one of the two at least has a side that opens, and the two can
+    // follow each other.
+    function meets(self, next: Profile): bool {
+        if !self.opensRight() && !next.opensLeft() { return false }
+        if self.isMark() && next.isMark() { return false }
+        if among(self.name, lowercase) && among(next.name, capitals) { return false }
+        if next.isMark() && !among(self.name, lettersBeforeMark) { return false }
+        return !self.isMark() || among(next.name, lettersAfterMark)
+    }
+}
+
+function inkAt(sides: Contour, y: float): Ink? {
+    var ink: Ink? = nil
+    for s in sides {
+        if (s.a.y > y) == (s.d.y > y) { continue }
+        let x = s.a.x + (y - s.a.y) / (s.d.y - s.a.y) * (s.d.x - s.a.x)
+        if ink == nil {
+            ink = Ink(x, x)
+        } else if x < ink.left {
+            ink.left = x
+        } else if x > ink.right {
+            ink.right = x
+        }
+    }
+    return ink
 }
 
 function measure(sign: Sign) {
@@ -80,26 +131,54 @@ function measure(sign: Sign) {
     let levels: Array<Ink?> = []
     for i = 0, int(Level.cap) / step {
         // Just over the level, where no side lies.
-        let y = i * step + 0.37
-        var ink: Ink? = nil
-        for s in sides {
-            if (s.a.y > y) == (s.d.y > y) { continue }
-            let x = s.a.x + (y - s.a.y) / (s.d.y - s.a.y) * (s.d.x - s.a.x)
-            if ink == nil {
-                ink = Ink(x, x)
-            } else if x < ink.left {
-                ink.left = x
-            } else if x > ink.right {
-                ink.right = x
-            }
-        }
-        levels.push(ink)
+        levels.push(inkAt(sides, i * step + 0.37))
     }
     new Profile(sign.name, sign.advance, levels)
 }
 
-// The pairs to bring together or apart; nil when a sign they are measured by is missing. The white to reach is the one
-// between two straight letters, two round ones, and one of each.
+// The mean white between two straight letters, two round ones, and one of each.
+function reference(straight: Profile, round: Profile, top: float, most: float): float {
+    let straights = straight.white(straight, top, most).mean
+    let rounds = round.white(round, top, most).mean
+    let mixed = straight.white(round, top, most).mean
+    return (straights + rounds + mixed) / 3.0
+}
+
+function leans(left: Profile, right: Profile): bool {
+    let leftLeans = among(left.name, leaningRight) && !right.isMark()
+    let rightLeans = among(right.name, leaningLeft) && !left.isMark()
+    return leftLeans || rightLeans
+}
+
+class Target(bearing: float, most: float, low: float, tall: float) {
+    function amount(self, left: Profile, right: Profile): float {
+        let isTall = among(right.name, capitals) || among(left.name, capitals) && right.isMark()
+        let white = left.white(right, isTall ? Level.cap : Level.x, self.most)
+        var k = ((isTall ? self.tall : self.low) - white.mean) * (isTall ? 0.80 : 0.95)
+        if k > 0.0 { k = k * 0.35 }
+        let least = white.least
+        if least != nil {
+            let closest = (leans(left, right) ? 1.35 : 0.62) * self.bearing
+            k = k.max(closest - least)
+        }
+        if left.isMark() || right.isMark() { k = k * 0.72 }
+        return k.max(tightest)
+    }
+
+    function pairs(self): Array<Pair> {
+        let out: Array<Pair> = []
+        for left in Profile {
+            for right in Profile {
+                if !left.meets(right) { continue }
+                let k = self.amount(left, right)
+                if k.abs() >= unnoticed { out.push(Pair(left.name, right.name, roundEven(k))) }
+            }
+        }
+        return out
+    }
+}
+
+// The pairs to bring together or apart; nil when a sign they are measured by is missing.
 export function kernPairs(bearing: float): Array<Pair>? {
     for profile in Profile { profile.remove() }
     for name in (lowercase .. capitals).split("") { measure(Sign.get(name)?) }
@@ -107,31 +186,7 @@ export function kernPairs(bearing: float): Array<Pair>? {
 
     // No level counts for more than this.
     let most = 2.0 * bearing * 1.75
-    let wanted = function(straight: Profile, round: Profile, top: float): float {
-        return (straight.white(straight, top, most).mean + round.white(round, top, most).mean + straight.white(round, top, most).mean) / 3.0
-    }
-    let low = wanted(Profile.get("n")?, Profile.get("o")?, Level.x)
-    let tall = wanted(Profile.get("H")?, Profile.get("O")?, Level.cap)
-
-    let out: Array<Pair> = []
-    for left in Profile {
-        for right in Profile {
-            if !left.meets(right) { continue }
-            let a = left.name
-            let b = right.name
-            let isTall = among(b, capitals) || among(a, capitals) && right.isMark()
-            let white = left.white(right, isTall ? Level.cap : Level.x, most)
-            var k = ((isTall ? tall : low) - white.mean) * (isTall ? 0.80 : 0.95)
-            if k > 0.0 { k = k * 0.35 }
-            let least = white.least
-            if least != nil {
-                let diagonal = among(a, "kvwxyKRVWXY") && !right.isMark() || among(b, "vwxyVWXY") && !left.isMark()
-                k = math.max(k, (diagonal ? 1.35 : 0.62) * bearing - least)
-            }
-            if left.isMark() || right.isMark() { k = k * 0.72 }
-            k = math.max(k, -115.0)
-            if k.abs() >= 7.0 { out.push(Pair(a, b, roundEven(k))) }
-        }
-    }
-    return out
+    let low = reference(Profile.get("n")?, Profile.get("o")?, Level.x, most)
+    let tall = reference(Profile.get("H")?, Profile.get("O")?, Level.cap, most)
+    return Target(bearing, most, low, tall).pairs()
 }

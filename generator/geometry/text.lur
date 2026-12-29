@@ -3,15 +3,19 @@ import * as fs from "std:fs"
 import { Path } from "./path"
 import { Box, Side, Tracer } from "./side"
 
+function written(v: Vec2): string { return v.x .. " " .. v.y }
+
+function number(word: string): float { return word.toFloat() ?? 0.0 }
+
 export function lines(p: Path): Array<string> {
     let out: Array<string> = []
     for contour in p.contours {
         let start = contour[0].a
-        out.push("M " .. start.x .. " " .. start.y)
+        out.push("M " .. written(start))
         for s in contour {
             out.push(match s {
-                Line => "L " .. s.d.x .. " " .. s.d.y,
-                Curve => "C " .. s.b.x .. " " .. s.b.y .. " " .. s.c.x .. " " .. s.c.y .. " " .. s.d.x .. " " .. s.d.y,
+                Line => "L " .. written(s.d),
+                Curve => "C " .. written(s.b) .. " " .. written(s.c) .. " " .. written(s.d),
             })
         }
         out.push("Z")
@@ -36,7 +40,7 @@ export class Reader(rows: Array<string>, at: int = 0) {
         while true {
             let words = self.row().split(" ")
             let v: Array<Vec2> = []
-            for i = 1, words.length() - 2, 2 { v.push(Vec2(words[i].toFloat() ?? 0.0, words[i + 1].toFloat() ?? 0.0)) }
+            for i = 1, words.length() - 2, 2 { v.push(Vec2(number(words[i]), number(words[i + 1]))) }
             match words[0] {
                 "M" => {
                     tracer = Tracer(v[0])

@@ -1,0 +1,84 @@
+import * as math from "std:math"
+import { last } from "../core/list"
+import { Pen } from "../design/pen"
+import { Bearings, Weight } from "../design/weight"
+import { Vertex } from "../geometry/line"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Sign } from "../glyphs/sign"
+import { Extent, Outline, Point } from "./outline"
+import { Face, Kern, Table } from "./table"
+import { Writer } from "./writer"
+
+export class Glyf(offsets: Array<int> = [0]): Table {
+    function name(self): string { return "glyf" }
+
+    function write(self, out: Writer) {
+        for sign in Sign {
+            let box = sign.outline.extent()
+            if box != nil {
+                out.words([sign.outline.contours.length(), box.x0, box.y0, box.x1, box.y1])
+                self.points(sign.outline, out)
+                out.pad(2)
+            }
+            self.offsets.push(out.size())
+        }
+    }
+
+    private function points(self, outline: Outline, out: Writer) {
+        let flags: Array<int> = []
+        let xs = Moves(short: 0x02, still: 0x10)
+        let ys = Moves(short: 0x04, still: 0x20)
+        var last = -1
+        for contour in outline.contours {
+            for p in contour { flags.push((p.on ? 0x01 : 0) | xs.to(p.x) | ys.to(p.y)) }
+            last += contour.length()
+            out.u16(last)
+        }
+        out.u16(0)
+        packed(flags, out)
+        out.append(xs.out).append(ys.out)
+    }
+}
+
+function packed(flags: Array<int>, out: Writer) {
+    var i = 0
+    while i < flags.length() {
+        var again = 0
+        while again < 255 && i + again + 1 < flags.length() && flags[i + again + 1] == flags[i] { again++ }
+        if again > 1 {
+            out.u8(flags[i] | 0x08).u8(again)
+        } else {
+            for k in 0..<again + 1 { out.u8(flags[i]) }
+        }
+        i += again + 1
+    }
+}
+
+// The moves from point to point along one axis, and the flags that say how each is written: `short` for one
+// byte, `still` for no move, or for a short one upwards.
+class Moves(short: int, still: int, at: int = 0, out: Writer = Writer()) {
+    function to(self, v: int): int {
+        let d = v - self.at
+        self.at = v
+        if d == 0 { return self.still }
+        if d.abs() > 255 {
+            self.out.u16(d)
+            return 0
+        }
+        self.out.u8(d.abs())
+        return d > 0 ? self.short | self.still : self.short
+    }
+}
+
+export class Loca(glyf: Glyf): Table {
+    function name(self): string { return "loca" }
+
+    function write(self, out: Writer) {
+        for at in self.glyf.offsets {
+            if self.isLong() { out.u32(at) } else { out.u16(at / 2) }
+        }
+    }
+
+    function isLong(self): bool { return self.glyf.offsets.last() >= 0x20000 }
+}

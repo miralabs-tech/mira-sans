@@ -1,0 +1,147 @@
+import { last } from "../core/list"
+import { Pen } from "../design/pen"
+import { Bearings, Weight } from "../design/weight"
+import { Vertex } from "../geometry/line"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Sign } from "../glyphs/sign"
+import { Name } from "./names"
+import { Face, Kern, Table } from "./table"
+import { Writer } from "./writer"
+
+// A feature with its one lookup, and the number of its name when it has one.
+export type Feature(tag: string, lookup: Writer, name?: int)
+
+// GPOS and GSUB: features for every script and language. `kind` is the type of their lookups.
+class Layout(): Table {
+    function kind(self): int
+
+    function features(self, out: Writer): Array<Feature>
+
+    function write(self, out: Writer) {
+        let features = self.features(out)
+        let scripts = scriptList(features.length())
+        let list = featureList(features)
+        let lookups = self.lookupList(features, out)
+        out.u32(0x00010000)
+            .words([10, 10 + scripts.size()])
+            .u16(self.offset(10 + scripts.size() + list.size(), out))
+            .append(scripts)
+            .append(list)
+            .append(lookups)
+    }
+
+    private function lookupList(self, features: Array<Feature>, out: Writer): Writer {
+        let n = features.length()
+        let offsets = Writer().u16(n)
+        let tables = Writer()
+        for f in features {
+            offsets.u16(self.offset(2 + 2 * n + tables.size(), out))
+            tables.words([self.kind(), 0, 1, 8]).append(f.lookup)
+        }
+        return offsets.append(tables)
+    }
+
+    function offset(self, v: int, out: Writer): int {
+        if v > 0xFFFF { out.fail(self.name() .. ": an offset does not fit in 16 bits") }
+        return v
+    }
+}
+
+function scriptList(features: int): Writer {
+    let script = Writer().words([4, 0, 0, 0xFFFF, features])
+    for i in 0..<features { script.u16(i) }
+    return Writer()
+        .u16(2)
+        .tag("DFLT")
+        .u16(14)
+        .tag("latn")
+        .u16(14 + script.size())
+        .append(script)
+        .append(script)
+}
+
+function featureList(features: Array<Feature>): Writer {
+    let n = features.length()
+    let records = Writer().u16(n)
+    let bodies = Writer()
+    for i, f in features.indexed() {
+        records.tag(f.tag).u16(2 + 6 * n + bodies.size())
+        let name = f.name
+        if name == nil {
+            bodies.words([0, 1, i])
+        } else {
+            bodies.words([6, 1, i, 0, name])
+        }
+    }
+    return records.append(bodies)
+}
+
+function coverage(glyphs: Array<int>): Writer { return Writer().words([1, glyphs.length()]).words(glyphs) }
+
+export class Gpos(): Layout {
+    function name(self): string { return "GPOS" }
+
+    function kind(self): int { return 2 }
+
+    function features(self, out: Writer): Array<Feature> { return [Feature("kern", self.pairs(out))] }
+
+    private function pairs(self, out: Writer): Writer {
+        let kerns = self.face.kerns
+        let lefts: Array<int> = []
+        let sets: Array<Writer> = []
+        for i, k in kerns.indexed() {
+            if i == 0 || k.left != kerns[i - 1].left {
+                lefts.push(k.left)
+                sets.push(Writer())
+            }
+            sets.last().words([k.right, k.value])
+        }
+        return self.pairTable(coverage(lefts), sets, out)
+    }
+
+    private function pairTable(self, covered: Writer, sets: Array<Writer>, out: Writer): Writer {
+        let head = 10 + 2 * sets.length()
+        let table = Writer().words([1, head, 4, 0, sets.length()])
+        // Identical sets are written once: accented letters repeat the one of their base.
+        let written: HashMap<string, int> = {}
+        let bodies = Writer()
+        for set in sets {
+            let key = set.data.toHex()
+            let at = written.get(key) ?? head + covered.size() + bodies.size()
+            if !written.has(key) {
+                written[key] = at
+                bodies.u16(set.size() / 4).append(set)
+            }
+            table.u16(self.offset(at, out))
+        }
+        return table.append(covered).append(bodies)
+    }
+}
+
+export class Gsub(): Layout {
+    function name(self): string { return "GSUB" }
+
+    function kind(self): int { return 1 }
+
+    function features(self, out: Writer): Array<Feature> {
+        return [Feature("ss01", singles(".ss01"), Name.firstOwn), Feature("zero", singles(".alt"))]
+    }
+}
+
+// From each sign to its other form, whose name ends in `ending`.
+function singles(ending: string): Writer {
+    let before: Array<int> = []
+    let after: Array<int> = []
+    for sign in Sign {
+        let other = Sign.get(sign.name .. ending)
+        if other != nil {
+            before.push(sign.number)
+            after.push(other.number)
+        }
+    }
+    return Writer()
+        .words([2, 6 + 2 * after.length(), after.length()])
+        .words(after)
+        .append(coverage(before))
+}

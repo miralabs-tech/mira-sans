@@ -1,0 +1,96 @@
+import { Pen } from "../design/pen"
+import { Bearings, Weight } from "../design/weight"
+import { Vertex } from "../geometry/line"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Sign } from "../glyphs/sign"
+import { macNames } from "./data"
+import { Face, Kern, Table, lineWidth } from "./table"
+import { Writer } from "./writer"
+
+type Label(id: int, text: string)
+
+export class Name(): Table {
+    // The number of the first name a font defines for itself.
+    let firstOwn = 256
+
+    function name(self): string { return "name" }
+
+    function write(self, out: Writer) {
+        let labels = labelsOf(self.face)
+        let count = 2 * labels.length() + 1
+        let records = Writer()
+        let strings = Writer()
+        for label in labels {
+            let isPlain = label.text.byteLen() == label.text.length()
+            if !isPlain { out.fail("name: only plain letters in " .. label.text) }
+            records.words([1, 0, 0, label.id, label.text.length(), strings.size()])
+            strings.tag(label.text)
+        }
+        labels.push(Label(Name.firstOwn, self.face.otherA))
+        for label in labels {
+            records.words([3, 1, 0x409, label.id, 2 * label.text.length(), strings.size()])
+            strings.words(label.text.codes())
+        }
+        out.words([0, count, 6 + 12 * count]).append(records).append(strings)
+    }
+}
+
+function labelsOf(face: Face): Array<Label> {
+    let family = face.family
+    let style = face.weight.name
+    let full = family .. " " .. style
+    // Old programs know four styles in a family: any other is a family of its own.
+    let plain = style == "Regular" || style == "Bold"
+    let copyright = "Copyright 2026 The Mira Sans Project Authors "
+        .. "(https://github.com/miralabs-tech/mira-sans)"
+    let license = "This Font Software is licensed under the SIL Open Font License, Version 1.1. "
+        .. "This license is available with a FAQ at: https://openfontlicense.org"
+    return [
+        Label(0, copyright),
+        Label(1, plain ? family : full),
+        Label(2, plain ? style : "Regular"),
+        Label(3, "0.100;" .. full),
+        Label(4, full),
+        Label(5, "Version 0.100"),
+        Label(6, family.split(" ").join("") .. "-" .. style),
+        Label(8, "miralabs-tech"),
+        Label(11, "https://www.miralabs.tech"),
+        Label(13, license),
+        Label(14, "https://openfontlicense.org"),
+        Label(16, family),
+        Label(17, style),
+    ]
+}
+
+export class Post(): Table {
+    function name(self): string { return "post" }
+
+    function write(self, out: Writer) {
+        out.u32(0x00020000)
+            .u32(0)
+            .words([-110, self.face.lineWidth()])
+        for i in 0..<5 { out.u32(0) }
+        out.u16(Sign.count())
+        self.signNames(out)
+    }
+
+    private function signNames(self, out: Writer) {
+        let standard: HashMap<string, int> = {}
+        for i, name in macNames().indexed() { standard[name] = i }
+        let afterMac = 258
+        let own = Writer()
+        var added = 0
+        for sign in Sign {
+            let known = standard.get(sign.name)
+            if known != nil {
+                out.u16(known)
+            } else {
+                out.u16(afterMac + added)
+                added++
+                own.u8(sign.name.byteLen()).tag(sign.name)
+            }
+        }
+        out.append(own)
+    }
+}

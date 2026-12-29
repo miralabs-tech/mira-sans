@@ -24,10 +24,10 @@ export class Outline(contours: Array<Array<Point>> = []) {
         let box = Extent(first.x, first.y, first.x, first.y)
         for contour in self.contours {
             for p in contour {
-                box.x0 = math.min(box.x0, p.x)
-                box.y0 = math.min(box.y0, p.y)
-                box.x1 = math.max(box.x1, p.x)
-                box.y1 = math.max(box.y1, p.y)
+                box.x0 = box.x0.min(p.x)
+                box.y0 = box.y0.min(p.y)
+                box.x1 = box.x1.max(p.x)
+                box.y1 = box.y1.max(p.y)
             }
         }
         return box
@@ -52,13 +52,18 @@ export function control(s: Side): Vec2? {
 
 // Whether the point between two quadratics is the middle of their controls.
 export function implied(on: Vec2, before: Vec2, after: Vec2): bool {
-    return (on.x - (before.x + after.x) * 0.5).abs() < 0.000002 && (on.y - (before.y + after.y) * 0.5).abs() < 0.000002
+    let middleX = (before.x + after.x) * 0.5
+    let middleY = (before.y + after.y) * 0.5
+    return (on.x - middleX).abs() < 0.000002 && (on.y - middleY).abs() < 0.000002
 }
 
 function halves(s: Side.Curve): Array<Side.Curve> {
     let mid = (s.a + (s.b + s.c) * 3.0 + s.d) * 0.125
     let slope = (s.d + s.c - s.b - s.a) * 0.125
-    return [Curve((s.a + s.b) * 0.5, mid - slope, a: s.a, d: mid), Curve(mid + slope, (s.c + s.d) * 0.5, a: mid, d: s.d)]
+    return [
+        Curve((s.a + s.b) * 0.5, mid - slope, a: s.a, d: mid),
+        Curve(mid + slope, (s.c + s.d) * 0.5, a: mid, d: s.d),
+    ]
 }
 
 function thirds(s: Side.Curve): Array<Side.Curve> {
@@ -106,7 +111,8 @@ function fits(s: Side.Curve, depth: int): bool {
     if s.c.length() <= tolerance && s.b.length() <= tolerance { return true }
     let cut = s.halves()
     if !(cut[0].d.length() <= tolerance) { return false }
-    return depth == 64 || cut[0].fits(depth + 1) && cut[1].fits(depth + 1)
+    if depth == 64 { return true }
+    return cut[0].fits(depth + 1) && cut[1].fits(depth + 1)
 }
 
 function dot(a: Vec2, b: Vec2): float {
@@ -120,7 +126,8 @@ function whole(s: Side.Curve): Vec2? {
     let into = s.d - s.c
     let normal = Vec2(s.a.y - s.b.y, s.b.x - s.a.x)
     let den = dot(normal, into)
-    if den == 0.0 && (s.b != s.c || s.a != s.b && s.c != s.d) { return nil }
+    let handlesDiffer = s.b != s.c || s.a != s.b && s.c != s.d
+    if den == 0.0 && handlesDiffer { return nil }
     let q = den == 0.0 ? s.b : s.c + into * (dot(normal, s.a - s.c) / den)
     let b = s.a + (q - s.a) * (2.0 / 3.0)
     let c = s.d + (q - s.d) * (2.0 / 3.0)
@@ -158,20 +165,29 @@ function rounded(v: float): int { return int((v + 0.5 + 0.000001).floor()) }
 
 function point(v: Vec2, on: bool): Point { return Point(rounded(v.x), rounded(v.y), on) }
 
+function rightmost(contour: Contour): int {
+    var first = 0
+    for i, s in contour.indexed() {
+        let a = point(s.a, true)
+        let b = point(contour[first].a, true)
+        let isFurther = a.x > b.x || a.x == b.x && a.y > b.y
+        if isFurther { first = i }
+    }
+    return first
+}
+
+function startingAt(contour: Contour, first: int): Contour {
+    let out: Contour = []
+    for i in 0..<contour.length() { out.push(contour[(first + i) % contour.length()]) }
+    return out
+}
+
 // Largest contour first, each from its rightmost point: ttfautohint pairs stems in the order it meets them,
 // and with any other start a sign and its mirror, ← and →, can get bars of different weights.
 function settled(p: Path): Array<Contour> {
     let out: Array<Contour> = []
     for contour in p.contours {
-        var first = 0
-        for i, s in contour.indexed() {
-            let a = point(s.a, true)
-            let b = point(contour[first].a, true)
-            if a.x > b.x || a.x == b.x && a.y > b.y { first = i }
-        }
-        let turned: Contour = []
-        for i in 0..<contour.length() { turned.push(contour[(first + i) % contour.length()]) }
-        out.push(turned)
+        out.push(startingAt(contour, rightmost(contour)))
     }
     return out.sortedBy(function(c: Contour): float {
         let box = Path([c]).bounds()

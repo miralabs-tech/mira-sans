@@ -7,7 +7,8 @@ export type Side(a: Vec2, d: Vec2) { Line, Curve(b: Vec2, c: Vec2) }
 
 export type Contour = Array<Side>
 
-// By components rather than with the operators of Vec2, each of which allocates: every operation on outlines comes here.
+// By components rather than with the operators of Vec2, each of which allocates: every operation on outlines
+// comes here.
 export function at(s: Side, t: float): Vec2 {
     let u = 1.0 - t
     if s is Curve {
@@ -15,7 +16,10 @@ export function at(s: Side, t: float): Vec2 {
         let b = 3.0 * u * u * t
         let c = 3.0 * u * t * t
         let d = t * t * t
-        return Vec2(a * s.a.x + b * s.b.x + c * s.c.x + d * s.d.x, a * s.a.y + b * s.b.y + c * s.c.y + d * s.d.y)
+        return Vec2(
+            a * s.a.x + b * s.b.x + c * s.c.x + d * s.d.x,
+            a * s.a.y + b * s.b.y + c * s.c.y + d * s.d.y,
+        )
     }
     return Vec2(u * s.a.x + t * s.d.x, u * s.a.y + t * s.d.y)
 }
@@ -27,7 +31,10 @@ export function speed(s: Side, t: float): Vec2 {
         let a = 3.0 * u * u
         let b = 6.0 * u * t
         let c = 3.0 * t * t
-        return Vec2(a * (s.b.x - s.a.x) + b * (s.c.x - s.b.x) + c * (s.d.x - s.c.x), a * (s.b.y - s.a.y) + b * (s.c.y - s.b.y) + c * (s.d.y - s.c.y))
+        return Vec2(
+            a * (s.b.x - s.a.x) + b * (s.c.x - s.b.x) + c * (s.d.x - s.c.x),
+            a * (s.b.y - s.a.y) + b * (s.c.y - s.b.y) + c * (s.d.y - s.c.y),
+        )
     }
     return s.d - s.a
 }
@@ -71,11 +78,13 @@ export class Box(x0: float, y0: float, x1: float, y1: float) {
     }
 
     function near(self, other: Box, gap: float): bool {
-        return self.x0 <= other.x1 + gap && other.x0 <= self.x1 + gap && self.y0 <= other.y1 + gap && other.y0 <= self.y1 + gap
+        return self.x0 <= other.x1 + gap && other.x0 <= self.x1 + gap &&
+            self.y0 <= other.y1 + gap && other.y0 <= self.y1 + gap
     }
 
     function around(self, v: Vec2, gap: float): bool {
-        return v.x >= self.x0 - gap && v.x <= self.x1 + gap && v.y >= self.y0 - gap && v.y <= self.y1 + gap
+        return v.x >= self.x0 - gap && v.x <= self.x1 + gap &&
+            v.y >= self.y0 - gap && v.y <= self.y1 + gap
     }
 
     function width(self): float { return self.x1 - self.x0 }

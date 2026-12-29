@@ -1,4 +1,5 @@
-// Runs the operations of a .ops file, or the simplification of a .glyphs file, and writes them in the same form.
+// Runs the operations of a .ops file, or the simplification of a .glyphs file, and writes them in the same
+// form.
 // opscheck <in.ops> <out.ops>   opscheck <in.glyphs> <out.simple>
 import * as fs from "std:fs"
 import * as os from "std:os"
@@ -7,49 +8,54 @@ import { Path, union } from "./geometry/path"
 import { Box } from "./geometry/side"
 import { Reader, lines, reader } from "./geometry/text"
 
-let files = os.args()
+class Operations(source: Reader, out: Array<string> = [], spent: int = 0, count: int = 0) {
+    function run(self): Operations {
+        while self.source.row() != "" {
+            let head = self.source.next()
+            if head.startsWith("G") { self.simplify(head) } else { self.operate(head) }
+            self.count++
+        }
+        return self
+    }
+
+    private function simplify(self, head: string) {
+        let p = self.source.outline()
+        let start: int = time.uptime()
+        let q = p.clean()
+        self.spent += time.uptime() - start
+        self.write(head, q)
+    }
+
+    private function operate(self, head: string) {
+        self.source.next()
+        let a = self.source.outline()
+        self.source.next()
+        let b = self.source.outline()
+        self.source.next()
+        self.source.outline()
+        let start: int = time.uptime()
+        let q = match head {
+            "O union" => [a, b].union(),
+            "O difference" => a.without(b),
+            _ => a.within(b),
+        }
+        self.spent += time.uptime() - start
+        self.write("A", a)
+        self.write("B", b)
+        self.write("R", q)
+    }
+
+    private function write(self, head: string, p: Path) {
+        self.out.push(head)
+        for row in p.lines() { self.out.push(row) }
+    }
+}
+
+let files: Array<string> = os.args()
 if files.length() != 2 {
     print("opscheck <in.ops or in.glyphs> <out>")
     os.exit(2)
 }
-let source = reader(files[0])
-let out: Array<string> = []
-var spent = 0
-var count = 0
-
-function write(head: string, p: Path) {
-    out.push(head)
-    for row in p.lines() { out.push(row) }
-}
-
-while source.row() != "" {
-    let head = source.next()
-    if head.startsWith("G") {
-        let p = source.outline()
-        let start = time.uptime()
-        let q = p.clean()
-        spent += time.uptime() - start
-        write(head, q)
-    } else {
-        out.push(head)
-        source.next()
-        let a = source.outline()
-        source.next()
-        let b = source.outline()
-        source.next()
-        source.outline()
-        let start = time.uptime()
-        let q = match head {
-            "O union" => union([a, b]),
-            "O difference" => a.without(b),
-            _ => a.within(b),
-        }
-        spent += time.uptime() - start
-        write("A", a)
-        write("B", b)
-        write("R", q)
-    }
-    count++
-}
-fs.writeFile(files[1], out.join("\n") .. "\n")
-print(count .. " outlines in " .. spent .. " ms")
+let done = Operations(reader(files[0])).run()
+fs.writeFile(files[1], done.out.join("\n") .. "\n")
+print(done.count .. " outlines in " .. done.spent .. " ms")

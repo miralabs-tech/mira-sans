@@ -36,16 +36,20 @@ export function nearest(s: Side, p: Vec2): float {
         let v = s.speed(t)
         let size = v.dot(v)
         if size == 0.0 { break }
-        t = math.max(0.0, math.min(1.0, t + (p - s.at(t)).dot(v) / size))
+        let next = t + (p - s.at(t)).dot(v) / size
+        t = next.min(1.0).max(0.0)
     }
     return t
 }
+
+let straight = 0.02
 
 function flat(s: Side): bool {
     if s is Curve {
         let b = s.b - s.a.lerp(s.d, 1.0 / 3.0)
         let c = s.c - s.a.lerp(s.d, 2.0 / 3.0)
-        return b.x.abs() < 0.02 && b.y.abs() < 0.02 && c.x.abs() < 0.02 && c.y.abs() < 0.02
+        return b.x.abs() < straight && b.y.abs() < straight &&
+            c.x.abs() < straight && c.y.abs() < straight
     }
     return true
 }
@@ -62,8 +66,8 @@ export function settle(p: Side, q: Side, start: Meet, first: float, last: float)
         if k == 0.0 { return nil }
         let ds = (gap.x * w.y - gap.y * w.x) / k
         let dt = (gap.x * v.y - gap.y * v.x) / k
-        s = math.max(first, math.min(last, s + ds))
-        t = math.max(first, math.min(last, t + dt))
+        s = (s + ds).min(last).max(first)
+        t = (t + dt).min(last).max(first)
         if ds.abs() + dt.abs() < 0.0000000000001 { break }
     }
     return (p.at(s) - q.at(t)).length() > 0.00001 ? nil : Meet(s, t)
@@ -87,7 +91,8 @@ function reach(s: Side, a: Vec2, v: Vec2): Span {
     return span
 }
 
-// Whether the strip along p that holds it leaves q wholly on one side: two sides that run together never cross.
+// Whether the strip along p that holds it leaves q wholly on one side: two sides that run together never
+// cross.
 function apart(p: Side, q: Side): bool {
     let v = p.d - p.a
     let gap = 0.001 * v.length()
@@ -108,7 +113,10 @@ class Part(side: Side, u: float, v: float, box: Box, flat: bool) {
             let bcd = bc.lerp(cd, 0.5)
             let middle = abc.lerp(bcd, 0.5)
             let m = (self.u + self.v) / 2.0
-            return [Curve(ab, abc, a: s.a, d: middle).part(self.u, m), Curve(bcd, cd, a: middle, d: s.d).part(m, self.v)]
+            return [
+                Curve(ab, abc, a: s.a, d: middle).part(self.u, m),
+                Curve(bcd, cd, a: middle, d: s.d).part(m, self.v),
+            ]
         }
         return [self]
     }
