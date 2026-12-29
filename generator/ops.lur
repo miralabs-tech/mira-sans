@@ -3,7 +3,7 @@
 // the shape is on one of its two hands only. Outer contours run clockwise, holes counterclockwise.
 import { abs, min } from "std:math"
 import { assert } from "std:test"
-import { angle, sortedBy } from "./helpers"
+import { sortedBy, turnTo } from "./helpers"
 import { Meet, crossings, nearest, settle, stretch } from "./meet"
 import { Box, Contour, Path, Side, at, hull, near, reversed, turns } from "./path"
 
@@ -125,7 +125,7 @@ function follow(p: Piece, borders: Array<Border>): Border {
     var found = ways[0]
     for way in ways {
         let w = way.run[0].side.along(r / 4.0) - v
-        let turn = angle(Vec2(u.dot(w), u.x * w.y - u.y * w.x))
+        let turn = turnTo(u, w)
         if turn < least {
             least = turn
             found = way

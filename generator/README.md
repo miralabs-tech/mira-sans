@@ -7,6 +7,7 @@ lurc build generator/main.lur -o build/mirasans.exe
 cmake -S finisher -B finisher/build && cmake --build finisher/build -j
 build/mirasans.exe                                                          # fonts/
 build/mirasans.exe --name "Mira Sans Web" --a round --zero slashed          # variants/MiraSansWeb/
+lurc build generator/check.lur -o build/check.exe && build/check.exe         # the logo's grid, stray corners: exit 1 on a fault
 bash compare/all.sh <lurc>                                                  # holds it against the Python generator in sources/
 ```
 
@@ -22,4 +23,9 @@ bash compare/all.sh <lurc>                                                  # ho
 | `outline.lur`, `kern.lur`, `font.lur` | TrueType points, kerning, glyphs and characters |
 | `tables.lur`, `writer.lur`, `data.lur` | the tables of the file and its bytes |
 | `helpers.lur` | what the standard library of LurLang does not have yet |
+| `check.lur`, `grid.lur`, `corners.lur` | the checks, run by hand after a drawing changes |
 | `text.lur`, `draw.lur`, `opscheck.lur` | outlines as text, and the two small programs of `compare/all.sh` |
+
+`check` alone runs both checks. `check grid <board.json>` also writes the outlines the site lays on the logo's grid, `check corners` runs the second check only, `check chars <chars.txt>` writes every character of the font.
+
+A sign goes to the font as it is drawn: a union, a difference or an intersection leaves it clean, and a lone polygon or a mirrored shape calls `simplified`. `check` finds the ones that forgot.

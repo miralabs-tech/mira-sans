@@ -1,6 +1,6 @@
 // Outlines: contours of straight and cubic sides, and the ways to build and move them.
 import { abs, cos, floor, sin, sqrt, tan } from "std:math"
-import { angle } from "./helpers"
+import { angle, turnTo } from "./helpers"
 
 // A side runs from a to d; a curve leaves towards b and arrives from c.
 export type Side(a: Vec2, d: Vec2) { Line, Curve(b: Vec2, c: Vec2) }
@@ -186,7 +186,7 @@ export function corner(line: Array<Vertex>, i: int): Corner {
     let bc = Vec2(c.x - b.x, c.y - b.y)
     let u = ab / ab.length()
     let v = bc / bc.length()
-    return Corner(u, v, angle(Vec2(u.x * v.x + u.y * v.y, u.x * v.y - u.y * v.x)))
+    return Corner(u, v, turnTo(u, v))
 }
 
 export function leftOf(v: Vec2): Vec2 { return Vec2(-v.y, v.x) }

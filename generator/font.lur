@@ -19,6 +19,9 @@ class Glyphs(list: Array<Glyph> = [], characters: Array<Character> = [], private
         for code in chars.codes() { self.characters.push(Character(code, number)) }
     }
 
+    // By code, as the tables want them.
+    function sorted(self): Array<Character> { return self.characters.sortedBy(function(c: Character): float { return float(c.code) }) }
+
     function number(self, name: string): int { return self.numbers[name] }
 
     // From each glyph to its other form, whose name ends in `ending`.
@@ -88,7 +91,7 @@ function frame(stem: int): Outline {
     ]
 }
 
-export function writeFont(file: string, family: string, w: Weight, signs: Array<Sign>) {
+function numbered(signs: Array<Sign>, w: Weight): Glyphs {
     let glyphs = Glyphs()
     let space = roundEven(0.205 * 1000.0 + 0.35 * w.bearing)
     let empty: Outline = []
@@ -99,13 +102,25 @@ export function writeFont(file: string, family: string, w: Weight, signs: Array<
     glyphs.add("thinspace", thin, empty, "\u{2009}")
     glyphs.add("nnbsp", thin, empty, "\u{202F}")
     glyphs.add("figurespace", glyphs.list[glyphs.number("zero")].advance, empty, "\u{2007}")
+    return glyphs
+}
+
+// Every character of the font, in order.
+export function characters(signs: Array<Sign>, w: Weight): string {
+    var out = ""
+    for c in signs.numbered(w).sorted() { out ..= fromCode(c.code) }
+    return out
+}
+
+export function writeFont(file: string, family: string, w: Weight, signs: Array<Sign>) {
+    let glyphs = signs.numbered(w)
     let face = Face(
         family: family,
         style: w.name,
         weight: w.value,
         stem: roundEven(w.pen.stem * 0.8),
         glyphs: glyphs.list,
-        characters: glyphs.characters.sortedBy(function(c: Character): float { return float(c.code) }),
+        characters: glyphs.sorted(),
         kerns: glyphs.kerns(signs, w),
         alternates: glyphs.swaps(".ss01"),
         alternateName: "Double-storey a",

@@ -1,0 +1,128 @@
+// The letters and figures of the SemiBold on the logo's grid: one square is one stem, split in eighths. The box of each
+// sign and its long upright and level edges stand on it; cuts, diagonals and the ends they carry are free.
+import { abs, floor } from "std:math"
+import { roundEven } from "./helpers"
+import { Logo } from "./logo"
+import { Box, Contour, Path, Side, bounds, move } from "./path"
+import { Sign } from "./signs"
+
+let step = Logo.unit / 8.0
+
+// A sign as the site shows it on the grid: an SVG path, its right edge, and the circles its arcs belong to as x, y, r.
+@serialize
+type Drawing(d: string, w: float, c: Array<Array<float>>)
+
+// Where the ends of the cuts and the diagonals stand.
+type Free(xs: Array<float>, ys: Array<float>)
+
+function steps(v: float): float { return floor(v / step + 0.5) * step }
+
+function onGrid(v: float): bool { return abs(v - steps(v)) < 0.75 }
+
+function near(places: Array<float>, v: float): bool {
+    for place in places {
+        if abs(place - v) < 0.3 { return true }
+    }
+    return false
+}
+
+function freeEnds(p: Path): Free {
+    let free = Free([], [])
+    for contour in p {
+        for s in contour {
+            if s is Curve || abs(s.a.x - s.d.x) <= 1.0 || abs(s.a.y - s.d.y) <= 1.0 { continue }
+            free.xs.push(s.a.x)
+            free.xs.push(s.d.x)
+            free.ys.push(s.a.y)
+            free.ys.push(s.d.y)
+        }
+    }
+    return free
+}
+
+// What stands off the grid, in squares, each thing once.
+export function offGrid(sign: Sign): Array<string> {
+    let path = sign.path.move(-sign.left, 0.0)
+    let box = path.bounds()
+    let free = path.freeEnds()
+    let out: Array<string> = []
+    let note = function(place: string, v: float) {
+        let text = place .. " " .. rounded(v / Logo.unit, 1000.0)
+        if !onGrid(v) && !out.contains(text) { out.push(text) }
+    }
+    if !free.xs.near(box.x0) { note("left", box.x0) }
+    if !free.xs.near(box.x1) { note("right", box.x1) }
+    if !free.ys.near(box.y0) { note("bottom", box.y0) }
+    if !free.ys.near(box.y1) { note("top", box.y1) }
+    for contour in path {
+        for s in contour {
+            if s is Curve || (s.d - s.a).length() <= 0.2 * Logo.unit { continue }
+            if abs(s.a.x - s.d.x) < 0.3 { note("x", s.a.x) }
+            if abs(s.a.y - s.d.y) < 0.3 { note("y", s.a.y) }
+        }
+    }
+    return out
+}
+
+function rounded(v: float, unit: float): float { return roundEven(v * unit) / unit + 0.0 }
+
+// SVG counts y downwards.
+function svg(v: Vec2): string { return rounded(v.x, 10.0) .. " " .. rounded(-v.y, 10.0) }
+
+function svgPath(p: Path): string {
+    var out = ""
+    for contour in p {
+        out ..= "M" .. svg(contour[0].a)
+        for s in contour {
+            out ..= match s {
+                Line => "L" .. svg(s.d),
+                Curve => "C" .. svg(s.b) .. " " .. svg(s.c) .. " " .. svg(s.d),
+            }
+        }
+        out ..= "Z"
+    }
+    return out
+}
+
+// The true circles the arcs of an outline belong to: a centre stands where the normals of the two ends of an arc cross.
+function circles(p: Path): Array<Array<float>> {
+    let out: Array<Array<float>> = []
+    for contour in p {
+        for s in contour {
+            if s is Curve && (s.d - s.a).length() >= 30.0 {
+                let u = s.b - s.a
+                let v = s.d - s.c
+                let k = u.x * v.y - u.y * v.x
+                if abs(k) < 0.000001 { continue }
+                let i = u.dot(s.a)
+                let j = v.dot(s.d)
+                let centre = Vec2((i * v.y - j * u.y) / k, (u.x * j - v.x * i) / k)
+                let r = (centre - s.a).length()
+                let other = (centre - s.d).length()
+                if abs(r - other) < 1.5 { out.addCircle([rounded(centre.x, 10.0), rounded(centre.y, 10.0), rounded((r + other) / 2.0, 10.0)]) }
+            }
+        }
+    }
+    return out
+}
+
+// The arcs of one circle agree within a few units: the widest stands for them.
+function addCircle(circles: Array<Array<float>>, circle: Array<float>) {
+    for i, c in circles.indexed() {
+        if abs(c[0] - circle[0]) < 4.0 && abs(c[1] - circle[1]) < 4.0 && abs(c[2] - circle[2]) < 4.0 {
+            if circle[2] > c[2] { circles[i] = circle }
+            return
+        }
+    }
+    circles.push(circle)
+}
+
+// The drawings of some signs as JSON, under the character of each.
+export function board(signs: Array<Sign>): string {
+    let out: Array<string> = []
+    for sign in signs {
+        let path = sign.path.move(-sign.left, 0.0)
+        out.push("\"" .. sign.chars .. "\": " .. Drawing(path.svgPath(), path.bounds().x1, path.circles()).toJson())
+    }
+    return "{" .. out.join(", ") .. "}"
+}

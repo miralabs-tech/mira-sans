@@ -24,6 +24,9 @@ export function angle(v: Vec2): float {
     return t
 }
 
+// How much a direction u turns to become w, positive to the left.
+export function turnTo(u: Vec2, w: Vec2): float { return angle(Vec2(u.dot(w), u.x * w.y - u.y * w.x)) }
+
 export function hex4(n: int): string {
     var out = ""
     for shift = 12, 0, -4 { out ..= "0123456789ABCDEF".charAt((n >> shift) & 15) }
