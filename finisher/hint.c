@@ -71,7 +71,7 @@ static unsigned long long source_date_epoch(void)
     return epoch;
 }
 
-bool hint(const uint8_t *data, size_t size, Buffer *out, const char **error)
+static bool autohint(const uint8_t *data, size_t size, const Buffer *control, Buffer *out, const char **error)
 {
     static char message[256];
     char *hinted = nullptr;
@@ -79,9 +79,11 @@ bool hint(const uint8_t *data, size_t size, Buffer *out, const char **error)
     const unsigned char *text = nullptr;
 
     TA_Error code = TTF_autohint("in-buffer, in-buffer-len, out-buffer, out-buffer-len,"
-                                 "hinting-range-min, hinting-range-max, info-callback, error-string, epoch",
+                                 "hinting-range-min, hinting-range-max, info-callback, error-string, epoch,"
+                                 "control-buffer, control-buffer-len",
                                  (const char *)data, size, &hinted, &hinted_size,
-                                 HINTING_RANGE_MIN, HINTING_RANGE_MAX, add_version, &text, source_date_epoch());
+                                 HINTING_RANGE_MIN, HINTING_RANGE_MAX, add_version, &text, source_date_epoch(),
+                                 (const char *)control->data, control->size);
     if (code) {
         snprintf(message, sizeof message, "ttfautohint error 0x%02X: %s", (unsigned)code,
                  text ? (const char *)text : "unknown error");
@@ -90,4 +92,15 @@ bool hint(const uint8_t *data, size_t size, Buffer *out, const char **error)
     }
     *out = (Buffer){.data = (uint8_t *)hinted, .size = hinted_size, .capacity = hinted_size};
     return true;
+}
+
+bool hint(const uint8_t *data, size_t size, Buffer *out, const char **error)
+{
+    Buffer first = {}, control = {};
+    bool ok = autohint(data, size, &control, &first, error)
+              && level(first.data, first.size, HINTING_RANGE_MIN, HINTING_RANGE_MAX, &control, error)
+              && autohint(data, size, &control, out, error);
+    release(&first);
+    release(&control);
+    return ok;
 }
