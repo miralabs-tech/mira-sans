@@ -1,5 +1,5 @@
 # Where sides meet: the parts of a cubic, its nearest point, its crossings.
-import { abs, max, min, sqrt } from "std:math"
+import { abs, max, min } from "std:math"
 import { Pt, Side, at, curve, hypot, pt, speed } from "./path"
 
 # The positions s on one side and t on the other where the two cross.
