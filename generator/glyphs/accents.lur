@@ -20,7 +20,6 @@ export type Mark {
 // Whether the mark hangs under its letter.
 function hangs(m: Mark): bool { return m == Cedilla || m == Comma || m == Ogonek }
 
-// An accented i or j is made of the letter without its dot.
 function bareName(base: string): string {
     return match base {
         "i" => "dotlessi",
@@ -217,7 +216,6 @@ export class Accents(): Marks, Alphabet {
         return new Sign(name, path, path.outline(), letter.left, right, roundEven(advance + more), char)
     }
 
-    // The same accent on the a the font offers beside its own.
     private function roundTwin(self, name: string, base: string, mark: Mark): Sign? {
         let other = Sign.get("a.ss01")?
         let path = self.marked(other.path, base, mark)
@@ -251,7 +249,6 @@ export class Accents(): Marks, Alphabet {
         return placed.clean().beside(letter)
     }
 
-    // What the mark looks like on this letter.
     private function shaped(self, base: string, mark: Mark): Path {
         let drawing = self.draw(mark)
         if mark == Ogonek {
@@ -268,7 +265,6 @@ export class Accents(): Marks, Alphabet {
         return drawing
     }
 
-    // Where the mark goes on this letter.
     private function spot(self, box: Box, base: string, mark: Mark): Vec2 {
         if mark == Ogonek { return Vec2(self.ogonekFoot(box, base), 0.0) }
         let x = base == "j" ? box.x1 - self.halfStem() : box.centre().x
@@ -286,14 +282,12 @@ export class Accents(): Marks, Alphabet {
 
 function growsFromStem(base: string): bool { return "aAuUiI".contains(base) }
 
-// The height of a mark above its letter.
 function heightAbove(base: string): float {
     if base == "h" { return Level.ascender + 40.0 }
     let isCapital = base.toLower() != base
     return isCapital ? Level.cap + 52.0 : Level.x + 84.0
 }
 
-// The mark turned upside down, its middle at 0.
 function onHead(drawing: Path): Path {
     let turned = drawing.turn(0.0, 0.0)
     return turned.move(-turned.bounds().centre().x, 0.0)

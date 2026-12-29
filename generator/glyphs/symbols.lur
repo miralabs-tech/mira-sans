@@ -19,7 +19,6 @@ import { Alphabet, Sign, put } from "./sign"
 
 let halfTurn = 3.141592653589793
 
-// How much smaller than the letter it comes from each kind of small sign is.
 let figureShrink = 0.58
 let ordinalShrink = 0.62
 let circleShrink = 0.54

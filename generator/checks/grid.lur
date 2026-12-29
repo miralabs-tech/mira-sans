@@ -51,7 +51,6 @@ export function offGrid(sign: Sign): Array<string> {
     return across.off
 }
 
-// The ends of the straight sides that are neither upright nor level are free.
 function releaseSlopes(contour: Contour, across: Rule, up: Rule) {
     for s in contour {
         let isUpright = (s.a.x - s.d.x).abs() <= 1.0
@@ -64,7 +63,6 @@ function releaseSlopes(contour: Contour, across: Rule, up: Rule) {
     }
 }
 
-// The long upright and level sides stand on the grid.
 function placeStraights(contour: Contour, across: Rule, up: Rule) {
     for s in contour {
         if s is Curve || (s.d - s.a).length() <= 0.2 * Logo.unit { continue }
@@ -113,7 +111,7 @@ function addArcs(circles: Array<Array<float>>, contour: Contour) {
     }
 }
 
-// A centre stands where the normals of the two ends of an arc cross; nil when the curve is no arc.
+// A centre stands where the normals of the two ends of an arc cross.
 function circleOf(s: Side.Curve): Array<float>? {
     let u = s.b - s.a
     let v = s.d - s.c

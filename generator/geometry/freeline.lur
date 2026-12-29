@@ -79,7 +79,6 @@ export class FreeLine(tracer: Tracer) {
         return tracer.sides
     }
 
-    // The corner between the side i and the one before it, up to where the flank of the side i starts.
     private function join(self, tracer: Tracer, i: int, start: Vec2, h: float) {
         let u = self.tracer.sides[i - 1].speed(1.0)
         let v = self.tracer.sides[i].speed(0.0)
