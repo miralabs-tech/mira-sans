@@ -27,6 +27,7 @@ class Operations(source: Reader, out: Array<string> = [], spent: int = 0, count:
     }
 
     private function operate(self, head: string) {
+        self.out.push(head)
         self.source.next()
         let a = self.source.outline()
         self.source.next()
