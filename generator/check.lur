@@ -1,12 +1,14 @@
-// Checks the drawings: check                      the grid and the corners; exit 1 when one finds something
-//                      check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file,
-//                                                 writes there the outlines the site shows on it
-//                      check corners              stray corners and overlaps, five weights, accented letters included
-//                      check chars [chars.txt]    prints or writes every character of the font
+// Checks the drawings:
+//   check                      the grid and the corners; exit 1 when one finds something
+//   check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file, writes
+//                              there the outlines the site shows on it
+//   check corners              stray corners and overlaps, five weights, accented letters included
+//   check chars [chars.txt]    prints or writes every character of the font
 import * as fs from "std:fs"
 import * as os from "std:os"
 import { strayCorners } from "./checks/corners"
 import { board, offGrid } from "./checks/grid"
+import { flatMap } from "./core/list"
 import { Pen } from "./design/pen"
 import { Bearings, Weight } from "./design/weight"
 import { Vertex } from "./geometry/line"
@@ -21,11 +23,9 @@ let released = Choice(roundA: false, slashedZero: false)
 
 // The drawn signs of some characters, in the order of these.
 function signsOf(chars: string): Array<Sign> {
-    let out: Array<Sign> = []
-    for char in chars.split("") {
-        for sign in Sign.where(function(s: Sign): bool { return s.chars == char }) { out.push(sign) }
-    }
-    return out
+    return chars.split("").flatMap(function(char: string): Array<Sign> {
+        return Sign.where(function(s: Sign): bool { return s.chars == char })
+    })
 }
 
 // A check prints what it finds, then a line that sums it up.
@@ -64,15 +64,20 @@ class CornerCheck(): Check {
         for w in Weight {
             w.draw(released)
             for sign in Sign {
-                if !sign.isDrawn() { continue }
-                for corner in sign.path.strayCorners() { self.note(sign.name, w.name .. " " .. corner) }
-                // Nothing cleans a sign after it is drawn: an overlap or a reversed contour would go to the font.
-                if sign.outline != sign.path.clean().outline() { self.note(sign.name, w.name .. " not clean") }
+                if sign.isDrawn() { self.look(sign, w.name) }
             }
         }
         for faults in Faults { print(faults.name .. "  " .. faults.first .. ", " .. faults.count .. " in all") }
-        print(Faults.count() .. " glyphs with stray corners, " .. Weight.count() .. " weights checked, accented letters included")
+        let checked = Weight.count() .. " weights checked, accented letters included"
+        print(Faults.count() .. " glyphs with stray corners, " .. checked)
         return Faults.count() == 0
+    }
+
+    private function look(self, sign: Sign, weight: string) {
+        for corner in sign.path.strayCorners() { self.note(sign.name, weight .. " " .. corner) }
+        // Nothing cleans a sign after it is drawn: an overlap or a reversed contour would go to the font.
+        let cleaned = sign.path.clean().outline()
+        if sign.outline != cleaned { self.note(sign.name, weight .. " not clean") }
     }
 
     private function note(self, name: string, fault: string) {
@@ -90,7 +95,7 @@ class CharacterList(file?: string): Check {
     }
 }
 
-let given = os.args()
+let given: Array<string> = os.args()
 let file = given.get(1)
 let checks: Array<Check> = []
 match given.get(0) ?? "" {
