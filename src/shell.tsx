@@ -11,7 +11,7 @@ export interface PageProps {
   readonly root: string;
 }
 
-const REPOSITORY = "https://github.com/miralabs-tech/mira-sans";
+const REPOSITORY = "https://github.com/miralabs-tech/miralabs-font";
 const SITES: Readonly<Record<Marque, string>> = { tech: "https://www.miralabs.tech", games: "https://github.com/miralabs-games" };
 
 const Lockup = ({ marque }: { readonly marque: Marque }) => (

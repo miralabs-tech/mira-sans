@@ -17,7 +17,7 @@ const expect = (holds: boolean, text: string) => holds || fault(text);
 
 await build();
 const server = serve(0);
-const site = `${server.url}mira-sans/`;
+const site = `${server.url}miralabs-font/`;
 const browsers = { chromium: await chromium.launch(), firefox: await firefox.launch(), webkit: await webkit.launch() };
 
 interface Visit extends BrowserContextOptions {

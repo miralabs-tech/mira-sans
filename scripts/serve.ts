@@ -1,8 +1,8 @@
-/** Builds the site, then serves dist/ under /mira-sans/, the path it has on GitHub Pages. */
+/** Builds the site, then serves dist/ under /miralabs-font/, the path it has on GitHub Pages. */
 import { join } from "node:path";
 import { build, dist } from "./build";
 
-const BASE = "/mira-sans/";
+const BASE = "/miralabs-font/";
 
 export const serve = (port: number) =>
   Bun.serve({
@@ -17,5 +17,5 @@ export const serve = (port: number) =>
 
 if (import.meta.main) {
   await build();
-  console.log(`${serve(4173).url}mira-sans/`);
+  console.log(`${serve(4173).url}miralabs-font/`);
 }

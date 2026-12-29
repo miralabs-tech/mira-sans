@@ -45,7 +45,7 @@ const work = await mkdtemp(join(tmpdir(), "mira-sans-"));
 try {
   await rm(into, { recursive: true, force: true });
   await mkdir(into);
-  await cp(join(main, "fonts"), join(into, "released"), { recursive: true });
+  await cp(join(main, "fonts", "sans"), join(into, "released"), { recursive: true });
   await cp(join(main, "OFL.txt"), join(into, "OFL.txt"));
   await Promise.all([run([check, "grid", join(work, "board.json")], work), run([check, "chars", join(work, "chars.txt")], work)]);
   const variants = Object.fromEntries(await Promise.all(SHAPES.map((s) => variant(s, work))));
