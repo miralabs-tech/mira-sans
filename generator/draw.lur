@@ -1,0 +1,30 @@
+// draw.exe <Weight> [round] [slashed]: prints the signs in the .glyphs format of compare/dump.py.
+import { args, exit } from "std:os"
+import { hex4 } from "./helpers"
+import { Vertex } from "./line"
+import { Path } from "./path"
+import { Pen } from "./pen"
+import { Choice, draw } from "./set"
+import { Box } from "./side"
+import { Bearings, Sign, Weight } from "./signs"
+import { lines } from "./text"
+
+function codePoints(chars: string): string {
+    let out: Array<string> = []
+    for code in chars.codes() { out.push(hex4(code)) }
+    return out.length() == 0 ? "-" : out.join(",")
+}
+
+let options = args()
+match Weight.get(options.get(0) ?? "") {
+    nil => {
+        print("usage: draw <Light|Regular|Medium|SemiBold|Bold> [round] [slashed]")
+        exit(2)
+    },
+    weight => { weight.draw(Choice(roundA: options.contains("round"), slashedZero: options.contains("slashed"))) },
+}
+for s in Sign {
+    if !s.isDrawn() { continue }
+    print("G " .. s.name .. " " .. s.left .. " " .. s.right .. " " .. s.advance .. " " .. codePoints(s.chars))
+    for row in s.path.lines() { print(row) }
+}

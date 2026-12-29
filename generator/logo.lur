@@ -1,0 +1,20 @@
+// The miralabs m gives the font its grid and its one cut.
+export class Logo {
+    // One square of the grid: the stem of the SemiBold.
+    let unit = 112.0
+    let slope = 0.64
+    // How much longer a cut is than it is wide.
+    let slopeLength = Vec2(1.0, Logo.slope).length()
+}
+
+// The heights every sign stands on.
+export class Level {
+    let descender = -224.0
+    let x = 532.0
+    let cap = 728.0
+    let ascender = 784.0
+    // The waist of the capitals and of the figures.
+    let waist = 3.375 * Logo.unit
+    // The axis of the operators and the arrows.
+    let math = 345.0
+}

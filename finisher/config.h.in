@@ -1,0 +1,5 @@
+#define VERSION "@ttfa_version@"
+#ifdef __MINGW32__
+#include <stddef.h>
+char *strndup(const char *text, size_t length);
+#endif

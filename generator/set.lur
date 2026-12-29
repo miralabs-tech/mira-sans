@@ -1,0 +1,65 @@
+// Draws the signs of one weight, in the order of the font.
+import { Accents } from "./accents"
+import { Capitals, ForeignCapitals } from "./capitals"
+import { Figures, SlashedFigures } from "./figures"
+import { roundEven } from "./helpers"
+import { Vertex } from "./line"
+import { Level } from "./logo"
+import { ForeignLowercase, Lowercase, RoundLowercase } from "./lowercase"
+import { Extent, Outline, Point } from "./outline"
+import { Path } from "./path"
+import { Pen } from "./pen"
+import { Punctuation } from "./punctuation"
+import { Box } from "./side"
+import { Alphabet, Bearings, Sign, Weight } from "./signs"
+import { Symbols } from "./symbols"
+
+// The shapes a variant of the family chooses.
+export type Choice(roundA: bool, slashedZero: bool)
+
+function blank(name: string, advance: int, chars: string) { new Sign(name, Path(), Outline(), 0.0, 0.0, advance, chars) }
+
+function spaceOf(b: Bearings): int { return roundEven(0.205 * 1000.0 + 0.35 * b.stem) }
+
+// What every font starts with: the missing sign, a frame, and the space.
+class First(): Pen, Alphabet {
+    function list(self, b: Bearings) {
+        let stem = int(self.stem)
+        let cap = int(Level.cap)
+        let frame = Outline([
+            [Point(540, 0, true), Point(540, cap, true), Point(60, cap, true), Point(60, 0, true)],
+            [Point(540 - stem, stem, true), Point(60 + stem, stem, true), Point(60 + stem, cap - stem, true), Point(540 - stem, cap - stem, true)],
+        ])
+        new Sign(".notdef", Path(), frame, 0.0, 0.0, 600, "")
+        blank("space", spaceOf(b), " \u{A0}")
+    }
+}
+
+class Spaces: Alphabet {
+    function list(self, b: Bearings) {
+        let thin = roundEven(spaceOf(b) * 0.62)
+        blank("thinspace", thin, "\u{2009}")
+        blank("nnbsp", thin, "\u{202F}")
+        blank("figurespace", Sign.get("zero")?.advance ?? 0, "\u{2007}")
+    }
+}
+
+// The signs of the weight before leave the class.
+export function draw(w: Weight, choice: Choice) {
+    for sign in Sign { sign.remove() }
+    let s = w.pen.stem
+    let c = w.pen.contrast
+    let n = w.pen.counter
+    let alphabets: Array<Alphabet> = [
+        First(stem: s, contrast: c, counter: n),
+        choice.roundA ? RoundLowercase(stem: s, contrast: c, counter: n) : Lowercase(stem: s, contrast: c, counter: n),
+        Capitals(stem: s, contrast: c, counter: n),
+        choice.slashedZero ? SlashedFigures(stem: s, contrast: c, counter: n) : Figures(stem: s, contrast: c, counter: n),
+        ForeignLowercase(stem: s, contrast: c, counter: n),
+        ForeignCapitals(stem: s, contrast: c, counter: n),
+        Symbols(stem: s, contrast: c, counter: n),
+        Accents(stem: s, contrast: c, counter: n),
+        Spaces(),
+    ]
+    for alphabet in alphabets { alphabet.list(w.bearings()) }
+}

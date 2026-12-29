@@ -1,0 +1,84 @@
+// The signs of the weight at work become a font file.
+import { writeBytes } from "std:fs"
+import { now } from "std:time"
+import { roundEven, sortedBy } from "./helpers"
+import { Pair, kernPairs } from "./kern"
+import { Vertex } from "./line"
+import { Path } from "./path"
+import { Pen } from "./pen"
+import { Box } from "./side"
+import { Bearings, Sign, Weight } from "./signs"
+import { Face, Kern, fontFile } from "./tables"
+
+// Kerning by the numbers of the signs; the first value set for a pair stays.
+class Kerning(count: int, values: HashMap<int, int> = {}) {
+    function set(self, lefts: Array<Sign>, rights: Array<Sign>, value: int) {
+        for a in lefts {
+            for b in rights {
+                let key = a.number * self.count + b.number
+                if !self.values.has(key) { self.values[key] = value }
+            }
+        }
+    }
+
+    function sorted(self): Array<Kern> {
+        let out: Array<Kern> = []
+        for a in 0..<self.count {
+            for b in 0..<self.count {
+                let value = self.values.get(a * self.count + b)
+                if value != nil { out.push(Kern(a, b, value)) }
+            }
+        }
+        return out
+    }
+}
+
+// What kerns like a letter: its forms, and the accented letters made of it. The class keeps those already gathered.
+class Kin(@id name: string, forms: Array<Sign>, accented: Array<Sign>)
+
+function kin(name: string): Kin {
+    return Kin.get(name) ?? new Kin(
+        name,
+        forms: Sign.where(function(s: Sign): bool { return s.name == name || s.name == name .. ".ss01" }),
+        accented: Sign.where(function(s: Sign): bool { return s.base == name }),
+    )
+}
+
+function kerns(pairs: Array<Pair>): Array<Kern> {
+    for gathered in Kin { gathered.remove() }
+    let kerning = Kerning(Sign.count())
+    for pair in pairs {
+        let a = kin(pair.left)
+        let b = kin(pair.right)
+        // An accent keeps its letter from going under the arm or the slope of a capital.
+        let under = "TVWYFP".contains(a.name) && "aceimnopqrsuvwxyz".contains(b.name)
+        let withAccents = under ? roundEven(pair.amount * 0.45) : pair.amount
+        for lefts in [a.forms, a.accented] {
+            kerning.set(lefts, b.forms, pair.amount)
+            kerning.set(lefts, b.accented, withAccents)
+        }
+    }
+    // The accents of the i are wider than it and meet a quote.
+    for quote in ["quotesingle", "quoteright"] { kerning.set(kin(quote).forms, kin("i").accented, 46) }
+    return kerning.sorted()
+}
+
+// Every character of the font, in order.
+export function characters(): string {
+    let codes: Array<int> = []
+    for sign in Sign {
+        for code in sign.chars.codes() { codes.push(code) }
+    }
+    var out = ""
+    for code in codes.sortedBy(function(code: int): float { return float(code) }) { out ..= fromCode(code) }
+    return out
+}
+
+// The bytes written, or why the font could not be.
+export function writeFont(file: string, family: string, w: Weight, otherA: string): Result<int, string> {
+    let pairs = kernPairs(w.bearing)
+    if pairs == nil { return Err("a sign the kerning is measured by is missing") }
+    // The font counts its seconds from 1904.
+    let face = Face(family, w, otherA, pairs.kerns(), now() / 1000 + 2082844800)
+    return Ok(writeBytes(file, fontFile(face)?))
+}

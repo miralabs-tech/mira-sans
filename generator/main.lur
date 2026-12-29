@@ -1,0 +1,74 @@
+// Builds the family: mirasans [--name "Mira Sans Web"] [--a round] [--zero slashed] [--weights Regular,Bold] [--finish <program>]
+// Fonts go to fonts/, a variant to variants/<Name>/. The finisher, in C, hints each file and writes its WOFF2.
+import { mkdir } from "std:fs"
+import { args, exit } from "std:os"
+import { processExitCode, processStderr, run } from "std:process"
+import { writeFont } from "./font"
+import { Vertex } from "./line"
+import { Path } from "./path"
+import { Pen } from "./pen"
+import { Choice, draw } from "./set"
+import { Box } from "./side"
+import { Bearings, Sign, Weight } from "./signs"
+
+class Family(name: string = Family.released, choice: Choice = Choice(false, false), weights: Array<string> = [], finisher: string = "./finisher/build/finish") {
+    let released = "Mira Sans"
+
+    // The name in a file name.
+    function slug(self): string { return self.name.split(" ").join("") }
+
+    function folder(self): string { return self.name == Family.released ? "fonts" : "variants/" .. self.slug() }
+
+    function wanted(self): Array<Weight> {
+        return Weight.where(function(w: Weight): bool { return self.weights.length() == 0 || self.weights.contains(w.name) })
+    }
+
+    // Takes the options of the command line; what is wrong with them, if anything.
+    function read(self, given: Array<string>): Result<Family, string> {
+        for i = 0, given.length() - 1, 2 {
+            let value = given.get(i + 1)
+            if value == nil { return Err("a value is missing after " .. given[i]) }
+            match given[i] {
+                "--name" => { self.name = value },
+                "--a" if value == "round" || value == "double" => { self.choice.roundA = value == "round" },
+                "--zero" if value == "slashed" || value == "open" => { self.choice.slashedZero = value == "slashed" },
+                "--weights" => { self.weights = value.split(",") },
+                "--finish" => { self.finisher = value },
+                _ => { return Err("unknown option: " .. given[i] .. " " .. value) },
+            }
+        }
+        if self.name == Family.released && self.choice != Choice(false, false) { return Err("a variant needs a name of its own: --name \"Mira Sans Web\"") }
+        if self.wanted().length() == 0 { return Err("no such weight: " .. self.weights.join(",")) }
+        return Ok(self)
+    }
+
+    // Draws a weight, writes it and has it finished; gives the number of signs drawn.
+    function build(self, w: Weight): Result<int, string> {
+        w.draw(self.choice)
+        let file = self.slug() .. "-" .. w.name
+        let raw = "build/" .. file .. ".ttf"
+        writeFont(raw, self.name, w, self.choice.roundA ? "Double-storey a" : "Round a")?
+        let finish = run(self.finisher, [raw, self.folder() .. "/" .. file])
+        if finish.exitCode() != 0 { return Err("finish: " .. finish.stderr()) }
+        return Ok(Sign.where(function(s: Sign): bool { return s.isDrawn() }).length())
+    }
+}
+
+function stop(why: string, code: int) {
+    print(why)
+    exit(code)
+}
+
+match Family().read(args()) {
+    Err(why) => { stop(why, 2) },
+    Ok(family) => {
+        mkdir(family.folder())
+        mkdir("build")
+        for w in family.wanted() {
+            match family.build(w) {
+                Ok(count) => print(w.name .. ": " .. count .. " signs"),
+                Err(why) => { stop(why, 1) },
+            }
+        }
+    },
+}
