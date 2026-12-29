@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { Action, Checks, Choices, Icon } from "./controls";
 import { font, kilobytes, type LetterA, shapes, type Style, WEIGHTS, type Zero } from "./font";
 import { renameTtf, renameWoff2, slugOf } from "./font-name";
-import { Header, type PageProps } from "./shell";
+import type { PageProps } from "./shell";
 import { zip } from "./zip";
 
 const RELEASED = "Mira Sans";
@@ -79,6 +79,41 @@ const NameInput = ({ value, onChange }: { readonly value: string; readonly onCha
   );
 };
 
+const quoted = (text: string) => `"${text.replace(/["\\]/g, "\\$&")}"`;
+
+const sheetOf = ({ name, styles }: Variant): string =>
+  WEIGHTS.filter((w) => styles.includes(w.style))
+    .map(
+      (w) => `@font-face {
+  font-family: ${quoted(name)};
+  font-weight: ${w.weight};
+  font-display: swap;
+  src: url("${slugOf(name)}-${w.style}.woff2") format("woff2");
+}`,
+    )
+    .join("\n");
+
+/** What to do with the archive once it is there. */
+const Next = (variant: Variant) => (
+  <div className="next" role="status" data-mira="cut">
+    <h2 className="mira-title-3">{variant.name} est à vous</h2>
+    <p>
+      Dans l’archive <strong>{slugOf(variant.name)}.zip</strong>, ouvrez les fichiers TTF pour installer la police. Pour un site, posez les WOFF2 à côté
+      de votre feuille de style et collez-y ces lignes.
+    </p>
+    <pre role="region" aria-label="CSS de la variante" tabIndex={0}>
+      {sheetOf(variant)}
+    </pre>
+    <Action
+      idle="Copier le CSS"
+      busy="Copie"
+      done="CSS copié"
+      failed="Le navigateur refuse la copie."
+      run={() => navigator.clipboard.writeText(sheetOf(variant))}
+    />
+  </div>
+);
+
 const wrong = (text: string) => (
   <>
     <Icon of={warning} />
@@ -92,6 +127,8 @@ export function Compose({ marque, root }: PageProps) {
   const [styles, setStyles] = useState<readonly Style[]>(["Regular", "SemiBold"]);
   const [typed, setTyped] = useState("Mira Sans Web");
 
+  const [packed, setPacked] = useState<Variant | null>(null);
+
   const name = typed.trim();
   const fault = faultOf(typed, a, zero);
   const chosen = WEIGHTS.filter((w) => styles.includes(w.style));
@@ -101,9 +138,8 @@ export function Compose({ marque, root }: PageProps) {
 
   return (
     <>
-      <Header page="compose" marque={marque} />
-      <main className="wrap composer">
-        <h1 className="mira-title-1">Composer une variante</h1>
+      <div className="wrap composer">
+        <h1 className="mira-title-1" data-mira="cut">Composer une variante</h1>
         <div className="compose">
           <form data-mira="arch" className="form" onSubmit={(e) => e.preventDefault()}>
             <Field group label="Lettre a">
@@ -148,8 +184,8 @@ export function Compose({ marque, root }: PageProps) {
               <NameInput value={typed} onChange={setTyped} />
             </Field>
           </form>
-          <div className="sheet" data-theme={`${marque}-jour`}>
-            <div className="show" style={{ fontFeatureSettings: shapes(a, zero) }}>
+          <div className="sheet" data-mira="cut" data-theme={`${marque}-jour`}>
+            <div key={`${a} ${zero}`} className="show" data-mira="cut again" style={{ fontFeatureSettings: shapes(a, zero) }}>
               <p className="word" style={{ fontWeight: chosen.at(-1)?.weight ?? 600 }}>
                 Départ à 10&nbsp;h&nbsp;20 du quai&nbsp;08
               </p>
@@ -179,12 +215,17 @@ export function Compose({ marque, root }: PageProps) {
                 done={`Graisse${many} téléchargée${many}`}
                 failed="Un fichier n’est pas arrivé. Réessayez."
                 disabled={count === 0 || fault !== null}
-                run={() => download(root, { name, a, zero, styles: chosen.map((w) => w.style) })}
+                run={async () => {
+                  const variant = { name, a, zero, styles: chosen.map((w) => w.style) };
+                  await download(root, variant);
+                  setPacked(variant);
+                }}
               />
             </div>
+            {packed ? <Next {...packed} /> : null}
           </div>
         </div>
-      </main>
+      </div>
     </>
   );
 }

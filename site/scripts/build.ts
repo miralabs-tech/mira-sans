@@ -29,6 +29,9 @@ const TEXTS: Readonly<Record<Page, { readonly title: string; readonly descriptio
   },
 };
 
+/** The browser reads this rule before an external sheet has come: left in page-transition.css alone, most returns to the home page cut dry. */
+const CROSSING = "@view-transition{navigation:auto;types:sui-page}";
+
 const PRELOADED: readonly string[] = ["Regular", "SemiBold"];
 
 function html({ page, marque, path }: (typeof PAGES)[number], script: string, style: string): string {
@@ -47,7 +50,7 @@ function html({ page, marque, path }: (typeof PAGES)[number], script: string, st
 <meta name="description" content="${description}">
 ${marque === "games" ? '<meta name="robots" content="noindex">\n' : ""}<link rel="icon" href="${root}icon.svg" type="image/svg+xml">
 ${PRELOADED.map((s) => `<link rel="preload" href="${file(s)}" as="font" type="font/woff2" crossorigin>`).join("\n")}
-<style>${faces.join("")}</style>
+<style>${CROSSING}${faces.join("")}</style>
 <link rel="stylesheet" href="${root}assets/${style}">
 <script type="module" src="${root}assets/${script}"></script>
 </head>

@@ -42,15 +42,33 @@ const NAMES: Readonly<Record<string, string>> = {
   flèche: "←↑→↓",
 };
 
+/** U+00E9, u+e9, \u00e9, 0xE9, &#xE9; and &#233; all name the same sign. */
+function codeIn(query: string): number | null {
+  const hex = /^(?:u\+|\\u|0x|&#x)([0-9a-f]+);?$/i.exec(query);
+  if (hex) return Number.parseInt(hex[1] as string, 16);
+  const decimal = /^&#(\d+);?$/.exec(query);
+  return decimal ? Number(decimal[1]) : null;
+}
+
+/** One letter finds its accents, a name or a code finds its sign, and a longer text finds the signs it is written with. */
 export function search(families: readonly Family[], query: string): string[] {
-  const q = query.trim();
+  const q = query.trim().normalize("NFC");
   const low = q.toLowerCase();
   const all = families.flatMap((f) => f.chars);
-  if (/^u\+[0-9a-f]+$/i.test(q)) return all.filter((c) => c.codePointAt(0) === Number.parseInt(q.slice(2), 16));
+  const code = codeIn(q);
+  if (code !== null) return all.filter((c) => c.codePointAt(0) === code);
   const named = NAMES[low];
   if (named !== undefined) return all.filter((c) => named.includes(c));
-  if ([...q].length !== 1) return [];
+  if ([...q].length > 1) return all.filter((c) => q.includes(c));
   return all.filter((c) => (base(q) === low ? base(c) === low : c.toLowerCase() === low));
+}
+
+/** The signs of a text that the font does not have. */
+export function absent(families: readonly Family[], query: string): string[] {
+  const q = query.trim().normalize("NFC");
+  if (codeIn(q) !== null) return [];
+  const all = new Set(families.flatMap((f) => f.chars));
+  return [...new Set(q)].filter((c) => !INVISIBLE.test(c) && !all.has(c));
 }
 
 export const codeOf = (c: string): string => (c.codePointAt(0) as number).toString(16).toUpperCase().padStart(4, "0");
