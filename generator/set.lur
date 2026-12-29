@@ -260,7 +260,8 @@ export function signs(w: Weight, roundA: bool, slashedZero: bool): Array<Sign> {
 
     let borrowed = accented(p, book)
     let advance: HashMap<string, float> = {}
-    for s in book.list { advance[s.name] = bounds(s.path).x1 + s.right }
+    # The reference rounds its advances from single precision bounds.
+    for s in book.list { advance[s.name] = float(f32(bounds(s.path).x1)) + s.right }
     for b in borrowed { advance[b.name] = advance[b.base] + b.more }
     for s in book.list { s.advance = roundEven(advance[s.name]) }
     return book.list
