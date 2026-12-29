@@ -1,6 +1,6 @@
 // The letters and figures of the SemiBold on the logo's grid: one square is one stem, split in eighths. The box of each
 // sign and its long upright and level edges stand on it; cuts, diagonals and the ends they carry are free.
-import { abs, floor } from "std:math"
+import * as math from "std:math"
 import { roundEven } from "../core/number"
 import { Logo } from "../design/logo"
 import { Path } from "../geometry/path"
@@ -21,15 +21,15 @@ class Rule(free: Array<float> = [], off: Array<string> = []) {
     // The edge of the box: a cut may carry it.
     function edge(self, name: string, v: float) {
         for place in self.free {
-            if abs(place - v) < 0.3 { return }
+            if (place - v).abs() < 0.3 { return }
         }
         self.place(name, v)
     }
 
     function place(self, name: string, v: float) {
-        let near = floor(v / step + 0.5) * step
+        let near = (v / step + 0.5).floor() * step
         let text = name .. " " .. rounded(v / Logo.unit, 1000.0)
-        if abs(v - near) >= 0.75 && !self.off.contains(text) { self.off.push(text) }
+        if (v - near).abs() >= 0.75 && !self.off.contains(text) { self.off.push(text) }
     }
 }
 
@@ -41,7 +41,7 @@ export function offGrid(sign: Sign): Array<string> {
     let up = Rule()
     for contour in path.contours {
         for s in contour {
-            if s is Curve || abs(s.a.x - s.d.x) <= 1.0 || abs(s.a.y - s.d.y) <= 1.0 { continue }
+            if s is Curve || (s.a.x - s.d.x).abs() <= 1.0 || (s.a.y - s.d.y).abs() <= 1.0 { continue }
             for end in [s.a, s.d] {
                 across.release(end.x)
                 up.release(end.y)
@@ -55,8 +55,8 @@ export function offGrid(sign: Sign): Array<string> {
     for contour in path.contours {
         for s in contour {
             if s is Curve || (s.d - s.a).length() <= 0.2 * Logo.unit { continue }
-            if abs(s.a.x - s.d.x) < 0.3 { across.place("x", s.a.x) }
-            if abs(s.a.y - s.d.y) < 0.3 { up.place("y", s.a.y) }
+            if (s.a.x - s.d.x).abs() < 0.3 { across.place("x", s.a.x) }
+            if (s.a.y - s.d.y).abs() < 0.3 { up.place("y", s.a.y) }
         }
     }
     for text in up.off { across.off.push(text) }
@@ -92,13 +92,13 @@ function circles(p: Path): Array<Array<float>> {
                 let u = s.b - s.a
                 let v = s.d - s.c
                 let k = u.x * v.y - u.y * v.x
-                if abs(k) < 0.000001 { continue }
+                if k.abs() < 0.000001 { continue }
                 let i = u.dot(s.a)
                 let j = v.dot(s.d)
                 let centre = Vec2((i * v.y - j * u.y) / k, (u.x * j - v.x * i) / k)
                 let r = (centre - s.a).length()
                 let other = (centre - s.d).length()
-                if abs(r - other) < 1.5 { out.addCircle([rounded(centre.x, 10.0), rounded(centre.y, 10.0), rounded((r + other) / 2.0, 10.0)]) }
+                if (r - other).abs() < 1.5 { out.addCircle([rounded(centre.x, 10.0), rounded(centre.y, 10.0), rounded((r + other) / 2.0, 10.0)]) }
             }
         }
     }
@@ -108,7 +108,7 @@ function circles(p: Path): Array<Array<float>> {
 // The arcs of one circle agree within a few units: the widest stands for them.
 function addCircle(circles: Array<Array<float>>, circle: Array<float>) {
     for i, c in circles.indexed() {
-        if abs(c[0] - circle[0]) < 4.0 && abs(c[1] - circle[1]) < 4.0 && abs(c[2] - circle[2]) < 4.0 {
+        if (c[0] - circle[0]).abs() < 4.0 && (c[1] - circle[1]).abs() < 4.0 && (c[2] - circle[2]).abs() < 4.0 {
             if circle[2] > c[2] { circles[i] = circle }
             return
         }

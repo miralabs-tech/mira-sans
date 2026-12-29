@@ -1,5 +1,5 @@
 // The tables of a TrueType font: each one writes itself from the signs of the weight at work.
-import { abs, max, min } from "std:math"
+import * as math from "std:math"
 import { last, sortedBy } from "../core/list"
 import { roundEven } from "../core/number"
 import { Pen } from "../design/pen"
@@ -38,7 +38,7 @@ class Table(face: Face, fault?: string): Writer {
         var all: Extent? = nil
         for sign in Sign {
             let box = sign.outline.extent()
-            if box != nil { all = all == nil ? box : Extent(min(all.x0, box.x0), min(all.y0, box.y0), max(all.x1, box.x1), max(all.y1, box.y1)) }
+            if box != nil { all = all == nil ? box : Extent(math.min(all.x0, box.x0), math.min(all.y0, box.y0), math.max(all.x1, box.x1), math.max(all.y1, box.y1)) }
         }
         return all ?? Extent(0, 0, 0, 0)
     }
@@ -105,11 +105,11 @@ class Moves(short: int, still: int, at: int = 0): Writer {
         let d = v - self.at
         self.at = v
         if d == 0 { return self.still }
-        if abs(d) > 255 {
+        if d.abs() > 255 {
             self.u16(d)
             return 0
         }
-        self.u8(abs(d))
+        self.u8(d.abs())
         return d > 0 ? self.short | self.still : self.short
     }
 }
@@ -150,9 +150,9 @@ class Hhea(): Table {
         var widest = 0
         var right: int? = nil
         for sign in Sign {
-            widest = max(widest, sign.advance)
+            widest = math.max(widest, sign.advance)
             let box = sign.outline.extent()
-            if box != nil { right = min(right ?? sign.advance - box.x1, sign.advance - box.x1) }
+            if box != nil { right = math.min(right ?? sign.advance - box.x1, sign.advance - box.x1) }
         }
         let box = self.box()
         self.u32(0x00010000)
@@ -180,8 +180,8 @@ class Maxp(): Table {
         var points = 0
         var contours = 0
         for sign in Sign {
-            points = max(points, sign.outline.count())
-            contours = max(contours, sign.outline.contours.length())
+            points = math.max(points, sign.outline.count())
+            contours = math.max(contours, sign.outline.contours.length())
         }
         self.u32(0x00010000)
         self.words([Sign.count(), points, contours, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0])

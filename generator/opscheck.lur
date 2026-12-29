@@ -1,16 +1,16 @@
 // Runs the operations of a .ops file, or the simplification of a .glyphs file, and writes them in the same form.
 // opscheck <in.ops> <out.ops>   opscheck <in.glyphs> <out.simple>
-import { writeFile } from "std:fs"
-import { args, exit } from "std:os"
-import { uptime } from "std:time"
+import * as fs from "std:fs"
+import * as os from "std:os"
+import * as time from "std:time"
 import { Path, union } from "./geometry/path"
 import { Box } from "./geometry/side"
 import { Reader, lines, reader } from "./geometry/text"
 
-let files = args()
+let files = os.args()
 if files.length() != 2 {
     print("opscheck <in.ops or in.glyphs> <out>")
-    exit(2)
+    os.exit(2)
 }
 let source = reader(files[0])
 let out: Array<string> = []
@@ -26,9 +26,9 @@ while source.row() != "" {
     let head = source.next()
     if head.startsWith("G") {
         let p = source.outline()
-        let start = uptime()
+        let start = time.uptime()
         let q = p.clean()
-        spent += uptime() - start
+        spent += time.uptime() - start
         write(head, q)
     } else {
         out.push(head)
@@ -38,18 +38,18 @@ while source.row() != "" {
         let b = source.outline()
         source.next()
         source.outline()
-        let start = uptime()
+        let start = time.uptime()
         let q = match head {
             "O union" => union([a, b]),
             "O difference" => a.without(b),
             _ => a.within(b),
         }
-        spent += uptime() - start
+        spent += time.uptime() - start
         write("A", a)
         write("B", b)
         write("R", q)
     }
     count++
 }
-writeFile(files[1], out.join("\n") .. "\n")
+fs.writeFile(files[1], out.join("\n") .. "\n")
 print(count .. " outlines in " .. spent .. " ms")

@@ -3,8 +3,8 @@
 //                                                 writes there the outlines the site shows on it
 //                      check corners              stray corners and overlaps, five weights, accented letters included
 //                      check chars [chars.txt]    prints or writes every character of the font
-import { writeFile } from "std:fs"
-import { args, exit } from "std:os"
+import * as fs from "std:fs"
+import * as os from "std:os"
 import { strayCorners } from "./checks/corners"
 import { board, offGrid } from "./checks/grid"
 import { Pen } from "./design/pen"
@@ -49,7 +49,7 @@ class GridCheck(file?: string): Check {
             }
         }
         let file = self.file
-        if file != nil { writeFile(file, signsOf("EHmwndiL1").board()) }
+        if file != nil { fs.writeFile(file, signsOf("EHmwndiL1").board()) }
         let off = GridCheck.wanted.length() - on
         print(on .. " signs on the grid (ends carried by a cut are free), " .. off .. " off")
         return off == 0
@@ -85,12 +85,12 @@ class CharacterList(file?: string): Check {
     function run(self): bool {
         Weight.get("Regular")?.draw(released)
         let file = self.file
-        if file == nil { print(characters()) } else { writeFile(file, characters()) }
+        if file == nil { print(characters()) } else { fs.writeFile(file, characters()) }
         return true
     }
 }
 
-let given = args()
+let given = os.args()
 let file = given.get(1)
 let checks: Array<Check> = []
 match given.get(0) ?? "" {
@@ -105,8 +105,8 @@ match given.get(0) ?? "" {
 }
 if checks.length() == 0 {
     print("usage: check [grid [board.json] | corners | chars [chars.txt]]")
-    exit(2)
+    os.exit(2)
 }
 var sound = true
 for check in checks { sound = check.run() && sound }
-if !sound { exit(1) }
+if !sound { os.exit(1) }

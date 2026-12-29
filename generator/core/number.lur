@@ -1,9 +1,9 @@
 // What the standard library does not have yet.
-import { floor } from "std:math"
+import * as math from "std:math"
 
 // A half goes to the even neighbour.
 export function roundEven(x: float): int {
-    let below = floor(x)
+    let below = x.floor()
     let n = int(below)
     let rest = x - below
     return rest > 0.5 || rest == 0.5 && n % 2 != 0 ? n + 1 : n

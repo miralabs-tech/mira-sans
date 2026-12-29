@@ -1,5 +1,5 @@
 // Stray corners of a drawn outline: the traces of two shapes that nearly meet.
-import { abs } from "std:math"
+import * as math from "std:math"
 import { roundEven } from "../core/number"
 import { turnTo } from "../geometry/angle"
 import { Path } from "../geometry/path"
@@ -19,8 +19,8 @@ export function strayCorners(p: Path): Array<string> {
             let end = degrees(s, contour[(i + 1) % n])
             let length = (s.d - s.a).length()
             let place = " at " .. roundEven(s.d.x) .. "," .. roundEven(s.d.y)
-            if length > 0.5 && length < 14.0 && abs(start) > 6.0 && abs(end) > 6.0 { out.push("nub of " .. roundEven(length * 10.0) / 10.0 .. place) }
-            if abs(end) > 2.5 && abs(end) < 14.0 { out.push("kink of " .. roundEven(end * 10.0) / 10.0 .. place) }
+            if length > 0.5 && length < 14.0 && start.abs() > 6.0 && end.abs() > 6.0 { out.push("nub of " .. roundEven(length * 10.0) / 10.0 .. place) }
+            if end.abs() > 2.5 && end.abs() < 14.0 { out.push("kink of " .. roundEven(end * 10.0) / 10.0 .. place) }
         }
     }
     return out

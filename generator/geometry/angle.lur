@@ -1,4 +1,4 @@
-import { cos, sin } from "std:math"
+import * as math from "std:math"
 
 // The angle of v from the x axis, in radians: Newton on the sine of what is left to turn.
 export function angle(v: Vec2): float {
@@ -9,7 +9,7 @@ export function angle(v: Vec2): float {
     var t = c < 0.0 ? 2.4 : 0.8
     if s < 0.0 { t = -t }
     for step in 0..<8 {
-        let e = s * cos(t) - c * sin(t)
+        let e = s * math.cos(t) - c * math.sin(t)
         t += e * (1.0 + e * e / 6.0)
     }
     return t

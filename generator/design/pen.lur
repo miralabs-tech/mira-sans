@@ -1,6 +1,6 @@
 // The pen of a weight, and what every sign is built with, from the construction of the miralabs m: square spurless
 // corners, true-arc arches, one cut slope.
-import { abs, min } from "std:math"
+import * as math from "std:math"
 import { Arc, Polyline, Vertex, polygon, rect } from "../geometry/line"
 import { Path, union } from "../geometry/path"
 import { Box, Tracer } from "../geometry/side"
@@ -58,7 +58,7 @@ export class Pen(stem: float, contrast: float, counter: float) {
 
     // Half the width, measured level, of a diagonal that goes by (dx, dy).
     private function halfDiagonal(self, dx: float, dy: float): float {
-        let lean = abs(dy) / Vec2(dx, dy).length()
+        let lean = dy.abs() / Vec2(dx, dy).length()
         return self.stem * (self.contrast + (1.0 - self.contrast) * lean) / lean / 2.0
     }
 
@@ -105,7 +105,7 @@ export class Pen(stem: float, contrast: float, counter: float) {
         return polygon([Vertex(0.0, 0.0), Vertex(w, Logo.slope * w), Vertex(w, Logo.slope * w + high), Vertex(0.0, high)])
     }
 
-    function pieceHeight(self): float { return min(self.stem + 17.0, 146.0) }
+    function pieceHeight(self): float { return math.min(self.stem + 17.0, 146.0) }
 
     function piece(self): Path { return self.shard(self.stem, self.pieceHeight()) }
 
@@ -124,7 +124,7 @@ export class Pen(stem: float, contrast: float, counter: float) {
     function bowl(self, wide: float, y0: float, y1: float): Path {
         let a = self.halfStem()
         let h = self.halfBar()
-        let r = min(wide / 2.0 - a, (y1 - y0 - 2.0 * h) / 2.0 / self.contrast)
+        let r = math.min(wide / 2.0 - a, (y1 - y0 - 2.0 * h) / 2.0 / self.contrast)
         return self.loop([Vertex(a, y0 + h), Vertex(wide - a, y0 + h, r), Vertex(wide - a, y1 - h, r), Vertex(a, y1 - h)])
     }
 
@@ -213,7 +213,7 @@ export class Pen(stem: float, contrast: float, counter: float) {
     // Stem, and the right half of an arch over its mirror.
     function kay(self, wide: float, high: float, top: float, waist: float): Path {
         let a = self.halfStem()
-        let r = min(min(wide - 3.0 * a, (high - waist) / self.contrast), min(waist / self.contrast, self.span(0.5, 2.25)))
+        let r = math.min(math.min(wide - 3.0 * a, (high - waist) / self.contrast), math.min(waist / self.contrast, self.span(0.5, 2.25)))
         return union([
             self.upright(0.0, top),
             self.line([Vertex(a, waist), Vertex(wide - a, waist, r), Vertex(wide - a, high)]),

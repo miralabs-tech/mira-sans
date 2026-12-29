@@ -1,5 +1,5 @@
 // Outlines as lines of text, in the form of compare/dump.py: M x y, L x y, C x y x y x y and Z.
-import { readFile } from "std:fs"
+import * as fs from "std:fs"
 import { Path } from "./path"
 import { Box, Side, Tracer } from "./side"
 
@@ -53,4 +53,4 @@ export class Reader(rows: Array<string>, at: int = 0) {
     }
 }
 
-export function reader(file: string): Reader { return Reader(readFile(file).split("\n")) }
+export function reader(file: string): Reader { return Reader(fs.readFile(file).split("\n")) }

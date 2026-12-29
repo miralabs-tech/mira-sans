@@ -1,5 +1,5 @@
 // Everything that is neither a letter nor a figure, in the order of the font.
-import { cos, min, sin } from "std:math"
+import * as math from "std:math"
 import { assert } from "std:test"
 import { Level, Logo } from "../design/logo"
 import { Pen } from "../design/pen"
@@ -206,8 +206,8 @@ export class Symbols(): Pen, Alphabet {
         let arms: Array<Path> = []
         for i in 0..<3 {
             let turned = 3.141592653589793 / 2.0 + i * 3.141592653589793 / 3.0
-            let x = r * cos(turned)
-            let rise = r * sin(turned)
+            let x = r * math.cos(turned)
+            let rise = r * math.sin(turned)
             arms.push(self.flat(0.82).line([Vertex(-x, y - rise), Vertex(x, y + rise)]))
         }
         return union(arms)
@@ -285,7 +285,7 @@ export class Symbols(): Pen, Alphabet {
 
     private function euro(self): Path {
         let wide = self.widthN() + 0.12 * self.counter
-        let k = min(1.55 * self.halfBar(), 76.0)
+        let k = math.min(1.55 * self.halfBar(), 76.0)
         let round = self.pill(wide, 0.0, Level.cap).without(self.mouth(wide, 0.735 * Level.cap, 0.265 * Level.cap))
         return union([round.move(58.0, 0.0), euroBar(wide, k, 0.5 * Level.cap - 26.0 - k), euroBar(wide, k, 0.5 * Level.cap + 26.0)])
     }
@@ -309,7 +309,7 @@ export class Symbols(): Pen, Alphabet {
     private function yen(self): Path {
         let letter = self.capitals(self.stem).y()
         let x = letter.bounds().centre().x
-        let k = min(1.5 * self.halfBar(), 78.0)
+        let k = math.min(1.5 * self.halfBar(), 78.0)
         let y = 0.40 * Level.cap - 30.0
         return union([letter, rect(x - 188.0, y - k, x + 188.0, y), rect(x - 188.0, y - k - 50.0 - k, x + 188.0, y - k - 50.0)])
     }
@@ -331,7 +331,7 @@ export class Symbols(): Pen, Alphabet {
         let low = -0.19 * Level.cap + thin.halfBar()
         let step = (crown - low) / 3.0
         let cx = wide / 2.0
-        let r = min(cx - left, 0.54 * step / self.contrast)
+        let r = math.min(cx - left, 0.54 * step / self.contrast)
         let round = Arc.largest
         return union([
             thin.line([Vertex(cx, crown), Vertex(left, crown, round), Vertex(left, crown - step, round), Vertex(right, crown - step, round), Vertex(right, crown - 2.0 * step, round), Vertex(cx, crown - 2.0 * step)]),

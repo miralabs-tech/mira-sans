@@ -1,5 +1,5 @@
 // Where sides meet: the parts of a curve, its nearest point, its crossings.
-import { abs, max, min } from "std:math"
+import * as math from "std:math"
 import { Box, Side, at, hull, speed } from "./side"
 
 // The positions s on one side and t on the other where the two cross.
@@ -36,7 +36,7 @@ export function nearest(s: Side, p: Vec2): float {
         let v = s.speed(t)
         let size = v.dot(v)
         if size == 0.0 { break }
-        t = max(0.0, min(1.0, t + (p - s.at(t)).dot(v) / size))
+        t = math.max(0.0, math.min(1.0, t + (p - s.at(t)).dot(v) / size))
     }
     return t
 }
@@ -45,7 +45,7 @@ function flat(s: Side): bool {
     if s is Curve {
         let b = s.b - s.a.lerp(s.d, 1.0 / 3.0)
         let c = s.c - s.a.lerp(s.d, 2.0 / 3.0)
-        return abs(b.x) < 0.02 && abs(b.y) < 0.02 && abs(c.x) < 0.02 && abs(c.y) < 0.02
+        return b.x.abs() < 0.02 && b.y.abs() < 0.02 && c.x.abs() < 0.02 && c.y.abs() < 0.02
     }
     return true
 }
@@ -62,9 +62,9 @@ export function settle(p: Side, q: Side, start: Meet, first: float, last: float)
         if k == 0.0 { return nil }
         let ds = (gap.x * w.y - gap.y * w.x) / k
         let dt = (gap.x * v.y - gap.y * v.x) / k
-        s = max(first, min(last, s + ds))
-        t = max(first, min(last, t + dt))
-        if abs(ds) + abs(dt) < 0.0000000000001 { break }
+        s = math.max(first, math.min(last, s + ds))
+        t = math.max(first, math.min(last, t + dt))
+        if ds.abs() + dt.abs() < 0.0000000000001 { break }
     }
     return (p.at(s) - q.at(t)).length() > 0.00001 ? nil : Meet(s, t)
 }

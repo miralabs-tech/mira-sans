@@ -1,6 +1,6 @@
 // The signs of the weight at work become a font file.
-import { writeBytes } from "std:fs"
-import { now } from "std:time"
+import * as fs from "std:fs"
+import * as time from "std:time"
 import { sortedBy } from "../core/list"
 import { Pen } from "../design/pen"
 import { Bearings, Weight } from "../design/weight"
@@ -28,6 +28,6 @@ export function writeFont(file: string, family: string, w: Weight, otherA: strin
     let pairs = kernPairs(w.bearing)
     if pairs == nil { return Err("a sign the kerning is measured by is missing") }
     // The font counts its seconds from 1904.
-    let face = Face(family, w, otherA, pairs.kerns(), now() / 1000 + 2082844800)
-    return Ok(writeBytes(file, fontFile(face)?))
+    let face = Face(family, w, otherA, pairs.kerns(), time.now() / 1000 + 2082844800)
+    return Ok(fs.writeBytes(file, fontFile(face)?))
 }

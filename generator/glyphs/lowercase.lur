@@ -1,5 +1,5 @@
 // The lowercase letters.
-import { min } from "std:math"
+import * as math from "std:math"
 import { Level, Logo } from "../design/logo"
 import { Pen } from "../design/pen"
 import { Bearings } from "../design/weight"
@@ -70,7 +70,7 @@ export class Lowercase(): Pen, Alphabet {
 
     function c(self): Path {
         let wide = self.widthO()
-        let r = self.contrast * min(wide / 2.0 - self.halfStem(), (Level.x - 2.0 * self.halfBar()) / 2.0 / self.contrast)
+        let r = self.contrast * math.min(wide / 2.0 - self.halfStem(), (Level.x - 2.0 * self.halfBar()) / 2.0 / self.contrast)
         let d = Level.x / 2.0 - self.halfBar() - r + Logo.slope * r
         return self.pill(wide, 0.0, Level.x).without(self.mouth(wide, Level.x / 2.0 + d, Level.x / 2.0 - d))
     }
@@ -255,7 +255,7 @@ export class ForeignLowercase(): Lowercase {
         let h = self.halfBar()
         let top = 0.94 * Level.x
         let stem = self.line([Vertex(0.24 * wide, Level.ascender - h), Vertex(wide - a, Level.ascender - h, wide / 2.0 - a), Vertex(wide - a, top / 2.0)])
-        let bar = min(1.5 * h, 62.0)
+        let bar = math.min(1.5 * h, 62.0)
         let x0 = 0.34 * wide
         let x1 = 0.92 * wide
         let y = Level.ascender - 2.0 * h - bar - 32.0

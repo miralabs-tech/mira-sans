@@ -1,5 +1,5 @@
 // The sides of an outline: straight or cubic.
-import { sqrt } from "std:math"
+import * as math from "std:math"
 import { last } from "../core/list"
 
 // A side runs from a to d; a curve leaves towards b and arrives from c.
@@ -46,7 +46,7 @@ function level(a: float, b: float, c: float, d: float, out: Array<float>) {
     let q = j * j - i * k
     if q < 0.0 { return }
     // Written without a subtraction of near values, so that a cubic close to a parabola keeps its extreme.
-    let m = j >= 0.0 ? -j - sqrt(q) : -j + sqrt(q)
+    let m = j >= 0.0 ? -j - q.sqrt() : -j + q.sqrt()
     let first = i == 0.0 ? 0.0 : m / i
     let second = m == 0.0 ? 0.0 : k / m
     if first > 0.0 && first < 1.0 { out.push(first) }

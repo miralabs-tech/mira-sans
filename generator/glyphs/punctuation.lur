@@ -1,5 +1,5 @@
 // Punctuation: every dot, comma and quote comes from the logo's detached piece.
-import { max } from "std:math"
+import * as math from "std:math"
 import { Level, Logo } from "../design/logo"
 import { Pen } from "../design/pen"
 import { Arc, Vertex, polygon, rect } from "../geometry/line"
@@ -84,7 +84,7 @@ export class Punctuation(): Pen {
         let r = cx - a
         let crown = Level.cap - h
         let foot = self.dotFoot() + self.pieceHeight() + self.slit()
-        let y = max(3.0 * Logo.unit, foot + Logo.slope * self.stem + h + 26.0)
+        let y = math.max(3.0 * Logo.unit, foot + Logo.slope * self.stem + h + 26.0)
         let q = self.flush(cx)
         let hook = self.line([Vertex(cx, crown), Vertex(wide - a, crown, r), Vertex(wide - a, y, r), Vertex(cx, y), Vertex(cx, -200.0)])
         return union([self.cutFoot(hook, cx - a, cx + a, foot), self.endLeft(cx - q, crown, q, cx + 2.0), self.piece().move(cx - a, self.dotFoot())])

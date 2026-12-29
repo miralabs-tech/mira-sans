@@ -1,7 +1,7 @@
 // Union, difference and intersection of outlines.
 // Every side is cut where it meets another, so that sides lying on each other become the same piece; a piece stays when
 // the shape is on one of its two hands only. Outer contours run clockwise, holes counterclockwise.
-import { abs, min } from "std:math"
+import * as math from "std:math"
 import { assert } from "std:test"
 import { filled, last, sortedBy } from "../core/list"
 import { turnTo } from "./angle"
@@ -47,7 +47,7 @@ class Piece(side: Side, box: Box, whole: Side, t0: float, t1: float, head: int, 
         if ways.length() == 1 { return ways[0] }
         let v = self.side.d
         var r = distance(self.side.a, v)
-        for way in ways { r = min(r, distance(way.run[0].side.d, v)) }
+        for way in ways { r = math.min(r, distance(way.run[0].side.d, v)) }
         let u = v - self.side.reversed().along(r / 4.0)
         var least = 10.0
         var found = ways[0]
@@ -171,7 +171,7 @@ class Plan(rule: Rule, operands: int, spots: Array<Vec2> = [], pieces: Array<Pie
         var found: int? = nil
         var least = weld
         for i, q in self.spots.indexed() {
-            if abs(q.x - p.x) >= weld || abs(q.y - p.y) >= weld { continue }
+            if (q.x - p.x).abs() >= weld || (q.y - p.y).abs() >= weld { continue }
             let d = distance(p, q)
             if d < least {
                 least = d
@@ -309,7 +309,7 @@ class Plan(rule: Rule, operands: int, spots: Array<Vec2> = [], pieces: Array<Pie
         let out: Array<Border> = []
         for e in edges {
             let s = e.run[0].side
-            let upright = abs(s.d.x - s.a.x) > abs(s.d.y - s.a.y)
+            let upright = (s.d.x - s.a.x).abs() > (s.d.y - s.a.y).abs()
             let forward = upright ? s.d.x > s.a.x : s.d.y > s.a.y
             let lowerIsLeft = forward != upright
             let lower = self.below(e, edges, upright)
@@ -342,7 +342,7 @@ class Plan(rule: Rule, operands: int, spots: Array<Vec2> = [], pieces: Array<Pie
                 let v = p.side.d - p.side.a
                 let size = along.length()
                 let t = v.dot(along)
-                if t > 0.0 && t < size * size && abs(v.x * along.y - v.y * along.x) < size * weld {
+                if t > 0.0 && t < size * size && (v.x * along.y - v.y * along.x).abs() < size * weld {
                     return [self.piece(Line(a: p.side.a, d: q.side.d), 0.0, 1.0, p.head, q.tail, p.owner)]
                 }
             }

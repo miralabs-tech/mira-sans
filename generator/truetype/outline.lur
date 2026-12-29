@@ -1,5 +1,5 @@
 // An outline as TrueType holds it: integer points, and quadratics in place of the cubics.
-import { abs, floor, max, min, sqrt } from "std:math"
+import * as math from "std:math"
 import { sortedBy } from "../core/list"
 import { Path } from "../geometry/path"
 import { Box, Contour, Side } from "../geometry/side"
@@ -24,10 +24,10 @@ export class Outline(contours: Array<Array<Point>> = []) {
         let box = Extent(first.x, first.y, first.x, first.y)
         for contour in self.contours {
             for p in contour {
-                box.x0 = min(box.x0, p.x)
-                box.y0 = min(box.y0, p.y)
-                box.x1 = max(box.x1, p.x)
-                box.y1 = max(box.y1, p.y)
+                box.x0 = math.min(box.x0, p.x)
+                box.y0 = math.min(box.y0, p.y)
+                box.x1 = math.max(box.x1, p.x)
+                box.y1 = math.max(box.y1, p.y)
             }
         }
         return box
@@ -52,7 +52,7 @@ export function control(s: Side): Vec2? {
 
 // Whether the point between two quadratics is the middle of their controls.
 export function implied(on: Vec2, before: Vec2, after: Vec2): bool {
-    return abs(on.x - (before.x + after.x) * 0.5) < 0.000002 && abs(on.y - (before.y + after.y) * 0.5) < 0.000002
+    return (on.x - (before.x + after.x) * 0.5).abs() < 0.000002 && (on.y - (before.y + after.y) * 0.5).abs() < 0.000002
 }
 
 function halves(s: Side.Curve): Array<Side.Curve> {
@@ -111,7 +111,7 @@ function fits(s: Side.Curve, depth: int): bool {
 
 function dot(a: Vec2, b: Vec2): float {
     let sum = a.dot(b)
-    return abs(sum) < 0.000000000000001 ? 0.0 : sum
+    return sum.abs() < 0.000000000000001 ? 0.0 : sum
 }
 
 // The control of the one quadratic that follows the curve, where its handles meet.
@@ -134,7 +134,7 @@ function errorFactor(n: int): float {
     if n <= 3 { return error }
     let c = (n - 3.0) / (4 * (n - 1))
     let w = c / 3.0
-    return max(error, c + 2.0 * w * sqrt(w))
+    return math.max(error, c + 2.0 * w * w.sqrt())
 }
 
 // The controls of the quadratics that follow a cubic, as few as the tolerance allows.
@@ -154,7 +154,7 @@ function controls(s: Side.Curve): Array<Vec2> {
 }
 
 // A half that arrives as 42.49999999999998 is still a half: it rounds up.
-function rounded(v: float): int { return int(floor(v + 0.5 + 0.000001)) }
+function rounded(v: float): int { return int((v + 0.5 + 0.000001).floor()) }
 
 function point(v: Vec2, on: bool): Point { return Point(rounded(v.x), rounded(v.y), on) }
 

@@ -1,5 +1,5 @@
 // Kerning from the white between two signs, measured level by level.
-import { abs, max, min } from "std:math"
+import * as math from "std:math"
 import { roundEven } from "../core/number"
 import { Level } from "../design/logo"
 import { Path } from "../geometry/path"
@@ -53,8 +53,8 @@ class Profile(@id name: string, advance: int, levels: Array<Ink?>) {
             let right = next.levels[i]
             let after = left == nil ? most : self.advance - left.right
             let before = right == nil ? most : right.left
-            if left != nil && right != nil { least = min(least ?? after + before, after + before) }
-            sum += min(after + before, most)
+            if left != nil && right != nil { least = math.min(least ?? after + before, after + before) }
+            sum += math.min(after + before, most)
         }
         return White(sum / count, least)
     }
@@ -126,11 +126,11 @@ export function kernPairs(bearing: float): Array<Pair>? {
             let least = white.least
             if least != nil {
                 let diagonal = among(a, "kvwxyKRVWXY") && !right.isMark() || among(b, "vwxyVWXY") && !left.isMark()
-                k = max(k, (diagonal ? 1.35 : 0.62) * bearing - least)
+                k = math.max(k, (diagonal ? 1.35 : 0.62) * bearing - least)
             }
             if left.isMark() || right.isMark() { k = k * 0.72 }
-            k = max(k, -115.0)
-            if abs(k) >= 7.0 { out.push(Pair(a, b, roundEven(k))) }
+            k = math.max(k, -115.0)
+            if k.abs() >= 7.0 { out.push(Pair(a, b, roundEven(k))) }
         }
     }
     return out

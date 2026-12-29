@@ -1,5 +1,5 @@
 // The capital letters.
-import { min } from "std:math"
+import * as math from "std:math"
 import { Level, Logo } from "../design/logo"
 import { Pen } from "../design/pen"
 import { Bearings } from "../design/weight"
@@ -144,7 +144,7 @@ export class Capitals(): Pen, Alphabet {
         let wide = self.span(2.0, 2.75)
         let a = self.halfStem()
         let y = 3.0 * Logo.unit
-        let leg = self.line([Vertex(a, y), Vertex(wide - a, y, min(self.span(0.5, 1.75), y / self.contrast)), Vertex(wide - a, 0.0)])
+        let leg = self.line([Vertex(a, y), Vertex(wide - a, y, math.min(self.span(0.5, 1.75), y / self.contrast)), Vertex(wide - a, 0.0)])
         return union([self.full(), self.bowl(wide, y - self.halfBar(), Level.cap), leg])
     }
 
@@ -169,7 +169,7 @@ export class Capitals(): Pen, Alphabet {
         let wide = self.widthH()
         let a = self.halfStem()
         let y = 2.5 * Logo.unit + self.halfBar()
-        let r = min(wide / 2.0 - a, (Level.cap - y) / self.contrast)
+        let r = math.min(wide / 2.0 - a, (Level.cap - y) / self.contrast)
         let fork = self.line([Vertex(a, Level.cap), Vertex(a, y, r), Vertex(wide - a, y, r), Vertex(wide - a, Level.cap)])
         return union([fork, rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, y)])
     }

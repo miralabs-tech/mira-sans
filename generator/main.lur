@@ -1,7 +1,7 @@
 // Builds the family: mirasans [--name "Mira Sans Web"] [--a round] [--zero slashed] [--weights Regular,Bold] [--finish <program>]
 // Fonts go to fonts/, a variant to variants/<Name>/. The finisher, in C, hints each file and writes its WOFF2.
-import { mkdir } from "std:fs"
-import { args, exit } from "std:os"
+import * as fs from "std:fs"
+import * as os from "std:os"
 import { processExitCode, processStderr, run } from "std:process"
 import { Pen } from "./design/pen"
 import { Bearings, Weight } from "./design/weight"
@@ -57,14 +57,14 @@ class Family(name: string = Family.released, choice: Choice = Choice(false, fals
 
 function stop(why: string, code: int) {
     print(why)
-    exit(code)
+    os.exit(code)
 }
 
-match Family().read(args()) {
+match Family().read(os.args()) {
     Err(why) => { stop(why, 2) },
     Ok(family) => {
-        mkdir(family.folder())
-        mkdir("build")
+        fs.mkdir(family.folder())
+        fs.mkdir("build")
         for w in family.wanted() {
             match family.build(w) {
                 Ok(count) => print(w.name .. ": " .. count .. " signs"),

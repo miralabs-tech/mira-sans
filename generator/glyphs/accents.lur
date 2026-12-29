@@ -1,5 +1,5 @@
 // The marks, and the accented letters: a letter, a mark, and where the one goes on the other.
-import { max, min } from "std:math"
+import * as math from "std:math"
 import { assert } from "std:test"
 import { hex4, roundEven } from "../core/number"
 import { Level, Logo } from "../design/logo"
@@ -97,7 +97,7 @@ export class Marks(): Pen {
     private function ogonek(self): Path {
         let k = 82.0 / 118.0
         let length = Vec2(1.0, k).length()
-        let t = min(0.26 * self.stem + 32.6, self.stem / length)
+        let t = math.min(0.26 * self.stem + 32.6, self.stem / length)
         let x = self.halfStem() - t / 2.0 * length
         let y = -218.0 + t / 2.0
         return Pen(t, 1.0, self.counter).line([Vertex(x + 26.0 * k, 26.0), Vertex(x - 92.0 * k, -92.0, 60.0), Vertex(x - 92.0 * k, y, 74.0), Vertex(x + 62.0, y)])
@@ -178,7 +178,7 @@ export class Accents(): Marks, Alphabet {
             "l" => box.x0 + self.stem + 0.26 * self.stem + 14.0,
             _ => box.x1 + 0.26 * self.stem + 14.0,
         }
-        let y = base == "t" ? max(24.0, Level.x + 36.0 - quote.bounds().y0) : 24.0
+        let y = base == "t" ? math.max(24.0, Level.x + 36.0 - quote.bounds().y0) : 24.0
         return union([letter, quote.move(x - quote.bounds().x0, y)])
     }
 
