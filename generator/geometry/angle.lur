@@ -1,3 +1,4 @@
+// Angles of vectors, which the standard library does not have yet.
 import * as math from "std:math"
 
 // The angle of v from the x axis, in radians: Newton on the sine of what is left to turn.

@@ -1,3 +1,4 @@
+// The kerning pairs by the numbers of the signs, accented letters included.
 import { roundEven } from "../core/number"
 import { Sign } from "../glyphs/sign"
 import { Kern } from "../truetype/table"

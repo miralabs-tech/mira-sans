@@ -1,3 +1,4 @@
+// The tables that go by character: cmap and OS/2.
 import { last, sortedBy } from "../core/list"
 import { Pen } from "../design/pen"
 import { Bearings, Weight } from "../design/weight"
@@ -6,7 +7,7 @@ import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Sign } from "../glyphs/sign"
 import { Block, unicodeBlocks } from "./data"
-import { Face, Kern, Table, Vertical, isBold, lineWidth } from "./table"
+import { Face, Table, Vertical, isBold, lineWidth } from "./table"
 import { Writer } from "./writer"
 
 type Character(code: int, glyph: int)

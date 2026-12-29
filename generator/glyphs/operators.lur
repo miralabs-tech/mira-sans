@@ -1,3 +1,4 @@
+// The mathematical operators, all of one width.
 import { Level, Logo } from "../design/logo"
 import { Pen } from "../design/pen"
 import { Vertex, rect } from "../geometry/line"

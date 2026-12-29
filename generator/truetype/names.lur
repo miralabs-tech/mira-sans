@@ -1,3 +1,4 @@
+// The names of the font and of its signs: name and post.
 import { Pen } from "../design/pen"
 import { Bearings, Weight } from "../design/weight"
 import { Vertex } from "../geometry/line"
@@ -5,7 +6,7 @@ import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Sign } from "../glyphs/sign"
 import { macNames } from "./data"
-import { Face, Kern, Table, lineWidth } from "./table"
+import { Face, Table, lineWidth } from "./table"
 import { Writer } from "./writer"
 
 type Label(id: int, text: string)

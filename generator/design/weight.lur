@@ -1,3 +1,4 @@
+// The five weights, and the white they leave beside a sign.
 import { Vertex } from "../geometry/line"
 import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"

@@ -1,3 +1,4 @@
+// The currency signs: a letter and its bars, except the euro and the pound.
 import * as math from "std:math"
 import { Level, Logo } from "../design/logo"
 import { Pen } from "../design/pen"

@@ -1,13 +1,14 @@
+// The outlines, and where each one starts: glyf and loca.
 import * as math from "std:math"
 import { last } from "../core/list"
 import { Pen } from "../design/pen"
-import { Bearings, Weight } from "../design/weight"
+import { Bearings } from "../design/weight"
 import { Vertex } from "../geometry/line"
 import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Sign } from "../glyphs/sign"
 import { Extent, Outline, Point } from "./outline"
-import { Face, Kern, Table } from "./table"
+import { Table } from "./table"
 import { Writer } from "./writer"
 
 export class Glyf(offsets: Array<int> = [0]): Table {

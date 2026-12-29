@@ -1,6 +1,7 @@
+// The features: kerning in GPOS, the other forms of the a and the zero in GSUB.
 import { last } from "../core/list"
 import { Pen } from "../design/pen"
-import { Bearings, Weight } from "../design/weight"
+import { Bearings } from "../design/weight"
 import { Vertex } from "../geometry/line"
 import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"

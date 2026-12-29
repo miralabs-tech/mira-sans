@@ -1,13 +1,14 @@
+// The measures of the font and of every sign: head, hhea, hmtx and maxp.
 import * as math from "std:math"
 import { Pen } from "../design/pen"
-import { Bearings, Weight } from "../design/weight"
+import { Bearings } from "../design/weight"
 import { Vertex } from "../geometry/line"
 import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Sign } from "../glyphs/sign"
 import { Extent, Outline, Point } from "./outline"
-import { Glyf, Loca } from "./shapes"
-import { Face, Kern, Table, Vertical, isBold } from "./table"
+import { Loca } from "./shapes"
+import { Face, Table, Vertical, isBold } from "./table"
 import { Writer } from "./writer"
 
 export class Head(loca: Loca): Table {
