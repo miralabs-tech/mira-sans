@@ -66,7 +66,8 @@ function flattened(contour: Contour): Contour {
     return tracer.sides
 }
 
-// The ink of a sign at the levels 0, 20, 40..., nil where there is none. The class keeps those of the weight at work.
+// The ink of a sign at the levels 0, 20, 40..., nil where there is none. The class keeps those of the weight
+// at work.
 class Profile(@id name: string, advance: int, levels: Array<Ink?>) {
     // The white between this sign and the next up to the height `top`; no level counts for more than `most`.
     function white(self, next: Profile, top: float, most: float): White {
@@ -95,8 +96,8 @@ class Profile(@id name: string, advance: int, levels: Array<Ink?>) {
         return among(self.name, openLeftLetters) || openLeftMarks.contains(self.name)
     }
 
-    // Whether the pair is worth measuring: one of the two at least has a side that opens, and the two can follow
-    // each other.
+    // Whether the pair is worth measuring: one of the two at least has a side that opens, and the two can
+    // follow each other.
     function meets(self, next: Profile): bool {
         if !self.opensRight() && !next.opensLeft() { return false }
         if self.isMark() && next.isMark() { return false }

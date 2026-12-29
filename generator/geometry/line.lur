@@ -112,8 +112,8 @@ export class Polyline(vertices: Array<Vertex>, closed: bool = true) {
         return Polyline(out, self.closed)
     }
 
-    // The largest radii that fit: two arcs share the side between them, and a small one leaves the rest to the
-    // other.
+    // The largest radii that fit: two arcs share the side between them, and a small one leaves the rest to
+    // the other.
     private function fitted(self): Polyline {
         let length = self.lengths()
         // What an arc of radius 1 takes of its sides, then what each arc takes.
@@ -145,8 +145,8 @@ export class Polyline(vertices: Array<Vertex>, closed: bool = true) {
         return next
     }
 
-    // The line under a pen: a stem is w wide, a bar contrast * w high. The pen draws on a page as much taller,
-    // scaled back at the end.
+    // The line under a pen: a stem is w wide, a bar contrast * w high. The pen draws on a page as much
+    // taller, scaled back at the end.
     function stroke(self, w: float, contrast: float): Path {
         let tall: Array<Vertex> = []
         for v in self.vertices { tall.push(Vertex(v.x, v.y / contrast, v.r)) }

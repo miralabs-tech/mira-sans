@@ -55,8 +55,8 @@ function packed(flags: Array<int>, out: Writer) {
     }
 }
 
-// The moves from point to point along one axis, and the flags that say how each is written: `short` for one byte,
-// `still` for no move, or for a short one upwards.
+// The moves from point to point along one axis, and the flags that say how each is written: `short` for one
+// byte, `still` for no move, or for a short one upwards.
 class Moves(short: int, still: int, at: int = 0, out: Writer = Writer()) {
     function to(self, v: int): int {
         let d = v - self.at

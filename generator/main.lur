@@ -1,6 +1,7 @@
 // Builds the family: mirasans [--name "Mira Sans Web"] [--a round] [--zero slashed] [--weights Regular,Bold]
 //                             [--finish <program>]
-// Fonts go to fonts/, a variant to variants/<Name>/. The finisher, in C, hints each file and writes its WOFF2.
+// Fonts go to fonts/, a variant to variants/<Name>/. The finisher, in C, hints each file and writes its
+// WOFF2.
 import * as fs from "std:fs"
 import * as os from "std:os"
 import { processExitCode, processStderr, run } from "std:process"
@@ -24,7 +25,9 @@ class Family(
     // The name in a file name.
     function slug(self): string { return self.name.split(" ").join("") }
 
-    function folder(self): string { return self.name == Family.released ? "fonts" : "variants/" .. self.slug() }
+    function folder(self): string {
+        return self.name == Family.released ? "fonts" : "variants/" .. self.slug()
+    }
 
     function wanted(self): Array<Weight> {
         return Weight.where(function(w: Weight): bool {
@@ -40,7 +43,9 @@ class Family(
             match given[i] {
                 "--name" => { self.name = value },
                 "--a" if value == "round" || value == "double" => { self.choice.roundA = value == "round" },
-                "--zero" if value == "slashed" || value == "open" => { self.choice.slashedZero = value == "slashed" },
+                "--zero" if value == "slashed" || value == "open" => {
+                    self.choice.slashedZero = value == "slashed"
+                },
                 "--weights" => { self.weights = value.split(",") },
                 "--finish" => { self.finisher = value },
                 _ => { return Err("unknown option: " .. given[i] .. " " .. value) },

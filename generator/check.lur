@@ -1,7 +1,7 @@
 // Checks the drawings:
 //   check                      the grid and the corners; exit 1 when one finds something
-//   check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file, writes
-//                              there the outlines the site shows on it
+//   check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file,
+//                              writes there the outlines the site shows on it
 //   check corners              stray corners and overlaps, five weights, accented letters included
 //   check chars [chars.txt]    prints or writes every character of the font
 import * as fs from "std:fs"
@@ -67,7 +67,9 @@ class CornerCheck(): Check {
                 if sign.isDrawn() { self.look(sign, w.name) }
             }
         }
-        for faults in Faults { print(faults.name .. "  " .. faults.first .. ", " .. faults.count .. " in all") }
+        for faults in Faults {
+            print(faults.name .. "  " .. faults.first .. ", " .. faults.count .. " in all")
+        }
         let checked = Weight.count() .. " weights checked, accented letters included"
         print(Faults.count() .. " glyphs with stray corners, " .. checked)
         return Faults.count() == 0

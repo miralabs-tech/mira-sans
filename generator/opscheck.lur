@@ -1,4 +1,5 @@
-// Runs the operations of a .ops file, or the simplification of a .glyphs file, and writes them in the same form.
+// Runs the operations of a .ops file, or the simplification of a .glyphs file, and writes them in the same
+// form.
 // opscheck <in.ops> <out.ops>   opscheck <in.glyphs> <out.simple>
 import * as fs from "std:fs"
 import * as os from "std:os"

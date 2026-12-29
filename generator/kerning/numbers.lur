@@ -27,7 +27,8 @@ class Kerning(count: int, values: HashMap<int, int> = {}) {
     }
 }
 
-// What kerns like a letter: its forms, and the accented letters made of it. The class keeps those already gathered.
+// What kerns like a letter: its forms, and the accented letters made of it. The class keeps those already
+// gathered.
 class Kin(@id name: string, forms: Array<Sign>, accented: Array<Sign>)
 
 function kin(name: string): Kin {
