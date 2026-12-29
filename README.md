@@ -35,7 +35,7 @@ Both families have five weights (Light 300, Regular 400, Medium 500, SemiBold 60
 
 ## Use it
 
-Download the files from [`fonts/sans`](./fonts/sans) and [`fonts/mono`](./fonts/mono): `.woff2` for the web (24 kB each for Sans, 18 kB for Mono), `.ttf` to install. The [site](https://miralabs-tech.github.io/miralabs-font/) shows Mira Sans and [composes a variant](https://miralabs-tech.github.io/miralabs-font/composer/), with your shapes and your name, in the browser.
+Download the files from [`fonts/sans`](./fonts/sans) and [`fonts/mono`](./fonts/mono): `.woff2` for the web (24 kB each for Sans, 18 kB for Mono), `.ttf` to install. The [site](https://miralabs-tech.github.io/miralabs-font/) shows both families and [composes a variant](https://miralabs-tech.github.io/miralabs-font/composer/) of Mira Sans, with your shapes and your name, in the browser.
 
 ```css
 @font-face {
