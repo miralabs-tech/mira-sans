@@ -3,22 +3,26 @@ import { useFieldContext } from "@/standarui/react/field-context";
 import warning from "@miralabs-tech/icones/esm/exclamationmark.triangle.js";
 import { type ReactNode, useState } from "react";
 import { Action, Checks, Choices, Icon } from "./controls";
-import { font, kilobytes, type LetterA, shapes, type Style, WEIGHTS, type Zero } from "./font";
+import { font, type FontId, FONTS, kilobytes, type LetterA, shapes, type Style, WEIGHTS, type Zero } from "./font";
 import { renameTtf, renameWoff2, slugOf } from "./font-name";
 import type { PageProps } from "./shell";
 import { zip } from "./zip";
 
-const RELEASED = "Mira Sans";
 /** Windows shows 31 letters of a family, and "SemiBold" with its space takes nine. */
 const LONGEST_NAME = 22;
 const FORMATS = [["ttf", renameTtf], ["woff2", renameWoff2]] as const;
+const FAMILIES: Readonly<Record<FontId, { readonly font: string; readonly suggestion: string; readonly word: string; readonly line: string }>> = {
+  sans: { font: "var(--font-sans)", suggestion: "Mira Sans Web", word: "Départ à 10\u00a0h\u00a020 du quai\u00a008", line: "La marée passe à 08\u00a0h\u00a040" },
+  mono: { font: "var(--font-mono)", suggestion: "Mira Mono Code", word: "const area = 0x0a;", line: "map(a => a + 100)" },
+};
 
-function faultOf(name: string, a: LetterA, zero: Zero): string | null {
+function faultOf(name: string, family: FontId, a: LetterA, zero: Zero): string | null {
   const slug = slugOf(name);
   if (!name.trim()) return "Donnez un nom à la variante.";
   if (!slug) return "Mettez au moins une lettre de a à z ou un chiffre.";
-  const changed = a !== "double" || zero !== "open";
-  return changed && slug.toLowerCase() === slugOf(RELEASED).toLowerCase() ? "Choisissez un autre nom : Mira Sans est la police d’origine." : null;
+  const taken = FONTS.find((f) => slugOf(f.name).toLowerCase() === slug.toLowerCase());
+  const released = taken?.id === family && a === "double" && zero === taken.zero;
+  return taken && !released ? `Choisissez un autre nom : ${taken.name} existe déjà.` : null;
 }
 
 async function bytes(url: string): Promise<Uint8Array> {
@@ -37,26 +41,27 @@ function save(file: Blob, name: string): void {
 
 interface Variant {
   readonly name: string;
+  readonly family: FontId;
   readonly a: LetterA;
   readonly zero: Zero;
   readonly styles: readonly Style[];
 }
 
-async function download(root: string, { name, a, zero, styles }: Variant): Promise<void> {
+async function download(root: string, { name, family, a, zero, styles }: Variant): Promise<void> {
   const slug = slugOf(name);
   const fonts = styles.flatMap((style) =>
     FORMATS.map(async ([ext, rename]) => ({
       name: `${slug}-${style}.${ext}`,
-      data: rename(await bytes(`${root}variants/${a}-${zero}/${style}.${ext}`), name),
+      data: rename(await bytes(`${root}variants/${family}/${a}-${zero}/${style}.${ext}`), name),
     })),
   );
   const licence = bytes(`${root}OFL.txt`).then((data) => ({ name: "OFL.txt", data }));
   save(zip(await Promise.all([...fonts, licence])), `${slug}.zip`);
 }
 
-const Shape = ({ sample, features, children }: { readonly sample: string; readonly features: string; readonly children: ReactNode }) => (
+const Shape = ({ sample, family, features, children }: { readonly sample: string; readonly family: string; readonly features: string; readonly children: ReactNode }) => (
   <>
-    <b aria-hidden="true" style={{ fontFeatureSettings: features }}>
+    <b aria-hidden="true" style={{ fontFamily: family, fontFeatureSettings: features }}>
       {sample}
     </b>
     {children}
@@ -125,16 +130,20 @@ export function Compose({ marque, root }: PageProps) {
   const [a, setA] = useState<LetterA>("round");
   const [zero, setZero] = useState<Zero>("slashed");
   const [styles, setStyles] = useState<readonly Style[]>(["Regular", "SemiBold"]);
-  const [typed, setTyped] = useState("Mira Sans Web");
+  const [family, setFamily] = useState<FontId>("sans");
+  const [typed, setTyped] = useState<string | null>(null);
 
   const [packed, setPacked] = useState<Variant | null>(null);
 
-  const name = typed.trim();
-  const fault = faultOf(typed, a, zero);
+  const source = FONTS.find((f) => f.id === family) as (typeof FONTS)[number];
+  const sample = FAMILIES[family];
+  const value = typed ?? sample.suggestion;
+  const name = value.trim();
+  const fault = faultOf(value, family, a, zero);
   const chosen = WEIGHTS.filter((w) => styles.includes(w.style));
   const count = chosen.length;
   const many = count > 1 ? "s" : "";
-  const sizes = font.variants[`${a}-${zero}`];
+  const sizes = font.variants[family][`${a}-${zero}`];
 
   return (
     <>
@@ -142,6 +151,22 @@ export function Compose({ marque, root }: PageProps) {
         <h1 className="mira-title-1" data-mira="cut">Composer une variante</h1>
         <div className="compose">
           <form data-mira="arch" className="form" onSubmit={(e) => e.preventDefault()}>
+            <Field group label="Famille">
+              <Choices
+                className="choices"
+                label="Famille"
+                value={family}
+                onChange={setFamily}
+                options={FONTS.map((f) => ({
+                  value: f.id,
+                  content: (
+                    <Shape sample="i" family={FAMILIES[f.id].font} features={shapes("double", f.zero, f.zero)}>
+                      {f.name}
+                    </Shape>
+                  ),
+                }))}
+              />
+            </Field>
             <Field group label="Lettre a">
               <Choices
                 className="choices"
@@ -149,8 +174,8 @@ export function Compose({ marque, root }: PageProps) {
                 value={a}
                 onChange={setA}
                 options={[
-                  { value: "double", content: <Shape sample="a" features={shapes("double", "open")}>Deux étages</Shape> },
-                  { value: "round", content: <Shape sample="a" features={shapes("round", "open")}>Rond</Shape> },
+                  { value: "double", content: <Shape sample="a" family={sample.font} features={shapes("double", source.zero, source.zero)}>Deux étages</Shape> },
+                  { value: "round", content: <Shape sample="a" family={sample.font} features={shapes("round", source.zero, source.zero)}>Rond</Shape> },
                 ]}
               />
             </Field>
@@ -161,8 +186,8 @@ export function Compose({ marque, root }: PageProps) {
                 value={zero}
                 onChange={setZero}
                 options={[
-                  { value: "open", content: <Shape sample="0" features={shapes("double", "open")}>Ouvert</Shape> },
-                  { value: "slashed", content: <Shape sample="0" features={shapes("double", "slashed")}>Barré</Shape> },
+                  { value: "open", content: <Shape sample="0" family={sample.font} features={shapes("double", "open", source.zero)}>Ouvert</Shape> },
+                  { value: "slashed", content: <Shape sample="0" family={sample.font} features={shapes("double", "slashed", source.zero)}>Barré</Shape> },
                 ]}
               />
             </Field>
@@ -181,18 +206,18 @@ export function Compose({ marque, root }: PageProps) {
               helperText={fault === null ? "C’est le nom affiché dans vos logiciels." : null}
               errorText={fault === null ? null : wrong(fault)}
             >
-              <NameInput value={typed} onChange={setTyped} />
+              <NameInput value={value} onChange={setTyped} />
             </Field>
           </form>
           <div className="sheet" data-mira="cut" data-theme={`${marque}-jour`}>
-            <div key={`${a} ${zero}`} className="show" data-mira="cut again" style={{ fontFeatureSettings: shapes(a, zero) }}>
+            <div key={`${family} ${a} ${zero}`} className="show" data-mira="cut again" style={{ fontFamily: sample.font, fontFeatureSettings: shapes(a, zero, source.zero) }}>
               <p className="word" style={{ fontWeight: chosen.at(-1)?.weight ?? 600 }}>
-                Départ à 10&nbsp;h&nbsp;20 du quai&nbsp;08
+                {sample.word}
               </p>
               <ul className="runs">
                 {chosen.map(({ style, weight }) => (
                   <li key={style} style={{ fontWeight: weight }}>
-                    La marée passe à 08&nbsp;h&nbsp;40
+                    {sample.line}
                   </li>
                 ))}
               </ul>
@@ -202,7 +227,7 @@ export function Compose({ marque, root }: PageProps) {
                 <ul aria-label="Graisses de la variante">
                   {chosen.map(({ style }) => (
                     <li key={style}>
-                      {slugOf(name) || "MiraSans"}-{style}, {kilobytes(sizes[style].ttf + sizes[style].woff2, 0)}
+                      {slugOf(name) || source.file}-{style}, {kilobytes(sizes[style].ttf + sizes[style].woff2, 0)}
                     </li>
                   ))}
                 </ul>
@@ -216,7 +241,7 @@ export function Compose({ marque, root }: PageProps) {
                 failed="Un fichier n’est pas arrivé. Réessayez."
                 disabled={count === 0 || fault !== null}
                 run={async () => {
-                  const variant = { name, a, zero, styles: chosen.map((w) => w.style) };
+                  const variant = { name, family, a, zero, styles: chosen.map((w) => w.style) };
                   await download(root, variant);
                   setPacked(variant);
                 }}

@@ -276,5 +276,6 @@ body { margin: 0; }
   .sheet .word { font-size: 52px; }
   .runs { font-size: 25px; }
   .pack { grid-template-columns: minmax(0, 1fr); }
+  .pack .action > button { width: 100%; padding-inline: 8px; }
   .foot { align-items: flex-start; flex-direction: column; }
 }

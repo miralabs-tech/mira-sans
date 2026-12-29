@@ -1,6 +1,6 @@
 # The site of the Miralabs fonts
 
-[miralabs-tech.github.io/miralabs-font](https://miralabs-tech.github.io/miralabs-font/): the page that shows Mira Sans and Mira Mono, and the one that composes a variant of Mira Sans in the browser. This branch holds the site alone; the fonts live on [`main`](https://github.com/miralabs-tech/miralabs-font/tree/main).
+[miralabs-tech.github.io/miralabs-font](https://miralabs-tech.github.io/miralabs-font/): the page that shows Mira Sans and Mira Mono, and the one that composes a variant of either in the browser. This branch holds the site alone; the fonts live on [`main`](https://github.com/miralabs-tech/miralabs-font/tree/main).
 
 Made with [standarui](https://github.com/miralabs-tech/standarui) and [bun](https://bun.sh).
 
