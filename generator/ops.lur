@@ -168,7 +168,7 @@ function gap(p: Piece, q: Piece): float {
 class Plan(rule: Rule, operands: int, spots: Array<Vec2> = [], pieces: Array<Piece> = []) {
     // The spot a point falls on, a new one when none is close.
     function spot(self, p: Vec2): int {
-        var found = -1
+        var found: int? = nil
         var least = weld
         for i, q in self.spots.indexed() {
             if abs(q.x - p.x) >= weld || abs(q.y - p.y) >= weld { continue }
@@ -178,7 +178,7 @@ class Plan(rule: Rule, operands: int, spots: Array<Vec2> = [], pieces: Array<Pie
                 found = i
             }
         }
-        if found >= 0 { return found }
+        if found != nil { return found }
         self.spots.push(p)
         return self.spots.length() - 1
     }
