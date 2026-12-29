@@ -80,22 +80,34 @@ export function flipx(p: Path, w: float): Path { return tr(p, -1.0, 0.0, 0.0, 1.
 export function flipy(p: Path, h: float): Path { return tr(p, 1.0, 0.0, 0.0, -1.0, 0.0, h) }
 export function turn(p: Path, w: float, h: float): Path { return tr(p, -1.0, 0.0, 0.0, -1.0, w, h) }
 
-# Where a cubic coordinate stops growing, between its ends.
-function peaks(a: float, b: float, c: float, d: float): Array<float> {
-    let out: Array<float> = []
+export function speed(s: Side, t: float): Pt {
+    if !s.curved { return pt(s.d.x - s.a.x, s.d.y - s.a.y) }
+    let u = 1.0 - t
+    let a = 3.0 * u * u
+    let b = 6.0 * u * t
+    let c = 3.0 * t * t
+    return pt(a * (s.b.x - s.a.x) + b * (s.c.x - s.b.x) + c * (s.d.x - s.c.x), a * (s.b.y - s.a.y) + b * (s.c.y - s.b.y) + c * (s.d.y - s.c.y))
+}
+
+function level(a: float, b: float, c: float, d: float, out: Array<float>) {
     let i = -a + 3.0 * b - 3.0 * c + d
-    let j = 2.0 * (a - 2.0 * b + c)
+    let j = a - 2.0 * b + c
     let k = b - a
-    let keep = function(t: float) { if t > 0.0 && t < 1.0 { out.push(t) } }
-    if abs(i) < 0.000000001 {
-        if abs(j) > 0.000000001 { keep(-k / j) }
-        return out
-    }
-    let q = j * j - 4.0 * i * k
-    if q >= 0.0 {
-        keep((-j + sqrt(q)) / (2.0 * i))
-        keep((-j - sqrt(q)) / (2.0 * i))
-    }
+    let found: Array<float> = []
+    let q = j * j - i * k
+    if q < 0.0 { return }
+    # Written without a subtraction of near values, so that a cubic close to a parabola keeps its extreme.
+    let m = j >= 0.0 ? -j - sqrt(q) : -j + sqrt(q)
+    if i != 0.0 { found.push(m / i) }
+    if m != 0.0 { found.push(k / m) }
+    for t in found { if t > 0.0 && t < 1.0 { out.push(t) } }
+}
+
+# Where a cubic turns back in x or in y: between two such points it is monotone.
+export function turns(s: Side): Array<float> {
+    let out: Array<float> = []
+    level(s.a.x, s.b.x, s.c.x, s.d.x, out)
+    level(s.a.y, s.b.y, s.c.y, s.d.y, out)
     return out
 }
 
@@ -109,8 +121,7 @@ export function bounds(p: Path): Box {
         for s in ring {
             let seen: Array<Pt> = [s.a, s.d]
             if s.curved {
-                for t in peaks(s.a.x, s.b.x, s.c.x, s.d.x) { seen.push(at(s, t)) }
-                for t in peaks(s.a.y, s.b.y, s.c.y, s.d.y) { seen.push(at(s, t)) }
+                for t in turns(s) { seen.push(at(s, t)) }
             }
             for v in seen {
                 x0 = min(x0, v.x)

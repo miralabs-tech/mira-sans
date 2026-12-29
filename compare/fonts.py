@@ -12,7 +12,7 @@ from fontTools.misc.xmlWriter import XMLWriter
 from fontTools.ttLib import TTFont
 
 SHOWN = 12
-FOLLOW_POINTS = {"maxp": ("maxPoints", "maxCompositePoints", "maxSizeOfInstructions")}
+FOLLOW_POINTS = {"maxp": ("maxPoints", "maxCompositePoints", "maxSizeOfInstructions", "maxTwilightPoints", "maxStorage", "maxStackElements")}
 
 
 def rings(font, name):

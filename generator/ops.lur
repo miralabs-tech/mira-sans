@@ -3,8 +3,8 @@
 # the shape is on one of its two hands only. Outer rings run clockwise, holes counterclockwise.
 import { abs, max, min } from "std:math"
 import { assert } from "std:test"
-import { Path, Pt, Side, at, atan2, hypot, line } from "./path"
-import { Meet, close, crossings, nearest, settle, stretch, turns } from "./meet"
+import { Path, Pt, Side, at, atan2, hypot, line, turns } from "./path"
+import { Meet, close, crossings, nearest, settle, stretch } from "./meet"
 
 # Ends closer than this are one point: no side of a result is shorter.
 let weld = 0.02

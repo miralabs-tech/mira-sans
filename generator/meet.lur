@@ -1,6 +1,6 @@
 # Where sides meet: the parts of a cubic, its nearest point, its crossings.
 import { abs, max, min, sqrt } from "std:math"
-import { Pt, Side, at, curve, hypot, pt } from "./path"
+import { Pt, Side, at, curve, hypot, pt, speed } from "./path"
 
 # The positions s on one side and t on the other where the two cross.
 export type Meet(s: float, t: float)
@@ -21,37 +21,6 @@ function polar(s: Side, t: float, u: float, v: float): Pt {
 # The exact stretch of a cubic from u to v, backwards when u > v.
 export function stretch(s: Side, u: float, v: float): Side {
     return curve(polar(s, u, u, u), polar(s, u, u, v), polar(s, u, v, v), polar(s, v, v, v))
-}
-
-function speed(s: Side, t: float): Pt {
-    if !s.curved { return pt(s.d.x - s.a.x, s.d.y - s.a.y) }
-    let u = 1.0 - t
-    let a = 3.0 * u * u
-    let b = 6.0 * u * t
-    let c = 3.0 * t * t
-    return pt(a * (s.b.x - s.a.x) + b * (s.c.x - s.b.x) + c * (s.d.x - s.c.x), a * (s.b.y - s.a.y) + b * (s.c.y - s.b.y) + c * (s.d.y - s.c.y))
-}
-
-function level(a: float, b: float, c: float, d: float, out: Array<float>) {
-    let i = -a + 3.0 * b - 3.0 * c + d
-    let j = a - 2.0 * b + c
-    let k = b - a
-    let found: Array<float> = []
-    let q = j * j - i * k
-    if q < 0.0 { return }
-    # Written without a subtraction of near values, so that a cubic close to a parabola keeps its extreme.
-    let m = j >= 0.0 ? -j - sqrt(q) : -j + sqrt(q)
-    if i != 0.0 { found.push(m / i) }
-    if m != 0.0 { found.push(k / m) }
-    for t in found { if t > 0.0 && t < 1.0 { out.push(t) } }
-}
-
-# Where a cubic turns back in x or in y: between two such points it is monotone.
-export function turns(s: Side): Array<float> {
-    let out: Array<float> = []
-    level(s.a.x, s.b.x, s.c.x, s.d.x, out)
-    level(s.a.y, s.b.y, s.c.y, s.d.y, out)
-    return out
 }
 
 export function nearest(s: Side, p: Pt): float {

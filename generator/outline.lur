@@ -1,5 +1,5 @@
 import { abs, floor, max, sqrt } from "std:math"
-import { Path, Pt, Side, pt } from "./path"
+import { Box, Path, Pt, Side, bounds, pt } from "./path"
 
 export type Glyph(xs: Array<int>, ys: Array<int>, onCurve: Array<bool>, ends: Array<int>)
 
@@ -170,10 +170,41 @@ function contourInto(g: Glyph, points: Array<Pt>, onCurve: Array<bool>) {
     g.ends.push(g.xs.len() - 1)
 }
 
+function spread(ring: Array<Side>): float {
+    let b = bounds(Path(rings: [ring]))
+    return (b.x1 - b.x0) * (b.y1 - b.y0)
+}
+
+# Largest ring first, each from its rightmost point: ttfautohint pairs stems in the order it meets them,
+# and with any other start a sign and its mirror, ← and →, can get bars of different weights.
+function settled(p: Path): Array<Array<Side>> {
+    let out: Array<Array<Side>> = []
+    for ring in p.rings {
+        let n = ring.len()
+        if n == 0 { continue }
+        var first = 0
+        for i = 1, n - 1 {
+            let a = ring[i].a
+            let b = ring[first].a
+            if round(a.x) > round(b.x) || round(a.x) == round(b.x) && round(a.y) > round(b.y) { first = i }
+        }
+        let turned: Array<Side> = []
+        for i = 0, n - 1 { turned.push(ring[(first + i) % n]) }
+        out.push(turned)
+        var j = out.len() - 1
+        while j > 0 && spread(out[j - 1]) < spread(out[j]) {
+            let larger = out[j]
+            out[j] = out[j - 1]
+            out[j - 1] = larger
+            j = j - 1
+        }
+    }
+    return out
+}
+
 export function glyph(p: Path): Glyph {
     let out = emptyGlyph()
-    for ring in p.rings {
-        if ring.len() == 0 { continue }
+    for ring in settled(p) {
         let points: Array<Pt> = [ring[0].a]
         let onCurve: Array<bool> = [true]
         var before: Array<Pt> = []
