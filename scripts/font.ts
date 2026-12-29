@@ -2,7 +2,7 @@
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { type LetterA, type Style, WEIGHTS, type Zero } from "../src/font";
+import { FONTS, type LetterA, type Style, WEIGHTS, type Zero } from "../src/font";
 
 const site = join(import.meta.dir, "..");
 const main = resolve(Bun.argv[2] ?? join(site, "../mira-sans"));
@@ -45,13 +45,14 @@ const work = await mkdtemp(join(tmpdir(), "mira-sans-"));
 try {
   await rm(into, { recursive: true, force: true });
   await mkdir(into);
-  await cp(join(main, "fonts", "sans"), join(into, "released"), { recursive: true });
+  for (const { id } of FONTS) await cp(join(main, "fonts", id), join(into, "released"), { recursive: true });
   await cp(join(main, "OFL.txt"), join(into, "OFL.txt"));
   await Promise.all([run([check, "grid", join(work, "board.json")], work), run([check, "chars", join(work, "chars.txt")], work)]);
   const variants = Object.fromEntries(await Promise.all(SHAPES.map((s) => variant(s, work))));
   const chars = (await Bun.file(join(work, "chars.txt")).text()).replace(/\r?\n$/, "");
   const board = await Bun.file(join(work, "board.json")).json();
-  await Bun.write(join(into, "font.json"), JSON.stringify({ chars, released: await sizesIn((style) => join(into, "released", `MiraSans-${style}`)), variants, board }));
+  const released = Object.fromEntries(await Promise.all(FONTS.map(async ({ id, file }) => [id, await sizesIn((style) => join(into, "released", `${file}-${style}`))])));
+  await Bun.write(join(into, "font.json"), JSON.stringify({ chars, released, variants, board }));
   console.log(`${SHAPES.length} choices of shapes, ${WEIGHTS.length} weights, ${[...chars].length} characters`);
 } finally {
   await rm(work, { recursive: true, force: true });

@@ -6,18 +6,29 @@ import { ToggleGroup } from "@/standarui/react/components/toggle-group";
 import loupe from "@miralabs-tech/icones/esm/magnifyingglass.js";
 import lines from "@miralabs-tech/icones/esm/line.3.horizontal.decrease.js";
 import cross from "@miralabs-tech/icones/esm/xmark.js";
-import { useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Board, RULES, type RuleId } from "./board";
 import { absent, codeOf, familiesOf, search } from "./chars";
+import { Code, QUALITIES, type QualityId } from "./code";
 import { Action, Checks, Choices, Icon, Toggle } from "./controls";
-import { font, kilobytes, shapes, WEIGHTS } from "./font";
+import { font, FONTS, kilobytes, shapes, WEIGHTS } from "./font";
 import mark from "./mark.svg" with { type: "text" };
 import { useRows } from "./nav";
 import type { Marque, PageProps } from "./shell";
 
 const FAMILIES = familiesOf(font.chars);
 const OPEN_AT_FIRST = ["Minuscules", "Capitales"];
-const HEAVIEST = Math.max(...WEIGHTS.map((w) => font.released[w.style].woff2));
+
+const ruled = <V extends string>(rules: readonly { readonly id: V; readonly title: string; readonly text: ReactNode }[]) =>
+  rules.map((r) => ({
+    value: r.id,
+    content: (
+      <>
+        <strong>{r.title}</strong>
+        <span>{r.text}</span>
+      </>
+    ),
+  }));
 
 export function Home({ marque, root }: PageProps) {
   const night = `${marque}-nuit`;
@@ -31,6 +42,7 @@ export function Home({ marque, root }: PageProps) {
       <Construction day={day} night={night} />
       <Alphabet day={day} />
       <Reading day={day} />
+      <Mono day={day} night={night} />
       <Files day={day} root={root} />
       <Closing night={night} />
     </>
@@ -147,15 +159,7 @@ function Construction({ day, night }: { readonly day: string; readonly night: st
             shard
             value={id}
             onChange={setId}
-            options={RULES.map((r) => ({
-              value: r.id,
-              content: (
-                <>
-                  <strong>{r.title}</strong>
-                  <span>{r.text}</span>
-                </>
-              ),
-            }))}
+            options={ruled(RULES)}
           />
         </div>
       </div>
@@ -288,11 +292,34 @@ const Reading = ({ day }: { readonly day: string }) => (
   </section>
 );
 
+function Mono({ day, night }: { readonly day: string; readonly night: string }) {
+  const [id, setId] = useState<QualityId>("case");
+  const quality = QUALITIES.find((q) => q.id === id) as (typeof QUALITIES)[number];
+  return (
+    <section id="mono" data-theme={day}>
+      <div className="wrap block follow">
+        <div className="head">
+          <h2 className="mira-title-1">
+            <span className="mono">Mira Mono</span>, pour le code
+          </h2>
+          <p className="mira-lead lead">Les mêmes lettres, chacune dans une case de même largeur.</p>
+        </div>
+        <div className="build">
+          <div data-mira="arch" className="board code" data-theme={night}>
+            <Code quality={quality} />
+          </div>
+          <Choices className="rules" label="Qualité montrée" shard value={id} onChange={setId} options={ruled(QUALITIES)} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const Files = ({ day, root }: { readonly day: string; readonly root: string }) => (
   <section id="telecharger" data-theme={day}>
     <div className="wrap block follow">
       <div className="head">
-        <h2 className="mira-title-1">Cinq graisses, {kilobytes(HEAVIEST, 0)} chacune</h2>
+        <h2 className="mira-title-1">Deux familles, cinq graisses</h2>
         <p className="mira-lead lead">Le TTF s’installe sur votre ordinateur, le WOFF2 se pose sur un site.</p>
       </div>
       <table className="files">
@@ -310,30 +337,37 @@ const Files = ({ day, root }: { readonly day: string; readonly root: string }) =
             </th>
           </tr>
         </thead>
-        <tbody>
-          {WEIGHTS.map(({ style, weight, use }) => (
-            <tr key={style}>
-              <th scope="row" className="sample" style={{ fontWeight: weight }}>
-                {style}
+        {FONTS.map(({ id, name, file, uses }) => (
+          <tbody key={id} className={id === "mono" ? "mono-files" : undefined}>
+            <tr>
+              <th scope="rowgroup" colSpan={4} className="family">
+                {name}
               </th>
-              <td className="opt">{use}</td>
-              <td className="num">{kilobytes(font.released[style].woff2)}</td>
-              <td className="num">
-                {(["ttf", "woff2"] as const).map((ext) => (
-                  <a
-                    key={ext}
-                    data-part="link:root"
-                    href={`${root}fonts/MiraSans-${style}.${ext}`}
-                    download
-                    aria-label={`Télécharger ${style} en ${ext.toUpperCase()}`}
-                  >
-                    {ext.toUpperCase()}
-                  </a>
-                ))}
-              </td>
             </tr>
-          ))}
-        </tbody>
+            {WEIGHTS.map(({ style, weight }) => (
+              <tr key={style}>
+                <th scope="row" className="sample" style={{ fontWeight: weight }}>
+                  {style}
+                </th>
+                <td className="opt">{uses[style]}</td>
+                <td className="num">{kilobytes(font.released[id][style].woff2)}</td>
+                <td className="num">
+                  {(["ttf", "woff2"] as const).map((ext) => (
+                    <a
+                      key={ext}
+                      data-part="link:root"
+                      href={`${root}fonts/${file}-${style}.${ext}`}
+                      download
+                      aria-label={`Télécharger ${name} ${style} en ${ext.toUpperCase()}`}
+                    >
+                      {ext.toUpperCase()}
+                    </a>
+                  ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
     </div>
   </section>

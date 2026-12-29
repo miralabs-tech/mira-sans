@@ -3,7 +3,7 @@ import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { WEIGHTS } from "../src/font";
+import { FONTS, WEIGHTS } from "../src/font";
 import type { Marque, Page } from "../src/shell";
 import { Site } from "../src/site";
 
@@ -19,8 +19,8 @@ const PAGES: readonly { readonly path: string; readonly page: Page; readonly mar
 
 const TEXTS: Readonly<Record<Page, { readonly title: string; readonly description: string }>> = {
   home: {
-    title: "Mira Sans, la police de miralabs",
-    description: "Une police libre de tous les jours, tracée avec les règles du m de miralabs. Cinq graisses, le français au complet.",
+    title: "Mira Sans et Mira Mono, les polices de miralabs",
+    description: "Deux polices libres, tracées avec les règles du m de miralabs : Mira Sans pour lire, Mira Mono pour coder. Cinq graisses, le français au complet.",
   },
   compose: {
     title: "Composer une variante de Mira Sans",
@@ -36,9 +36,9 @@ const PRELOADED: readonly string[] = ["Regular", "SemiBold"];
 function html({ page, marque, path }: (typeof PAGES)[number], script: string, style: string): string {
   const root = "../".repeat(path.split("/").length - 1) || "./";
   const { title, description } = TEXTS[page];
-  const file = (s: string) => `${root}fonts/MiraSans-${s}.woff2`;
-  const faces = WEIGHTS.map(
-    (w) => `@font-face{font-family:"Mira Sans";font-weight:${w.weight};font-display:swap;src:url("${file(w.style)}") format("woff2")}`,
+  const file = (name: string, s: string) => `${root}fonts/${name}-${s}.woff2`;
+  const faces = FONTS.flatMap((f) =>
+    WEIGHTS.map((w) => `@font-face{font-family:"${f.name}";font-weight:${w.weight};font-display:swap;src:url("${file(f.file, w.style)}") format("woff2")}`),
   );
   return `<!doctype html>
 <html lang="fr" data-theme="${marque}-nuit" data-page="${page}" data-marque="${marque}" data-root="${root}">
@@ -48,7 +48,7 @@ function html({ page, marque, path }: (typeof PAGES)[number], script: string, st
 <title>${title}</title>
 <meta name="description" content="${description}">
 ${marque === "games" ? '<meta name="robots" content="noindex">\n' : ""}<link rel="icon" href="${root}icon.svg" type="image/svg+xml">
-${PRELOADED.map((s) => `<link rel="preload" href="${file(s)}" as="font" type="font/woff2" crossorigin>`).join("\n")}
+${PRELOADED.map((s) => `<link rel="preload" href="${file("MiraSans", s)}" as="font" type="font/woff2" crossorigin>`).join("\n")}
 <style>${CROSSING}${faces.join("")}</style>
 <link rel="stylesheet" href="${root}assets/${style}">
 <script type="module" src="${root}assets/${script}"></script>
