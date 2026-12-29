@@ -35,7 +35,7 @@ Les deux familles ont cinq graisses (Light 300, Regular 400, Medium 500, SemiBol
 
 ## Les utiliser
 
-Téléchargez les fichiers des dossiers [`fonts/sans`](./fonts/sans) et [`fonts/mono`](./fonts/mono) : `.woff2` pour le web (24 Ko chacun pour Sans, 18 Ko pour Mono), `.ttf` pour les installer. Le [site](https://miralabs-tech.github.io/miralabs-font/) montre Mira Sans et [compose une variante](https://miralabs-tech.github.io/miralabs-font/composer/), avec vos formes et votre nom, dans le navigateur.
+Téléchargez les fichiers des dossiers [`fonts/sans`](./fonts/sans) et [`fonts/mono`](./fonts/mono) : `.woff2` pour le web (24 Ko chacun pour Sans, 18 Ko pour Mono), `.ttf` pour les installer. Le [site](https://miralabs-tech.github.io/miralabs-font/) montre les deux familles et [compose une variante](https://miralabs-tech.github.io/miralabs-font/composer/) de Mira Sans, avec vos formes et votre nom, dans le navigateur.
 
 ```css
 @font-face {
