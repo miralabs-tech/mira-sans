@@ -1,7 +1,7 @@
 """Holds a font against the reference, table by table, by content: python compare/fonts.py <reference.ttf> <other.ttf> [--shapes <units>]
 
 GPOS and GSUB are held by effect: the same adjustment for every pair of glyphs, the same substitutions for every feature.
-Ignored: head.created, head.modified and head.checkSumAdjustment. loca only follows glyf and is not read.
+Ignored: head.created, head.modified and head.checkSumAdjustment; the copyright, which names the repository. loca only follows glyf and is not read.
 With --shapes, two outlines are equal when no point of one is farther than that from the other: where they start and how
 they are cut no longer count, nor do maxp and the boxes that follow from it."""
 import io
@@ -12,6 +12,9 @@ from fontTools.misc.xmlWriter import XMLWriter
 from fontTools.ttLib import TTFont
 
 SHOWN = 12
+# With --shapes: the programs of the hinter, where the finisher of main writes the moves that put its operators back on their
+# axis at small sizes, a fix the prototype does not have.
+FINISHED = ("fpgm", "prep")
 FOLLOW_POINTS = {"maxp": ("maxPoints", "maxCompositePoints", "maxSizeOfInstructions", "maxTwilightPoints", "maxStorage", "maxStackElements")}
 
 
@@ -101,7 +104,7 @@ def cmap(font):
 
 
 def name(font):
-    return {"name": {f"{r.platformID},{r.platEncID},{r.langID:#x} id {r.nameID}": r.toUnicode() for r in font["name"].names}}
+    return {"name": {f"{r.platformID},{r.platEncID},{r.langID:#x} id {r.nameID}": r.toUnicode() for r in font["name"].names if r.nameID}}
 
 
 def value(record):
@@ -224,7 +227,7 @@ if __name__ == "__main__":
             print("SHAPE", line)
         print(summary)
         follows = lambda k: k.startswith("glyf ") or k in FOLLOW_POINTS and all(any(f in l for f in FOLLOW_POINTS[k]) for l in differences(one[k], two[k]))
-        bad = [k for k in bad if not follows(k)] + far
+        bad = [k for k in bad if not follows(k) and k not in FINISHED] + far
     for key in bad[:40]:
         found = differences(one.get(key, "absent"), two.get(key, "absent"))
         print(f"DIFFERS {key} ({len(found)})")

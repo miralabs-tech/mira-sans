@@ -6,12 +6,12 @@
 
 > Une police sans empattement de tous les jours, tracée sur la grille de construction du m de miralabs.
 
-📖 [English](./README.md) · Français · [Site](https://miralabs-tech.github.io/mira-sans/)
+📖 [English](./README.md) · Français · [Site](https://miralabs-tech.github.io/miralabs-font/)
 
 <p align="center"><img src="docs/preview.png" alt="Mira Sans : son nom en grand, ses cinq graisses et ses deux formes du a et du zéro" width="100%"></p>
 
 > [!NOTE]
-> Prototype, gardé pour mémoire. La police est maintenant dessinée en LurLang et finie en C, sur [`main`](https://github.com/miralabs-tech/mira-sans/tree/main). `bash compare/all.sh <lurc> <copie de main>` compare les deux : mêmes dessins, mêmes espaces, même crénage.
+> Prototype, gardé pour mémoire. La police est maintenant dessinée en LurLang et finie en C, sur [`main`](https://github.com/miralabs-tech/miralabs-font/tree/main). `bash compare/all.sh <lurc> <copie de main>` compare les deux : mêmes dessins, mêmes espaces, même crénage.
 
 ## De quoi s'agit-il ?
 

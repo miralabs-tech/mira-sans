@@ -6,12 +6,12 @@
 
 > An everyday sans serif drawn on the construction grid of the miralabs m.
 
-📖 English · [Français](./README.fr.md) · [Site](https://miralabs-tech.github.io/mira-sans/)
+📖 English · [Français](./README.fr.md) · [Site](https://miralabs-tech.github.io/miralabs-font/)
 
 <p align="center"><img src="docs/preview.png" alt="Mira Sans: its name in large type, its five weights and its two forms of a and zero" width="100%"></p>
 
 > [!NOTE]
-> Prototype, kept for the record. The font is now drawn in LurLang and finished in C, on [`main`](https://github.com/miralabs-tech/mira-sans/tree/main). `bash compare/all.sh <lurc> <checkout of main>` holds the two against each other: same drawings, spacing and kerning.
+> Prototype, kept for the record. The font is now drawn in LurLang and finished in C, on [`main`](https://github.com/miralabs-tech/miralabs-font/tree/main). `bash compare/all.sh <lurc> <checkout of main>` holds the two against each other: same drawings, spacing and kerning.
 
 ## What it is
 

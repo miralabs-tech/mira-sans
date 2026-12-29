@@ -34,10 +34,10 @@ $python sources/build.py --name "Mira Sans Web" --a round --zero slashed > /dev/
 # Skia rounds the curve of the ampersand by a quarter of a unit; with both roundings to the grid, 1.1 covers it.
 for w in $weights; do
     for kind in ttf woff2; do
-        check "$w $kind" $python compare/fonts.py fonts/MiraSans-$w.$kind "$work/family/fonts/MiraSans-$w.$kind" --shapes 1.1 &
+        check "$w $kind" $python compare/fonts.py fonts/MiraSans-$w.$kind "$work/family/fonts/sans/MiraSans-$w.$kind" --shapes 1.1 &
         check "$w variant $kind" $python compare/fonts.py variants/MiraSansWeb/MiraSansWeb-$w.$kind "$work/family/variants/MiraSansWeb/MiraSansWeb-$w.$kind" --shapes 1.1 &
     done
 done
 for job in $(jobs -p); do wait "$job" || bad=1; done
-[ $bad = 0 ] && echo "same font" || echo "the fonts differ"
+[ $bad = 0 ] && echo "same drawings, spacing and kerning" || echo "the fonts differ"
 exit $bad
