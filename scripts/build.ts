@@ -8,7 +8,6 @@ import type { Marque, Page } from "../src/shell";
 import { Site } from "../src/site";
 
 const site = join(import.meta.dir, "..");
-const repository = join(site, "..");
 export const dist = join(site, "dist");
 
 const PAGES: readonly { readonly path: string; readonly page: Page; readonly marque: Marque }[] = [
@@ -75,9 +74,9 @@ export async function build(): Promise<void> {
   };
   await Promise.all([
     ...PAGES.map((p) => Bun.write(join(dist, p.path, "index.html"), html(p, named(".js"), named(".css")))),
-    cp(join(repository, "fonts"), join(dist, "fonts"), { recursive: true }),
-    cp(join(site, ".generated/variants"), join(dist, "variants"), { recursive: true }),
-    cp(join(repository, "OFL.txt"), join(dist, "OFL.txt")),
+    cp(join(site, "font/released"), join(dist, "fonts"), { recursive: true }),
+    cp(join(site, "font/variants"), join(dist, "variants"), { recursive: true }),
+    cp(join(site, "font/OFL.txt"), join(dist, "OFL.txt")),
     cp(join(site, "src/icon.svg"), join(dist, "icon.svg")),
   ]);
   for (const o of bundle.outputs) console.log(o.path.split(/[\\/]/).at(-1), `${Math.round(Bun.gzipSync(await o.arrayBuffer()).length / 1000)} kB gzipped`);

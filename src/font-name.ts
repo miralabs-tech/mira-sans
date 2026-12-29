@@ -103,7 +103,7 @@ function base128(n: number): number[] {
 }
 
 /**
- * site/prepare.py puts the name table last and uncompressed: three bytes of Brotli header, the table, then the byte that
+ * The finisher puts the name table last and uncompressed: three bytes of Brotli header, the table, then the byte that
  * ends the stream. Everything before it stays compressed as built.
  */
 export function renameWoff2(file: Uint8Array, family: string): Uint8Array<ArrayBuffer> {
@@ -127,7 +127,7 @@ export function renameWoff2(file: Uint8Array, family: string): Uint8Array<ArrayB
     const transformed = GLYF_AND_LOCA.includes(tag) ? flags >> 6 !== 3 : flags >> 6 !== 0;
     if (transformed) readBase128();
   }
-  if (last.tag !== NAME_TAG) throw new Error("WOFF2 whose name table is not the last one: run site/prepare.py");
+  if (last.tag !== NAME_TAG) throw new Error("WOFF2 whose name table is not the last one: run bun run font");
   const tail = at + v.getUint32(20) - 1 - last.length;
   const name = renameTable(file.subarray(tail, tail + last.length), family);
   const block = ((name.length - 1) << 3) | (1 << 19);

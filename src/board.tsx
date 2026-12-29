@@ -8,7 +8,7 @@ const ACCENT = "var(--sui-color-accent)";
 
 const glyph = (c: string) => {
   const g = font.board[c];
-  if (!g) throw new Error(`${c} is missing from .generated/font.json: add it to BOARD in site/prepare.py`);
+  if (!g) throw new Error(`${c} is missing from font/font.json: run bun run font`);
   return g;
 };
 

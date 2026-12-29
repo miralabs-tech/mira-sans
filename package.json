@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "font": "uv run --no-project python prepare.py",
-    "build": "bun run font && bun scripts/build.ts",
-    "dev": "bun run font && bun --watch scripts/serve.ts",
+    "font": "bun scripts/font.ts",
+    "build": "bun scripts/build.ts",
+    "dev": "bun --watch scripts/serve.ts",
     "typecheck": "tsc",
     "test": "bun test tests",
     "e2e": "bun e2e/check.ts"

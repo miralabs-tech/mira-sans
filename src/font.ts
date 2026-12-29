@@ -1,4 +1,4 @@
-import data from "../.generated/font.json";
+import data from "../font/font.json";
 
 export type Style = "Light" | "Regular" | "Medium" | "SemiBold" | "Bold";
 export type LetterA = "double" | "round";
