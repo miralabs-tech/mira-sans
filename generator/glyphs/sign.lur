@@ -1,5 +1,7 @@
 // The signs of the weight at work, and the alphabets that draw them.
+import { assert } from "std:test"
 import { roundEven } from "../core/number"
+import { Cell } from "../design/cell"
 import { Bearings } from "../design/weight"
 import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
@@ -43,4 +45,21 @@ export function put(drawing: Path, name: string, chars: string, left: float, rig
 // A letter is named by itself.
 export function letter(drawing: Path, char: string, left: float, right: float) {
     drawing.put(char, char, left, right)
+}
+
+// The sign takes a drawing in the middle of the cell, moved by `nudge` where the eye asks for it.
+export function centre(sign: Sign, drawing: Path, nudge: float) {
+    let box = drawing.bounds()
+    sign.left = (Cell.width - box.width()) / 2.0 + nudge
+    sign.right = Cell.width - sign.left - box.width()
+    sign.path = drawing.move(sign.left - box.x0, 0.0)
+    sign.outline = sign.path.outline()
+    sign.advance = int(Cell.width)
+}
+
+// The same sign, drawn for the cell.
+export function redraw(drawing: Path, name: string, nudge: float) {
+    let sign = Sign.get(name)
+    assert(sign != nil, "nothing to redraw: " .. name)
+    if sign != nil { sign.centre(drawing, nudge) }
 }

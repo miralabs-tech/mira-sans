@@ -1,0 +1,402 @@
+// The signs a cell of one width asks to redraw: the wide ones tightened, the narrow ones widened.
+import { Cell } from "../design/cell"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Capitals, ForeignCapitals } from "./capitals"
+import { Currency } from "./currency"
+import { Figures } from "./figures"
+import { ForeignLowercase, Lowercase } from "./lowercase"
+import { Operators } from "./operators"
+import { Punctuation } from "./punctuation"
+import { Alphabet, redraw } from "./sign"
+import { Symbols } from "./symbols"
+
+// The drawing that is `wide` across, among those that `draw` gives: each grows with the measure it is given.
+export function fitted(wide: float, draw: function(float): Path): Path {
+    var least = 20.0
+    var most = 700.0
+    for step in 0..<12 {
+        let middle = (least + most) / 2.0
+        if draw(middle).bounds().width() < wide { least = middle } else { most = middle }
+    }
+    return draw(least)
+}
+
+export class Mono(): Pen, Alphabet {
+    function list(self, b: Bearings) {
+        self.letters()
+        self.joinedLetters()
+        self.slashedRounds()
+        self.dots()
+        self.symbols()
+        self.comparisons()
+        self.currencies()
+        self.arrows()
+        self.enclosed()
+        self.fractions()
+    }
+
+    private function letters(self) {
+        self.m().redraw("m", 0.0)
+        self.w().redraw("w", 0.0)
+        self.capM().redraw("M", 0.0)
+        self.capW().redraw("W", 0.0)
+        self.i().redraw("i", 0.0)
+        self.dotlessI().redraw("dotlessi", 0.0)
+        self.j().redraw("j", -32.0)
+        self.dotlessJ().redraw("dotlessj", -32.0)
+        self.l().redraw("l", 8.0)
+        self.slashedL().redraw("lslash", 8.0)
+        self.r().redraw("r", 22.0)
+        self.f().redraw("f", 6.0)
+        self.t().redraw("t", 6.0)
+        self.capI().redraw("I", 0.0)
+        self.one().redraw("one", 0.0)
+    }
+
+    // Two letters in one cell: their stems are thinner still than those of the m.
+    private function joinedLetters(self) {
+        let stem = 0.90 * self.three().stem
+        let small = function(c: float): ForeignLowercase {
+            return ForeignLowercase(stem: stem, contrast: self.contrast, counter: c)
+        }
+        let capital = function(c: float): ForeignCapitals {
+            return ForeignCapitals(stem: stem, contrast: self.contrast, counter: c)
+        }
+        fitted(Cell.wide, function(c: float): Path { return small(c).flatAe() }).redraw("ae", 0.0)
+        fitted(Cell.wide, function(c: float): Path { return small(c).oe() }).redraw("oe", 0.0)
+        fitted(Cell.wide, function(c: float): Path { return capital(c).ae() }).redraw("AE", 0.0)
+        fitted(Cell.wide, function(c: float): Path { return capital(c).oe() }).redraw("OE", 0.0)
+    }
+
+    // In code a dot or a colon carries meaning: they are heavier than in a text.
+    private function dots(self) {
+        let text = Punctuation(stem: 1.22 * self.stem, contrast: self.contrast, counter: self.counter)
+        let high = text.dotAt(text.highDot())
+        text.period().clean().redraw("period", 0.0)
+        text.comma().redraw("comma", 0.0)
+        [text.period(), high].union().redraw("colon", 0.0)
+        [text.comma(), high].union().redraw("semicolon", 0.0)
+    }
+
+    private function slashedRounds(self) {
+        fitted(Cell.wide, function(c: float): Path {
+            return ForeignLowercase(stem: self.stem, contrast: self.contrast, counter: c).o()
+        }).redraw("oslash", 0.0)
+        fitted(Cell.wide, function(c: float): Path {
+            return ForeignCapitals(stem: self.stem, contrast: self.contrast, counter: c).o()
+        }).redraw("Oslash", 0.0)
+    }
+
+    private function currencies(self) {
+        let euro = function(c: float): Path { return self.currency(c).euro() }
+        let yen = function(c: float): Path { return self.currency(c).yen() }
+        fitted(Cell.wide, euro).redraw("Euro", 0.0)
+        fitted(Cell.wide - 30.0, yen).redraw("yen", 0.0)
+    }
+
+    private function currency(self, counter: float): Currency {
+        return Currency(stem: self.stem, contrast: self.contrast, counter: counter)
+    }
+
+    private function comparisons(self) {
+        let operators = Operators(stem: self.stem, contrast: self.contrast, counter: self.counter)
+        let wide = operators.mathWidth()
+        let less = fitted(wide, function(w: float): Path { return operators.less(w) }).atLeft()
+        let under = operators.mathBar(18.0)
+        let high = less.move(0.0, 62.0)
+        less.redraw("less", 0.0)
+        less.mirror(wide).clean().redraw("greater", 0.0)
+        [high, under].union().redraw("lessequal", 0.0)
+        [high.mirror(wide), under].union().redraw("greaterequal", 0.0)
+    }
+
+    private function arrows(self) {
+        let signs = self.signs(self.stem)
+        let right = fitted(Cell.wide, function(w: float): Path { return signs.arrow(w, 176.0) })
+        right.redraw("arrowright", 0.0)
+        right.mirror(0.0).clean().redraw("arrowleft", 0.0)
+        let up = right.quarter(Vec2(right.bounds().centre().x, Level.math))
+        up.redraw("arrowup", 0.0)
+        up.upend(2.0 * Level.math).clean().redraw("arrowdown", 0.0)
+    }
+
+    private function symbols(self) {
+        self.at().redraw("at", 0.0)
+        self.percent().redraw("percent", 0.0)
+        self.ampersand().redraw("ampersand", 0.0)
+        let signs = self.signs(self.stem)
+        signs.hash(Cell.wide).redraw("numbersign", 0.0)
+        signs.dash(Cell.wide).clean().redraw("emdash", 0.0)
+        signs.dash(400.0).clean().redraw("endash", 0.0)
+        signs.check(Cell.wide).redraw("checkmark", 0.0)
+        self.trademark().redraw("trademark", 0.0)
+        self.ellipsis().redraw("ellipsis", 0.0)
+    }
+
+    private function enclosed(self) {
+        let shrink = 0.38
+        let stem = self.stem / shrink * 0.60
+        let letters = Capitals(stem: stem, contrast: self.contrast, counter: self.counter)
+        let ring = self.signs(self.stem * 0.86)
+        ring.circled(letters.c(), Cell.wide + 14.0, shrink).redraw("copyright", 0.0)
+        ring.circled(letters.r(), Cell.wide + 14.0, shrink).redraw("registered", 0.0)
+    }
+
+    private function fractions(self) {
+        let shrink = 0.50
+        let stem = self.stem / shrink * 0.66
+        let tiny = Figures(stem: stem, contrast: self.contrast, counter: self.counter)
+        self.fraction(tiny.one(), tiny.two(), shrink).redraw("onehalf", 0.0)
+        self.fraction(tiny.one(), tiny.four(), shrink).redraw("onequarter", 0.0)
+        self.fraction(tiny.three(), tiny.four(), shrink).redraw("threequarters", 0.0)
+    }
+
+    private function signs(self, stem: float): Symbols {
+        return Symbols(stem: stem, contrast: self.contrast, counter: self.counter)
+    }
+
+    // Three stems share the cell: the heavier the weight, the thinner they are beside the others.
+    private function three(self): Pen { return self.thinned(0.92 - 0.0017 * (self.stem - 58.0)) }
+
+    // The width of a letter that carries bars to fill the cell.
+    private function barred(self): float { return 420.0 + 0.25 * self.stem }
+
+    // The m of the logo on two counters of the cell.
+    private function twoArches(self, top: float): Path {
+        let pen = self.three()
+        let a = pen.halfStem()
+        let step = (Cell.wide - pen.stem) / 2.0
+        let y = top - pen.halfBar()
+        let first = pen.line([
+            Vertex(a, 0.0),
+            Vertex(a, y),
+            Vertex(a + step, y, step / 2.0),
+            Vertex(a + step, 0.0),
+        ])
+        let second = pen.line([
+            Vertex(a + step, 0.0),
+            Vertex(a + step, y, step / 2.0),
+            Vertex(a + 2.0 * step, y, step / 2.0),
+            Vertex(a + 2.0 * step, 0.0),
+        ])
+        return [first, second].union()
+    }
+
+    function m(self): Path { return self.twoArches(Level.x) }
+
+    function w(self): Path { return self.m().turn(Cell.wide, Level.x) }
+
+    function capM(self): Path { return self.twoArches(Level.cap) }
+
+    function capW(self): Path { return self.capM().turn(Cell.wide, Level.cap) }
+
+    private function foot(self, right: float): Path { return rect(0.0, 0.0, right, 2.0 * self.halfBar()) }
+
+    // A flag on the left of a stem, its end on the logo's cut.
+    private function flag(self, left: float, right: float, top: float): Path {
+        let low = top - 2.0 * self.halfBar()
+        return rect(left, low, right, top).without(self.nibLeft(left, low, top))
+    }
+
+    // Where the cut of the bar of an i starts, on its left: its flag runs from there.
+    private function underCut(self): float { return Level.barTop - Logo.slope * self.stem }
+
+    private function overBar(self, x: float): Path {
+        return self.piece().move(x, Level.barTop + self.slit() - Logo.slope * self.stem)
+    }
+
+    function i(self): Path {
+        let x = self.barred() / 2.0 - self.halfStem()
+        return [
+            self.upright(x, Level.barTop),
+            self.overBar(x),
+            self.flag(16.0, x + 10.0, self.underCut()),
+            self.foot(self.barred()),
+        ].union()
+    }
+
+    function dotlessI(self): Path {
+        let x = self.barred() / 2.0 - self.halfStem()
+        return [
+            rect(x, 0.0, x + self.stem, Level.x),
+            self.flag(16.0, x + 10.0, Level.x),
+            self.foot(self.barred()),
+        ].union()
+    }
+
+    // The stem of the j and its hook, from `top` down.
+    private function hooked(self, top: float): Path {
+        let x = 262.0 + self.halfStem()
+        let y = Level.descender + self.halfBar()
+        return self.line([Vertex(x, top), Vertex(x, y, 150.0), Vertex(0.0, y)])
+    }
+
+    function j(self): Path {
+        let x = 262.0
+        return [
+            self.cutTop(self.hooked(Level.x + 200.0), x, x + self.stem, Level.barTop),
+            self.overBar(x),
+            self.flag(36.0, x + 10.0, self.underCut()),
+        ].union()
+    }
+
+    function dotlessJ(self): Path {
+        return [self.hooked(Level.x), self.flag(36.0, 272.0, Level.x)].union()
+    }
+
+    function l(self): Path {
+        let x = self.barred() / 2.0 - 26.0
+        let h = self.halfBar()
+        let tail = self.line([
+            Vertex(x, Level.ascender),
+            Vertex(x, h, 150.0),
+            Vertex(self.barred(), h),
+        ])
+        return [tail, self.flag(0.0, x, Level.ascender)].union()
+    }
+
+    function slashedL(self): Path {
+        let x = self.barred() / 2.0 - 26.0
+        let reach = self.halfStem() + 92.0
+        let y = 0.60 * Level.x
+        let bar = 1.7 * self.halfBar()
+        let slash = polygon([
+            Vertex(x - reach, y),
+            Vertex(x + reach, y + 2.0 * reach * Logo.slope),
+            Vertex(x + reach, y + 2.0 * reach * Logo.slope + bar),
+            Vertex(x - reach, y + bar),
+        ])
+        return [self.l(), slash].union()
+    }
+
+    function capI(self): Path {
+        let x = (self.barred() - self.stem) / 2.0
+        return [
+            rect(x, 0.0, x + self.stem, Level.cap),
+            self.flag(0.0, self.barred(), Level.cap),
+            self.foot(self.barred()),
+        ].union()
+    }
+
+    // The 1 of the figures, on a foot.
+    function one(self): Path {
+        let x = (self.barred() - self.stem) / 2.0 + 8.0
+        let bar = 2.0 * self.halfBar()
+        let run = 158.0
+        let low = Level.cap - Logo.slope * (run + self.stem)
+        let high = Level.cap - Logo.slope * (self.stem - 1.0)
+        let flag = polygon([
+            Vertex(x - run, low - bar),
+            Vertex(x + 1.0, high - bar),
+            Vertex(x + 1.0, high),
+            Vertex(x - run, low),
+        ])
+        return [self.upright(x, Level.cap), flag, self.foot(self.barred())].union()
+    }
+
+    // The arch of the n, stopped by the logo's cut.
+    function r(self): Path {
+        let run = 118.0 - 0.5 * (self.stem - 85.0)
+        let radius = 196.0
+        let ear = self.endRight(self.stem + run + radius, Level.x - self.halfBar(), radius, 0.0)
+        return [rect(0.0, 0.0, self.stem, Level.x), ear].union()
+    }
+
+    // The bar that the f and the t carry at the x height.
+    private function crossbar(self): Path {
+        return rect(0.0, Level.x - 2.0 * self.halfBar(), self.barred(), Level.x)
+    }
+
+    function f(self): Path {
+        let wide = self.barred() + 12.0
+        let x = 0.40 * wide
+        let h = self.halfBar()
+        let hook = self.line([
+            Vertex(x, 0.0),
+            Vertex(x, Level.ascender - h, 158.0),
+            Vertex(wide, Level.ascender - h),
+        ])
+        let cut = hook.without(self.nibRight(wide, Level.ascender - 2.0 * h, Level.ascender))
+        return [cut, self.crossbar()].union()
+    }
+
+    function t(self): Path {
+        let wide = self.barred() + 12.0
+        let x = 0.40 * wide
+        let h = self.halfBar()
+        let top = 6.0 * Logo.unit
+        let stem = self.line([
+            Vertex(x, top + 200.0),
+            Vertex(x, h, 158.0),
+            Vertex(wide, h),
+        ])
+        return [self.cutTop(stem, x - self.halfStem(), x + self.halfStem(), top), self.crossbar()].union()
+    }
+
+    // One thin line, from under the letter, round the cell, down to the foot of the inner bowl.
+    function at(self): Path {
+        let thin = self.thinned(0.74 - 0.0014 * (self.stem - 58.0))
+        let wide = Cell.wide + 8.0
+        let low = -140.0
+        let top = 720.0
+        let foot = 96.0
+        let a = thin.halfStem()
+        let h = thin.halfBar()
+        let r = wide / 2.0 - a
+        let end = 0.88 * wide
+        let around = thin.line([
+            Vertex(end, low + h),
+            Vertex(a, low + h, r),
+            Vertex(a, top - h, r),
+            Vertex(wide - a, top - h, r),
+            Vertex(wide - a, foot),
+        ])
+        let bowl = thin.bowl(0.60 * wide, foot, 446.0).mirror(wide)
+        return [around.without(thin.nibRight(end, low, low + 2.0 * h)), bowl].union()
+    }
+
+    function percent(self): Path {
+        let thin = self.flat(0.74 - 0.0012 * (self.stem - 58.0))
+        let wide = Cell.wide + 8.0
+        let r = 0.44 * wide
+        return [
+            thin.ring(r, 0.54 * Level.cap, Level.cap),
+            thin.ring(r, 0.0, 0.46 * Level.cap).move(wide - r, 0.0),
+            thin.diagonal(0.10 * wide, 0.16 * Level.cap, 0.90 * wide, 0.84 * Level.cap),
+        ].union()
+    }
+
+    function ampersand(self): Path {
+        let stem = self.stem * (0.98 - 0.001 * (self.stem - 58.0))
+        return fitted(Cell.wide + 14.0, function(c: float): Path {
+            return Symbols(stem: stem, contrast: self.contrast, counter: c).ampersand()
+        })
+    }
+
+    function trademark(self): Path {
+        return fitted(Cell.wide + 14.0, function(c: float): Path {
+            return Symbols(stem: 0.66 * self.stem, contrast: self.contrast, counter: c).trademark(0.40)
+        })
+    }
+
+    function ellipsis(self): Path {
+        let dot = self.thinned(0.86)
+        let period = Punctuation(stem: dot.stem, contrast: dot.contrast, counter: dot.counter).period()
+        let apart = (Cell.wide - period.bounds().width()) / 2.0
+        return [period, period.move(apart, 0.0), period.move(2.0 * apart, 0.0)].union()
+    }
+
+    // One figure over the other, on the two sides of a bar.
+    private function fraction(self, over: Path, under: Path, shrink: float): Path {
+        let wide = Cell.wide + 20.0
+        let above = over.shrunk(shrink).raised(Level.cap)
+        let below = under.shrunk(shrink)
+        let bar = self.flat(0.54).diagonal(0.13 * wide, 0.12 * Level.cap, 0.87 * wide, 0.88 * Level.cap)
+        return [above, bar, below.move(wide - below.bounds().x1, 0.0)].union()
+    }
+}

@@ -33,11 +33,19 @@ export function characters(): string {
 }
 
 // The bytes written, or why the font could not be.
-export function writeFont(file: string, family: string, w: Weight, otherA: string): Result<int, string> {
-    let pairs = kernPairs(w.bearing)
+export function writeFont(
+    file: string,
+    family: string,
+    w: Weight,
+    otherA: string,
+    isFixed: bool,
+): Result<int, string> {
+    // Nothing moves in a cell.
+    let pairs = isFixed ? [] : kernPairs(w.bearing)
     if pairs == nil { return Err("a sign the kerning is measured by is missing") }
     // The font counts its seconds from 1904.
-    let face = Face(family, w, otherA, pairs.kerns(), time.now() / 1000 + 2082844800)
+    let now = time.now() / 1000 + 2082844800
+    let face = Face(family, w, otherA, pairs.kerns(), now, isFixed)
     return Ok(fs.writeBytes(file, fontFile(face)?))
 }
 
@@ -58,8 +66,8 @@ export function fontFile(face: Face): Result<Bytes, string> {
 function tablesOf(face: Face): Array<Table> {
     let glyf = Glyf(face: face)
     let loca = Loca(glyf: glyf, face: face)
-    return [
-        Gpos(face: face),
+    let tables: Array<Table> = face.isFixed ? [] : [Gpos(face: face)]
+    let others: Array<Table> = [
         Gsub(face: face),
         Os2(face: face),
         Cmap(face: face),
@@ -72,6 +80,8 @@ function tablesOf(face: Face): Array<Table> {
         Name(face: face),
         Post(face: face),
     ]
+    for table in others { tables.push(table) }
+    return tables
 }
 
 function assembled(tables: Array<Written>): Bytes {

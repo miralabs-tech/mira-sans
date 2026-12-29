@@ -1,0 +1,18 @@
+// The signs of the fixed-width family against their cell: the ink inside it, the advance equal to it.
+import { Cell } from "../design/cell"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Sign } from "../glyphs/sign"
+import { Extent, Outline, Point } from "../truetype/outline"
+
+// The white the ink leaves at least on each side of its cell.
+let margin = 8.0
+
+// What a sign does that its cell does not allow; nil when it stands well.
+export function outOfCell(sign: Sign): string? {
+    if sign.advance != int(Cell.width) { return "advances by " .. sign.advance }
+    if !sign.isDrawn() { return nil }
+    let box = sign.path.bounds()
+    if box.x0 >= margin && box.x1 <= Cell.width - margin { return nil }
+    return "goes from " .. int(box.x0) .. " to " .. int(box.x1)
+}

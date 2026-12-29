@@ -8,9 +8,6 @@ import { Path, union } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Alphabet, Sign, letter, put } from "./sign"
 
-// The top of the bar of the i, under its piece.
-let barTop = 4.89 * Logo.unit
-
 export class Lowercase(): Pen, Alphabet {
     function list(self, b: Bearings) {
         self.a().letter("a", b.round, b.stem)
@@ -145,10 +142,10 @@ export class Lowercase(): Pen, Alphabet {
 
     // The logo's piece above the slit that parts it from the bar of an i.
     private function overBar(self, x: float): Path {
-        return self.piece().move(x, barTop + self.slit() - Logo.slope * self.stem)
+        return self.piece().move(x, Level.barTop + self.slit() - Logo.slope * self.stem)
     }
 
-    function i(self): Path { return [self.upright(0.0, barTop), self.overBar(0.0)].union() }
+    function i(self): Path { return [self.upright(0.0, Level.barTop), self.overBar(0.0)].union() }
 
     private function hooked(self, top: float): Path {
         let x = self.square() + self.halfStem()
@@ -162,7 +159,8 @@ export class Lowercase(): Pen, Alphabet {
 
     function j(self): Path {
         let x = self.square()
-        return [self.cutTop(self.hooked(Level.x + 200.0), x, x + self.stem, barTop), self.overBar(x)].union()
+        let hook = self.cutTop(self.hooked(Level.x + 200.0), x, x + self.stem, Level.barTop)
+        return [hook, self.overBar(x)].union()
     }
 
     private function dotlessJ(self): Path { return self.hooked(Level.x) }
@@ -274,14 +272,26 @@ export class RoundLowercase(): Lowercase {
 export class ForeignLowercase(): Lowercase {
     function list(self, b: Bearings) {
         self.sharpS().put("germandbls", "ß", b.stem, b.round)
-        [self.a(), self.halfE().move(self.span(1.0, 2.25), 0.0)].union().put("ae", "æ", b.round, b.open)
-        let oe = [self.roundBowl(), self.halfE().move(self.span(1.0, 2.5), 0.0)].union()
-        oe.put("oe", "œ", b.round, b.open)
+        self.ae().put("ae", "æ", b.round, b.open)
+        self.oe().put("oe", "œ", b.round, b.open)
         self.o().put("oslash", "ø", b.round * 0.8, b.round * 0.8)
         self.d().put("dcroat", "đ", b.round, b.stem * 0.5)
         self.eth().put("eth", "ð", b.round, b.round)
         self.thorn().put("thorn", "þ", b.stem, b.round)
         self.l().put("lslash", "ł", b.slant, b.slant)
+    }
+
+    function ae(self): Path { return [self.a(), self.halfE().move(self.span(1.0, 2.25), 0.0)].union() }
+
+    // The shoulder of the a goes straight into the bar of the e: where both are tight, an arc leaves a notch.
+    function flatAe(self): Path {
+        let low = Level.x - 2.0 * self.halfBar()
+        let shoulder = rect(self.span(1.0, 1.125), low, self.span(1.5, 2.25), Level.x)
+        return [self.ae(), shoulder].union()
+    }
+
+    function oe(self): Path {
+        return [self.roundBowl(), self.halfE().move(self.span(1.0, 2.5), 0.0)].union()
     }
 
     private function halfE(self): Path {

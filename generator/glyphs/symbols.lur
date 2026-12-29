@@ -24,6 +24,8 @@ let ordinalShrink = 0.62
 let circleShrink = 0.54
 let trademarkShrink = 0.46
 
+let arrowWidth = 780.0
+
 function twice(path: Path, apart: float): Path { return [path, path.move(apart, 0.0)].union() }
 
 export class Symbols(): Pen, Alphabet {
@@ -67,14 +69,14 @@ export class Symbols(): Pen, Alphabet {
         operators.equal().put("equal", "=", math, math)
         operators.times().put("multiply", "×", b.stem, b.stem)
         operators.divide().put("divide", "÷", math, math)
-        operators.less().put("less", "<", math, math)
+        operators.less(operators.mathWidth()).put("less", "<", math, math)
         operators.wave().put("asciitilde", "~", math, math)
         operators.caret().put("asciicircum", "^", b.open, b.open)
     }
 
     private function commercialSigns(self, b: Bearings) {
         self.asterisk().put("asterisk", "*", b.open, b.open)
-        self.hash().put("numbersign", "#", b.open, b.open)
+        self.hash(560.0 + self.stem * 0.4).put("numbersign", "#", b.open, b.open)
         self.percent().put("percent", "%", b.round, b.round)
         self.ampersand().put("ampersand", "&", b.round, b.slant)
         self.commercialAt().put("at", "@", b.round, b.round)
@@ -91,9 +93,9 @@ export class Symbols(): Pen, Alphabet {
     private function pictograms(self, b: Bearings) {
         self.section().put("section", "§", b.open, b.open)
         self.pilcrow().put("paragraph", "¶", b.open, b.stem)
-        self.trademark().put("trademark", "™", b.open, b.open)
-        self.arrow().put("arrowright", "→", b.stem, b.stem)
-        self.check().put("checkmark", "✓", b.open, b.open)
+        self.trademark(trademarkShrink).put("trademark", "™", b.open, b.open)
+        self.arrow(arrowWidth, 236.0).put("arrowright", "→", b.stem, b.stem)
+        self.check(900.0).put("checkmark", "✓", b.open, b.open)
     }
 
     private function guillemets(self, b: Bearings) {
@@ -120,7 +122,7 @@ export class Symbols(): Pen, Alphabet {
     }
 
     private function verticalArrows(self, b: Bearings) {
-        let right = self.arrow()
+        let right = self.arrow(arrowWidth, 236.0)
         let up = right.quarter(Vec2(right.bounds().centre().x, Level.math))
         up.put("arrowup", "↑", b.stem, b.stem)
         up.upend(2.0 * Level.math).clean().put("arrowdown", "↓", b.stem, b.stem)
@@ -204,7 +206,7 @@ export class Symbols(): Pen, Alphabet {
         let top = Level.math + 225.0
         let strike = self.thinned(0.8).diagonal(wide * 0.28, low, wide * 0.72, top)
         [operators.equal(), strike].union().put("notequal", "≠", math, math)
-        let less = operators.less().move(0.0, 62.0)
+        let less = operators.less(wide).move(0.0, 62.0)
         let under = operators.mathBar(18.0)
         [less, under].union().put("lessequal", "≤", math, math)
         [less.mirror(wide), under].union().put("greaterequal", "≥", math, math)
@@ -221,8 +223,8 @@ export class Symbols(): Pen, Alphabet {
 
     private function enclosed(self, b: Bearings) {
         let letters = self.capitals(self.small(circleShrink) * 0.82)
-        self.circled(letters.c()).put("copyright", "©", b.round, b.round)
-        self.circled(letters.r()).put("registered", "®", b.round, b.round)
+        self.circled(letters.c(), 790.0, circleShrink).put("copyright", "©", b.round, b.round)
+        self.circled(letters.r(), 790.0, circleShrink).put("registered", "®", b.round, b.round)
     }
 
     private function superscripts(self, b: Bearings) {
@@ -280,7 +282,7 @@ export class Symbols(): Pen, Alphabet {
     // The stem of a sign drawn to be shrunk k times: thicker, so that it keeps up with its neighbours.
     private function small(self, k: float): float { return self.stem / k * 0.84 }
 
-    private function dash(self, wide: float): Path {
+    function dash(self, wide: float): Path {
         return rect(0.0, 0.46 * Level.x, wide, 0.46 * Level.x + self.stem * 0.92)
     }
 
@@ -297,8 +299,7 @@ export class Symbols(): Pen, Alphabet {
         return arms.union()
     }
 
-    private function hash(self): Path {
-        let wide = 560.0 + self.stem * 0.4
+    function hash(self, wide: float): Path {
         let t = self.stem * 0.84
         let lean = 0.15 * Level.cap / 2.0
         let bars: Array<Path> = []
@@ -327,7 +328,7 @@ export class Symbols(): Pen, Alphabet {
         ].union()
     }
 
-    private function ampersand(self): Path {
+    function ampersand(self): Path {
         let wide = 0.96 * self.widthCapO() + 0.75 * self.stem
         let cap = Level.cap
         let a = self.halfStem()
@@ -432,17 +433,16 @@ export class Symbols(): Pen, Alphabet {
         ].union()
     }
 
-    private function trademark(self): Path {
-        let letters = self.capitals(self.small(trademarkShrink))
-        let t = letters.t().shrunk(trademarkShrink)
-        let m = letters.m().shrunk(trademarkShrink)
+    function trademark(self, shrink: float): Path {
+        let letters = self.capitals(self.small(shrink))
+        let t = letters.t().shrunk(shrink)
+        let m = letters.m().shrunk(shrink)
         return [t, m.move(t.bounds().x1 + 34.0, 0.0)].union().raised(Level.cap)
     }
 
-    private function circled(self, letter: Path): Path {
-        let wide = 790.0
+    function circled(self, letter: Path, wide: float, shrink: float): Path {
         let middle = Level.cap / 2.0
-        let small = letter.shrunk(circleShrink)
+        let small = letter.shrunk(shrink)
         let at = small.bounds().centre()
         let around = self.flat(0.70).ring(wide, middle - wide / 2.0, middle + wide / 2.0)
         return [around, small.move(wide / 2.0 - at.x, middle - at.y)].union()
@@ -455,8 +455,8 @@ export class Symbols(): Pen, Alphabet {
         return [above, bar, under.shrunk(figureShrink).move(x + 178.0, 0.0)].union()
     }
 
-    private function arrow(self): Path {
-        let wide = 780.0
+    // `reach` is how far the head goes from the axis.
+    function arrow(self, wide: float, reach: float): Path {
         let y = Level.math
         let t = self.stem * 0.92
         let arms = [
@@ -464,11 +464,12 @@ export class Symbols(): Pen, Alphabet {
             Vertex(wide, y),
             Vertex(wide - 300.0, y - 300.0),
         ]
-        let head = self.flat(0.92).line(arms).within(rect(-100.0, y - 236.0, wide + 200.0, y + 236.0))
+        let head = self.flat(0.92).line(arms).within(rect(-100.0, y - reach, wide + 200.0, y + reach))
         return [head, rect(0.0, y - t / 2.0, head.bounds().x1 - t * 0.8, y + t / 2.0)].union()
     }
 
-    private function check(self): Path {
+    // `wide` is where the long arm is cut at the latest.
+    function check(self, wide: float): Path {
         let x = 0.27 * 640.0
         let y = 0.12 * Level.cap
         let arms = [
@@ -476,6 +477,6 @@ export class Symbols(): Pen, Alphabet {
             Vertex(x, y),
             Vertex(x + 700.0, y + 700.0),
         ]
-        return self.flat(1.0).line(arms).within(rect(0.0, -100.0, 900.0, 0.80 * Level.cap))
+        return self.flat(1.0).line(arms).within(rect(0.0, -100.0, wide, 0.80 * Level.cap))
     }
 }

@@ -1,5 +1,6 @@
-// Builds the family: mirasans [--name "Mira Sans Web"] [--a round] [--zero slashed] [--weights Regular,Bold]
-//                             [--finish <program>]
+// Builds the family: mirasans [--width fixed] [--name "Mira Sans Web"] [--a round] [--zero slashed]
+//                             [--weights Regular,Bold] [--finish <program>]
+// `--width fixed` gives the family for code, every sign in a cell of one width, its zero slashed.
 // Fonts go to fonts/, a variant to variants/<Name>/. The finisher, in C, hints each file and writes its
 // WOFF2.
 import * as fs from "std:fs"
@@ -10,23 +11,26 @@ import { Bearings, Weight } from "./design/weight"
 import { Vertex } from "./geometry/line"
 import { Path } from "./geometry/path"
 import { Box } from "./geometry/side"
-import { Choice, draw } from "./glyphs/set"
+import { Choice, draw, drawMono } from "./glyphs/set"
 import { Sign } from "./glyphs/sign"
 import { writeFont } from "./truetype/font"
 
 class Family(
-    name: string = Family.released,
-    choice: Choice = Choice(false, false),
+    isFixed: bool = false,
+    name?: string,
+    roundA: bool = false,
+    slashedZero?: bool,
     weights: Array<string> = [],
     finisher: string = "./finisher/build/finish",
 ) {
-    let released = "Mira Sans"
+    // The name in the files.
+    function title(self): string { return self.name ?? (self.isFixed ? "Mira Mono" : "Mira Sans") }
 
     // The name in a file name.
-    function slug(self): string { return self.name.split(" ").join("") }
+    function slug(self): string { return self.title().split(" ").join("") }
 
     function folder(self): string {
-        return self.name == Family.released ? "fonts" : "variants/" .. self.slug()
+        return self.name == nil ? "fonts" : "variants/" .. self.slug()
     }
 
     function wanted(self): Array<Weight> {
@@ -41,11 +45,10 @@ class Family(
             let value = given.get(i + 1)
             if value == nil { return Err("a value is missing after " .. given[i]) }
             match given[i] {
+                "--width" if value == "fixed" => { self.isFixed = true },
                 "--name" => { self.name = value },
-                "--a" if value == "round" || value == "double" => { self.choice.roundA = value == "round" },
-                "--zero" if value == "slashed" || value == "open" => {
-                    self.choice.slashedZero = value == "slashed"
-                },
+                "--a" if value == "round" || value == "double" => { self.roundA = value == "round" },
+                "--zero" if value == "slashed" || value == "open" => { self.slashedZero = value == "slashed" },
                 "--weights" => { self.weights = value.split(",") },
                 "--finish" => { self.finisher = value },
                 _ => { return Err("unknown option: " .. given[i] .. " " .. value) },
@@ -54,9 +57,14 @@ class Family(
         return self.checked()
     }
 
+    // The zero of the family for code is slashed, unless it is asked open.
+    private function choice(self): Choice {
+        return Choice(self.roundA, self.slashedZero ?? self.isFixed)
+    }
+
     private function checked(self): Result<Family, string> {
-        let isVariant = self.choice != Choice(false, false)
-        if self.name == Family.released && isVariant {
+        let isVariant = self.choice() != Choice(roundA: false, slashedZero: self.isFixed)
+        if self.name == nil && isVariant {
             return Err("a variant needs a name of its own: --name \"Mira Sans Web\"")
         }
         if self.wanted().length() == 0 { return Err("no such weight: " .. self.weights.join(",")) }
@@ -65,10 +73,11 @@ class Family(
 
     // Draws a weight, writes it and has it finished; gives the number of signs drawn.
     function build(self, w: Weight): Result<int, string> {
-        w.draw(self.choice)
+        if self.isFixed { w.drawMono(self.choice()) } else { w.draw(self.choice()) }
         let file = self.slug() .. "-" .. w.name
         let raw = "build/" .. file .. ".ttf"
-        writeFont(raw, self.name, w, self.choice.roundA ? "Double-storey a" : "Round a")?
+        let otherA = self.roundA ? "Double-storey a" : "Round a"
+        writeFont(raw, self.title(), w, otherA, self.isFixed)?
         let finish = run(self.finisher, [raw, self.folder() .. "/" .. file])
         if finish.exitCode() != 0 { return Err("finish: " .. finish.stderr()) }
         return Ok(Sign.where(function(s: Sign): bool { return s.isDrawn() }).length())

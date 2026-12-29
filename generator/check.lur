@@ -1,11 +1,13 @@
 // Checks the drawings:
-//   check                      the grid and the corners; exit 1 when one finds something
+//   check                      the grid, the corners and the cell; exit 1 when one finds something
 //   check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file,
 //                              writes there the outlines the site shows on it
 //   check corners              stray corners and overlaps, five weights, accented letters included
+//   check cell                 the fixed-width family: its corners too, and every sign inside its cell
 //   check chars [chars.txt]    prints or writes every character of the font
 import * as fs from "std:fs"
 import * as os from "std:os"
+import { outOfCell } from "./checks/cell"
 import { strayCorners } from "./checks/corners"
 import { board, offGrid } from "./checks/grid"
 import { flatMap } from "./core/list"
@@ -14,12 +16,13 @@ import { Bearings, Weight } from "./design/weight"
 import { Vertex } from "./geometry/line"
 import { Path } from "./geometry/path"
 import { Box } from "./geometry/side"
-import { Choice, draw } from "./glyphs/set"
+import { Choice, draw, drawMono } from "./glyphs/set"
 import { Sign } from "./glyphs/sign"
 import { characters } from "./truetype/font"
 import { Extent, Outline, Point, outline } from "./truetype/outline"
 
 let released = Choice(roundA: false, slashedZero: false)
+let releasedMono = Choice(roundA: false, slashedZero: true)
 
 // The drawn signs of some characters, in the order of these.
 function signsOf(chars: string): Array<Sign> {
@@ -60,9 +63,14 @@ class GridCheck(file?: string): Check {
 class Faults(@id name: string, first: string, count: int = 0)
 
 class CornerCheck(): Check {
+    function drawn(self, w: Weight) { w.draw(released) }
+
+    function family(self): string { return "glyphs with stray corners" }
+
     function run(self): bool {
+        for faults in Faults { faults.remove() }
         for w in Weight {
-            w.draw(released)
+            self.drawn(w)
             for sign in Sign {
                 if sign.isDrawn() { self.look(sign, w.name) }
             }
@@ -71,20 +79,32 @@ class CornerCheck(): Check {
             print(faults.name .. "  " .. faults.first .. ", " .. faults.count .. " in all")
         }
         let checked = Weight.count() .. " weights checked, accented letters included"
-        print(Faults.count() .. " glyphs with stray corners, " .. checked)
+        print(Faults.count() .. " " .. self.family() .. ", " .. checked)
         return Faults.count() == 0
     }
 
-    private function look(self, sign: Sign, weight: string) {
+    function look(self, sign: Sign, weight: string) {
         for corner in sign.path.strayCorners() { self.note(sign.name, weight .. " " .. corner) }
         // Nothing cleans a sign after it is drawn: an overlap or a reversed contour would go to the font.
         let cleaned = sign.path.clean().outline()
         if sign.outline != cleaned { self.note(sign.name, weight .. " not clean") }
     }
 
-    private function note(self, name: string, fault: string) {
+    function note(self, name: string, fault: string) {
         let faults = Faults.get(name) ?? new Faults(name, fault)
         faults.count++
+    }
+}
+
+class CellCheck(): CornerCheck {
+    function drawn(self, w: Weight) { w.drawMono(releasedMono) }
+
+    function family(self): string { return "fixed-width glyphs with stray corners or out of their cell" }
+
+    function look(self, sign: Sign, weight: string) {
+        super.look(sign, weight)
+        let fault = sign.outOfCell()
+        if fault != nil { self.note(sign.name, weight .. " " .. fault) }
     }
 }
 
@@ -104,14 +124,16 @@ match given.get(0) ?? "" {
     "" => {
         checks.push(GridCheck())
         checks.push(CornerCheck())
+        checks.push(CellCheck())
     },
     "grid" => { checks.push(GridCheck(file)) },
     "corners" => { checks.push(CornerCheck()) },
+    "cell" => { checks.push(CellCheck()) },
     "chars" => { checks.push(CharacterList(file)) },
     _ => {},
 }
 if checks.length() == 0 {
-    print("usage: check [grid [board.json] | corners | chars [chars.txt]]")
+    print("usage: check [grid [board.json] | corners | cell | chars [chars.txt]]")
     os.exit(2)
 }
 var sound = true

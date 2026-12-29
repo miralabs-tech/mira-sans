@@ -49,8 +49,7 @@ export class Operators(): Pen {
         return [self.mathBar(Level.math), above, below].union()
     }
 
-    function less(self): Path {
-        let wide = self.mathWidth()
+    function less(self, wide: float): Path {
         let arms = [
             Vertex(wide + 80.0, Level.math + 262.0),
             Vertex(0.0, Level.math),

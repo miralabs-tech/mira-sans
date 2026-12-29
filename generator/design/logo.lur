@@ -15,6 +15,8 @@ export class Level {
     let ascender = 784.0
     // The waist of the capitals and of the figures.
     let waist = 3.375 * Logo.unit
+    // The top of the bar of the i, under its piece.
+    let barTop = 4.89 * Logo.unit
     // The axis of the operators and the arrows.
     let math = 345.0
 }
