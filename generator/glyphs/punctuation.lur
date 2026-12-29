@@ -1,10 +1,10 @@
 // Punctuation: every dot, comma and quote comes from the logo's detached piece.
 import { max } from "std:math"
-import { Arc, Vertex, polygon, rect } from "./line"
-import { Level, Logo } from "./logo"
-import { Path, union } from "./path"
-import { Pen } from "./pen"
-import { Box, Contour, Side } from "./side"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Arc, Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
 
 // Brackets go a little over the ascenders and under the descenders.
 let top = Level.ascender + 24.0

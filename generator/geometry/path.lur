@@ -1,5 +1,5 @@
 // An outline and the ways to move it, cut it and join it to others.
-import { Rule, combine } from "./ops"
+import { Rule, combine } from "./boolean"
 import { Box, Contour, Side, at, turns } from "./side"
 
 // Filled by the nonzero rule, whatever the direction of its contours.

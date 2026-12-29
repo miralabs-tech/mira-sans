@@ -1,10 +1,10 @@
 // The pen of a weight, and what every sign is built with, from the construction of the miralabs m: square spurless
 // corners, true-arc arches, one cut slope.
 import { abs, min } from "std:math"
-import { Arc, Polyline, Vertex, polygon, rect } from "./line"
+import { Arc, Polyline, Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box, Tracer } from "../geometry/side"
 import { Logo } from "./logo"
-import { Path, union } from "./path"
-import { Box, Contour, Side, Tracer } from "./side"
 
 // How far a handle stands for a quarter of a round.
 let handle = 0.565

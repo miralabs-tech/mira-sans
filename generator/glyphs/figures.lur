@@ -1,11 +1,12 @@
 // The figures, all of one width.
-import { roundEven } from "./helpers"
-import { Arc, Vertex, polygon, rect } from "./line"
-import { Level, Logo } from "./logo"
-import { Path, union } from "./path"
-import { Pen } from "./pen"
-import { Box, Contour, Side } from "./side"
-import { Alphabet, Bearings, Sign, put } from "./signs"
+import { roundEven } from "../core/number"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { Arc, Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Alphabet, Sign, put } from "./sign"
 
 export class Figures(): Pen, Alphabet {
     function list(self, b: Bearings) {

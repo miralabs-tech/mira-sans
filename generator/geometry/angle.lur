@@ -1,0 +1,19 @@
+import { cos, sin } from "std:math"
+
+// The angle of v from the x axis, in radians: Newton on the sine of what is left to turn.
+export function angle(v: Vec2): float {
+    let size = v.length()
+    if size == 0.0 { return 0.0 }
+    let c = v.x / size
+    let s = v.y / size
+    var t = c < 0.0 ? 2.4 : 0.8
+    if s < 0.0 { t = -t }
+    for step in 0..<8 {
+        let e = s * cos(t) - c * sin(t)
+        t += e * (1.0 + e * e / 6.0)
+    }
+    return t
+}
+
+// How much a direction u turns to become w, positive to the left.
+export function turnTo(u: Vec2, w: Vec2): float { return angle(Vec2(u.dot(w), u.x * w.y - u.y * w.x)) }

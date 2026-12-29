@@ -1,11 +1,12 @@
 // The lowercase letters.
 import { min } from "std:math"
-import { Arc, Vertex, polygon, rect } from "./line"
-import { Level, Logo } from "./logo"
-import { Path, union } from "./path"
-import { Pen } from "./pen"
-import { Box, Contour, Side } from "./side"
-import { Alphabet, Bearings, Sign, letter, put } from "./signs"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { Arc, Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Alphabet, Sign, letter, put } from "./sign"
 
 // The top of the bar of the i, under its piece.
 let barTop = 4.89 * Logo.unit

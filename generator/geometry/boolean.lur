@@ -3,8 +3,9 @@
 // the shape is on one of its two hands only. Outer contours run clockwise, holes counterclockwise.
 import { abs, min } from "std:math"
 import { assert } from "std:test"
-import { filled, last, sortedBy, turnTo } from "./helpers"
-import { Meet, crossings, nearest, settle, stretch } from "./meet"
+import { filled, last, sortedBy } from "../core/list"
+import { turnTo } from "./angle"
+import { Meet, crossings, nearest, settle, stretch } from "./crossings"
 import { Box, Contour, Side, at, hull, reversed, turns } from "./side"
 
 // Ends closer than this are one point, and a point this close to a side is on it.

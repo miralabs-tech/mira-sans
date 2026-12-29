@@ -1,8 +1,9 @@
 // Stray corners of a drawn outline: the traces of two shapes that nearly meet.
 import { abs } from "std:math"
-import { roundEven, turnTo } from "./helpers"
-import { Path } from "./path"
-import { Box, Contour, Side, speed } from "./side"
+import { roundEven } from "../core/number"
+import { turnTo } from "../geometry/angle"
+import { Path } from "../geometry/path"
+import { Box, Side, speed } from "../geometry/side"
 
 let degree = 3.141592653589793 / 180.0
 

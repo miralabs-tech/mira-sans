@@ -1,6 +1,6 @@
 // The sides of an outline: straight or cubic.
 import { sqrt } from "std:math"
-import { last } from "./helpers"
+import { last } from "../core/list"
 
 // A side runs from a to d; a curve leaves towards b and arrives from c.
 export type Side(a: Vec2, d: Vec2) { Line, Curve(b: Vec2, c: Vec2) }

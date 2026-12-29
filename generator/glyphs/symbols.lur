@@ -1,18 +1,19 @@
 // Everything that is neither a letter nor a figure, in the order of the font.
 import { cos, min, sin } from "std:math"
 import { assert } from "std:test"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { FreeLine } from "../geometry/freeline"
+import { Arc, Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Marks } from "./accents"
 import { Capitals } from "./capitals"
 import { Figures } from "./figures"
-import { FreeLine } from "./freehand"
-import { Arc, Vertex, polygon, rect } from "./line"
-import { Level, Logo } from "./logo"
 import { Lowercase } from "./lowercase"
-import { Marks } from "./accents"
-import { Path, union } from "./path"
-import { Pen } from "./pen"
 import { Punctuation } from "./punctuation"
-import { Box, Contour, Side } from "./side"
-import { Alphabet, Bearings, Sign, put } from "./signs"
+import { Alphabet, Sign, put } from "./sign"
 
 // The operators are a little lighter than the letters.
 let mathStroke = 0.90

@@ -5,16 +5,17 @@
 //                      check chars [chars.txt]    prints or writes every character of the font
 import { writeFile } from "std:fs"
 import { args, exit } from "std:os"
-import { strayCorners } from "./corners"
-import { characters } from "./font"
-import { Vertex } from "./line"
-import { Extent, Outline, Point, outline } from "./outline"
-import { board, offGrid } from "./grid"
-import { Path } from "./path"
-import { Pen } from "./pen"
-import { Choice, draw } from "./set"
-import { Box, Contour, Side } from "./side"
-import { Bearings, Sign, Weight } from "./signs"
+import { strayCorners } from "./checks/corners"
+import { board, offGrid } from "./checks/grid"
+import { Pen } from "./design/pen"
+import { Bearings, Weight } from "./design/weight"
+import { Vertex } from "./geometry/line"
+import { Path } from "./geometry/path"
+import { Box } from "./geometry/side"
+import { Choice, draw } from "./glyphs/set"
+import { Sign } from "./glyphs/sign"
+import { characters } from "./truetype/font"
+import { Extent, Outline, Point, outline } from "./truetype/outline"
 
 let released = Choice(roundA: false, slashedZero: false)
 

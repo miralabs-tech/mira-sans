@@ -1,11 +1,11 @@
 // The letters and figures of the SemiBold on the logo's grid: one square is one stem, split in eighths. The box of each
 // sign and its long upright and level edges stand on it; cuts, diagonals and the ends they carry are free.
 import { abs, floor } from "std:math"
-import { roundEven } from "./helpers"
-import { Logo } from "./logo"
-import { Path } from "./path"
-import { Box, Contour, Side } from "./side"
-import { Sign } from "./signs"
+import { roundEven } from "../core/number"
+import { Logo } from "../design/logo"
+import { Path } from "../geometry/path"
+import { Box, Side } from "../geometry/side"
+import { Sign } from "../glyphs/sign"
 
 let step = Logo.unit / 8.0
 

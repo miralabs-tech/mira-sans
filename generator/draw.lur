@@ -1,13 +1,14 @@
 // draw.exe <Weight> [round] [slashed]: prints the signs in the .glyphs format of compare/dump.py.
 import { args, exit } from "std:os"
-import { hex4 } from "./helpers"
-import { Vertex } from "./line"
-import { Path } from "./path"
-import { Pen } from "./pen"
-import { Choice, draw } from "./set"
-import { Box } from "./side"
-import { Bearings, Sign, Weight } from "./signs"
-import { lines } from "./text"
+import { hex4 } from "./core/number"
+import { Pen } from "./design/pen"
+import { Bearings, Weight } from "./design/weight"
+import { Vertex } from "./geometry/line"
+import { Path } from "./geometry/path"
+import { Box } from "./geometry/side"
+import { lines } from "./geometry/text"
+import { Choice, draw } from "./glyphs/set"
+import { Sign } from "./glyphs/sign"
 
 function codePoints(chars: string): string {
     let out: Array<string> = []

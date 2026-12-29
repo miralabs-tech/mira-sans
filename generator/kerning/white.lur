@@ -1,11 +1,11 @@
 // Kerning from the white between two signs, measured level by level.
 import { abs, max, min } from "std:math"
-import { roundEven } from "./helpers"
-import { Level } from "./logo"
-import { control, implied } from "./outline"
-import { Path } from "./path"
-import { Box, Contour, Side, Tracer, at } from "./side"
-import { Sign } from "./signs"
+import { roundEven } from "../core/number"
+import { Level } from "../design/logo"
+import { Path } from "../geometry/path"
+import { Box, Contour, Side, Tracer, at } from "../geometry/side"
+import { Sign } from "../glyphs/sign"
+import { control, implied } from "../truetype/outline"
 
 // Two letters or signs brought together by a negative amount.
 export type Pair(left: string, right: string, amount: int)

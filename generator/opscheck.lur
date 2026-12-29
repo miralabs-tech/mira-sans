@@ -3,9 +3,9 @@
 import { writeFile } from "std:fs"
 import { args, exit } from "std:os"
 import { uptime } from "std:time"
-import { Path, union } from "./path"
-import { Box, Contour, Side } from "./side"
-import { Reader, lines, reader } from "./text"
+import { Path, union } from "./geometry/path"
+import { Box } from "./geometry/side"
+import { Reader, lines, reader } from "./geometry/text"
 
 let files = args()
 if files.length() != 2 {

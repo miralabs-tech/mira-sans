@@ -1,7 +1,7 @@
 // Outlines as lines of text, in the form of compare/dump.py: M x y, L x y, C x y x y x y and Z.
 import { readFile } from "std:fs"
 import { Path } from "./path"
-import { Box, Contour, Side, Tracer } from "./side"
+import { Box, Side, Tracer } from "./side"
 
 export function lines(p: Path): Array<string> {
     let out: Array<string> = []

@@ -1,13 +1,15 @@
 // The tables of a TrueType font: each one writes itself from the signs of the weight at work.
 import { abs, max, min } from "std:math"
+import { last, sortedBy } from "../core/list"
+import { roundEven } from "../core/number"
+import { Pen } from "../design/pen"
+import { Bearings, Weight } from "../design/weight"
+import { Vertex } from "../geometry/line"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Sign } from "../glyphs/sign"
 import { Block, macNames, unicodeBlocks } from "./data"
-import { last, roundEven, sortedBy } from "./helpers"
-import { Vertex } from "./line"
 import { Extent, Outline, Point } from "./outline"
-import { Path } from "./path"
-import { Pen } from "./pen"
-import { Box } from "./side"
-import { Bearings, Sign, Weight } from "./signs"
 import { Writer } from "./writer"
 
 // Two glyph numbers brought together by a negative value.

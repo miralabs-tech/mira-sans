@@ -1,8 +1,8 @@
 // An outline as TrueType holds it: integer points, and quadratics in place of the cubics.
 import { abs, floor, max, min, sqrt } from "std:math"
-import { sortedBy } from "./helpers"
-import { Path } from "./path"
-import { Box, Contour, Side } from "./side"
+import { sortedBy } from "../core/list"
+import { Path } from "../geometry/path"
+import { Box, Contour, Side } from "../geometry/side"
 
 // A point is on the outline, or the control of a quadratic; the end of two quadratics in line is left out.
 export type Point(x: int, y: int, on: bool)

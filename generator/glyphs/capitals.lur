@@ -1,11 +1,12 @@
 // The capital letters.
 import { min } from "std:math"
-import { Vertex, polygon, rect } from "./line"
-import { Level, Logo } from "./logo"
-import { Path, union } from "./path"
-import { Pen } from "./pen"
-import { Box, Contour, Side } from "./side"
-import { Alphabet, Bearings, Sign, letter, put } from "./signs"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Alphabet, Sign, letter, put } from "./sign"
 
 export class Capitals(): Pen, Alphabet {
     function list(self, b: Bearings) {

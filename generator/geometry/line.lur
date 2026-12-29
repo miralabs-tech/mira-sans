@@ -1,8 +1,8 @@
 // Lines through vertices: the outline of a polygon, the strokes of a pen. Straight sides and true arcs only.
 import { abs, cos, floor, max, min, sin, tan } from "std:math"
-import { angle, turnTo } from "./helpers"
+import { angle, turnTo } from "./angle"
 import { Path } from "./path"
-import { Box, Contour, Side, Tracer } from "./side"
+import { Box, Contour, Tracer } from "./side"
 
 // A corner: square, or rounded by a true arc of radius r.
 export type Vertex(x: float, y: float, r?: float)

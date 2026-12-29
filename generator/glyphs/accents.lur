@@ -1,15 +1,16 @@
 // The marks, and the accented letters: a letter, a mark, and where the one goes on the other.
 import { max, min } from "std:math"
 import { assert } from "std:test"
-import { hex4, roundEven } from "./helpers"
-import { Arc, Vertex, polygon, rect } from "./line"
-import { Level, Logo } from "./logo"
-import { Extent, Outline, Point, outline } from "./outline"
-import { Path, union } from "./path"
-import { Pen } from "./pen"
+import { hex4, roundEven } from "../core/number"
+import { Level, Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { Arc, Vertex, polygon, rect } from "../geometry/line"
+import { Path, union } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Extent, Outline, Point, outline } from "../truetype/outline"
 import { Punctuation } from "./punctuation"
-import { Box, Contour, Side } from "./side"
-import { Alphabet, Bearings, Sign } from "./signs"
+import { Alphabet, Sign } from "./sign"
 
 export type Mark { Acute, Grave, Circumflex, Caron, Dieresis, Dot, Tilde, Ring, Macron, Breve, Hungarumlaut, Cedilla, Comma, Ogonek }
 

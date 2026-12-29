@@ -1,0 +1,33 @@
+// The signs of the weight at work become a font file.
+import { writeBytes } from "std:fs"
+import { now } from "std:time"
+import { sortedBy } from "../core/list"
+import { Pen } from "../design/pen"
+import { Bearings, Weight } from "../design/weight"
+import { Vertex } from "../geometry/line"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Sign } from "../glyphs/sign"
+import { kerns } from "../kerning/numbers"
+import { Pair, kernPairs } from "../kerning/white"
+import { Face, Kern, fontFile } from "./tables"
+
+// Every character of the font, in order.
+export function characters(): string {
+    let codes: Array<int> = []
+    for sign in Sign {
+        for code in sign.chars.codes() { codes.push(code) }
+    }
+    var out = ""
+    for code in codes.sortedBy(function(code: int): float { return float(code) }) { out ..= fromCode(code) }
+    return out
+}
+
+// The bytes written, or why the font could not be.
+export function writeFont(file: string, family: string, w: Weight, otherA: string): Result<int, string> {
+    let pairs = kernPairs(w.bearing)
+    if pairs == nil { return Err("a sign the kerning is measured by is missing") }
+    // The font counts its seconds from 1904.
+    let face = Face(family, w, otherA, pairs.kerns(), now() / 1000 + 2082844800)
+    return Ok(writeBytes(file, fontFile(face)?))
+}
