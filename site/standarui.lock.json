@@ -176,6 +176,20 @@
         "react/nav.tsx": "aa99dc7794d7b7fbab378801cc3a5dd15e40b9586e90ec2fa5cfd048d665fd6c"
       }
     },
+    "page-transition": {
+      "source": "@standarui",
+      "version": "0.11.1",
+      "files": {
+        "styles/site/page-transition.css": "d90af5912b59d07e34a7c9294cb6541867498b529474d3f113cdcf401a421f08"
+      }
+    },
+    "path-draw": {
+      "source": "@standarui",
+      "version": "0.11.1",
+      "files": {
+        "styles/site/path-draw.css": "8d893a66c40e1da34cf759b2f7846c22064586e885575893d446070d82b82aab"
+      }
+    },
     "popover": {
       "source": "@standarui",
       "version": "0.11.1",
@@ -257,6 +271,13 @@
         "react/components/separator/separator.tsx": "f6a18ad1f601e325b260ac1b173c2ed363ce6939472feb6b9c848c0574bc0ed7"
       }
     },
+    "site-base": {
+      "source": "@standarui",
+      "version": "0.11.1",
+      "files": {
+        "styles/site/base.css": "76f0ec783f242c74f8ad9f7c7997cda835dea33b82618dbc24dd041e16ec1775"
+      }
+    },
     "slider": {
       "source": "@standarui",
       "version": "0.11.1",
@@ -271,6 +292,14 @@
         "react/components/slider/composed.tsx": "4607a3cb5cf0c74eebb21b8e5f86a27251303d77fc0b56013d0c467ae58ae1e8",
         "react/components/slider/index.ts": "2c1b2e0bbc55a46b13cf7a0cace3952115106aa20d7bc4b4736ca183bce61d2d",
         "react/components/slider/slider.tsx": "b18d5f79797a9eb4213aa008a7937b0b623aa81719f500091ba12595210f2000"
+      }
+    },
+    "split-text": {
+      "source": "@standarui",
+      "version": "0.11.1",
+      "files": {
+        "react/site/split-text.tsx": "66e4b56c8142ab110df1efffb51a9426fd271876b193d4fbceeaf7106a436455",
+        "styles/site/split-text.css": "a624f8f815dcacbe91b41569c2c82f0024bc420dca96c8b0623f86dbe11b9d2a"
       }
     },
     "switch": {
@@ -301,6 +330,13 @@
         "react/components/toggle-group/composed.tsx": "053cc7046868afdf9b4944d4b6a63666c3c435c8e1e09dfc49d87dfee07a9595",
         "react/components/toggle-group/index.ts": "ac3ac6d675f1242928a876b5d91318c7f8da37eed8ed9300785c9876ddcb073c",
         "react/components/toggle-group/toggle-group.tsx": "acc4dab959d66b0e075aef89f4c59190fea2f61a76b9af219a949f342fa3d851"
+      }
+    },
+    "wipe-reveal": {
+      "source": "@standarui",
+      "version": "0.11.1",
+      "files": {
+        "styles/site/wipe-reveal.css": "7bf1d20a06944eea91c265f7d761baaf477e1a9b4bed2a256841b34e21317935"
       }
     }
   }

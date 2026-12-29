@@ -1,3 +1,7 @@
+import "./standarui/styles/site/page-transition.css";
+import "./standarui/styles/site/path-draw.css";
+import "./standarui/styles/site/split-text.css";
+import "./standarui/styles/site/wipe-reveal.css";
 import "./mira.css";
 import "./site.css";
 import { hydrateRoot } from "react-dom/client";

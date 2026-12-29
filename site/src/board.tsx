@@ -16,13 +16,13 @@ const square = (x: number, y: number) => <rect key={`${x} ${y}`} x={x} y={y} wid
 
 const cut = (x: number, y: number) => {
   const over = 32;
-  return <path key={y} d={`M${x - over} ${(y + over * SLOPE).toFixed(1)}L${x + U + over} ${(y - (U + over) * SLOPE).toFixed(1)}`} />;
+  return <path key={y} pathLength="1" d={`M${x - over} ${(y + over * SLOPE).toFixed(1)}L${x + U + over} ${(y - (U + over) * SLOPE).toFixed(1)}`} />;
 };
 
 const circles = (c: string, x: number) =>
   glyph(c)
     .c.filter((k, i, all) => all.findIndex((q) => q[0] === k[0] && Math.abs(q[2] - k[2]) < 3) === i)
-    .map(([cx, cy, r]) => <circle key={`${cx} ${r}`} cx={(x + cx).toFixed(1)} cy={(-cy).toFixed(1)} r={r} />);
+    .map(([cx, cy, r]) => <circle pathLength="1" key={`${cx} ${r}`} cx={(x + cx).toFixed(1)} cy={(-cy).toFixed(1)} r={r} />);
 
 export type RuleId = "trait" | "arche" | "coin" | "coupe";
 
@@ -72,9 +72,14 @@ export function Board({ rule }: { readonly rule: Rule }) {
   const lines = Array.from({ length: Math.round(width / U) + 3 }, (_, i) => `M${(i - 1) * U} ${top}V${U}`);
   const rows = Array.from({ length: 10 }, (_, i) => `M${-U} ${top + i * U}H${width + U}`);
   return (
-    <svg role="img" aria-label={`${chars.join(", ")} sur la grille du logo`} viewBox={`${-U} ${top} ${width + 2 * U} ${9 * U}`}>
+    <svg key={rule.id} role="img" data-path-draw="" data-mira="cut again" aria-label={`${chars.join(", ")} sur la grille du logo`} viewBox={`${-U} ${top} ${width + 2 * U} ${9 * U}`}>
       <path d={[...lines, ...rows].join("")} fill="none" stroke="var(--sui-color-border)" strokeWidth="3" />
-      <g fill="var(--sui-color-fg)">
+      <g fill="none" stroke="var(--sui-color-fg)" strokeWidth="5">
+        {chars.map((c, i) => (
+          <path key={c} pathLength="1" transform={`translate(${starts[i]} 0)`} d={glyph(c).d} />
+        ))}
+      </g>
+      <g className="ink" fill="var(--sui-color-fg)">
         {chars.map((c, i) => (
           <path key={c} transform={`translate(${starts[i]} 0)`} d={glyph(c).d} />
         ))}

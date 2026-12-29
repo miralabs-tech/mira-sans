@@ -1,17 +1,19 @@
 import { PopoverContent, PopoverPositioner, PopoverRoot, PopoverTrigger } from "@/standarui/react/components/popover";
 import { SearchField } from "@/standarui/react/components/search-field";
 import { Slider } from "@/standarui/react/components/slider";
+import { SplitText } from "@/standarui/react/site/split-text";
 import { ToggleGroup } from "@/standarui/react/components/toggle-group";
 import loupe from "@miralabs-tech/icones/esm/magnifyingglass.js";
 import lines from "@miralabs-tech/icones/esm/line.3.horizontal.decrease.js";
 import cross from "@miralabs-tech/icones/esm/xmark.js";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Board, RULES, type RuleId } from "./board";
-import { codeOf, familiesOf, search } from "./chars";
+import { absent, codeOf, familiesOf, search } from "./chars";
 import { Action, Checks, Choices, Icon, Toggle } from "./controls";
 import { font, kilobytes, shapes, WEIGHTS } from "./font";
 import mark from "./mark.svg" with { type: "text" };
-import { Header, type Marque, type PageProps } from "./shell";
+import { useRows } from "./nav";
+import type { Marque, PageProps } from "./shell";
 
 const FAMILIES = familiesOf(font.chars);
 const OPEN_AT_FIRST = ["Minuscules", "Capitales"];
@@ -39,7 +41,6 @@ function Hero({ marque }: { readonly marque: Marque }) {
   const [weight, setWeight] = useState("600");
   return (
     <section className="hero" data-theme={`${marque}-nuit`}>
-      <Header page="home" marque={marque} />
       <div className="wrap">
         <div className="m">
           <div className="mark" dangerouslySetInnerHTML={{ __html: mark }} />
@@ -47,7 +48,7 @@ function Hero({ marque }: { readonly marque: Marque }) {
             Mira <br />
             Sans
           </h1>
-          <div className="window" aria-hidden="true">
+          <div key={weight} className="window" data-mira="cut again" aria-hidden="true">
             <span style={{ fontWeight: Number(weight) }}>é</span>
           </div>
           <Choices
@@ -171,6 +172,9 @@ function Alphabet({ day }: { readonly day: string }) {
     [query, open],
   );
   const code = codeOf(glyph);
+  const lost = absent(FAMILIES, query);
+  const tiles = useRef<HTMLDivElement>(null);
+  useRows(tiles);
   return (
     <section id="alphabet" data-theme={day}>
       <div className="wrap block follow">
@@ -179,7 +183,9 @@ function Alphabet({ day }: { readonly day: string }) {
         </div>
         <div className="glyphs">
           <div data-mira="arch" className="inspect">
-            <div className="big">{glyph}</div>
+            <div key={glyph} className="big" data-mira="cut again">
+              {glyph}
+            </div>
             <dl>
               <dt>Unicode</dt>
               <dd>U+{code}</dd>
@@ -196,15 +202,20 @@ function Alphabet({ day }: { readonly day: string }) {
           </div>
           <div>
             <div className="find">
-              <SearchField
+              <div className="lookup">
+                <SearchField
                 label="Chercher un signe"
+                aria-keyshortcuts="/"
+                hotkey={(e) => e.key === "/"}
                 clearLabel="Effacer la recherche"
                 placeholder="é, zéro, U+00E9"
                 icon={<Icon of={loupe} />}
                 value={query}
                 onValueChange={(d) => setQuery(d.value)}
                 parts={{ clearTrigger: { children: <Icon of={cross} /> } }}
-              />
+                />
+                {query ? null : <kbd aria-hidden="true">/</kbd>}
+              </div>
               <div className="filter">
                 <PopoverRoot label="Familles de signes" presentation="anchored" placement="bottom-end" gap={8}>
                   <PopoverTrigger data-part="button:root popover:trigger">
@@ -226,8 +237,9 @@ function Alphabet({ day }: { readonly day: string }) {
                 </PopoverRoot>
               </div>
             </div>
+            {lost.length && shown.length ? <p className="lost">Absents de la police : {lost.join(" ")}</p> : null}
             {shown.length ? (
-              <Choices className="tiles" label="Signes" value={glyph} onChange={setGlyph} options={shown.map((c) => ({ value: c, content: c }))} />
+              <Choices ref={tiles} className="tiles" label="Signes" value={glyph} onChange={setGlyph} options={shown.map((c) => ({ value: c, content: c }))} />
             ) : (
               <p className="empty mira-body">
                 Aucun signe ne correspond.
@@ -331,7 +343,9 @@ const Closing = ({ night }: { readonly night: string }) => (
   <section data-theme={night}>
     <div className="wrap block close">
       <div className="head">
-        <h2 className="mira-title-1">Un a rond, un zéro barré&nbsp;? Composez la vôtre</h2>
+        <h2 className="mira-title-1">
+          <SplitText>{"Un a rond, un zéro barré\u00a0? Composez la vôtre"}</SplitText>
+        </h2>
         <p className="mira-lead lead">Cochez vos formes et vos graisses, donnez un nom, téléchargez. Rien à installer.</p>
         <div className="actions">
           <a href="composer/" data-part="button:root" data-variant="filled">
@@ -339,7 +353,7 @@ const Closing = ({ night }: { readonly night: string }) => (
           </a>
         </div>
       </div>
-      <div data-mira="arch" className="forms" role="img" aria-label="Les deux formes du a et du zéro">
+      <div data-mira="arch" className="forms" data-wipe-reveal="right" role="img" aria-label="Les deux formes du a et du zéro">
         <span style={{ fontFeatureSettings: shapes("double", "open") }}>a</span>
         <span style={{ fontFeatureSettings: shapes("round", "open") }}>a</span>
         <span style={{ fontFeatureSettings: shapes("double", "open") }}>0</span>

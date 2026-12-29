@@ -9,7 +9,7 @@ import { SwitchControl, SwitchHiddenInput, SwitchLabel, SwitchRoot, SwitchThumb 
 import { Symbol } from "@miralabs-tech/icones/adapters/react/Symbol.tsx";
 import type { SymbolData } from "@miralabs-tech/icones";
 import warning from "@miralabs-tech/icones/esm/exclamationmark.triangle.js";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 
 export const Icon = ({ of }: { readonly of: SymbolData }) => <Symbol symbol={of} weight="semibold" size="20px" />;
 
@@ -60,10 +60,11 @@ export const Checks = <V extends string>({ className, label, value, onChange, op
 interface ChoicesProps<V extends string> extends GroupProps<V, V> {
   /** The shard of the logo slides to the chosen line. */
   readonly shard?: boolean;
+  readonly ref?: Ref<HTMLDivElement>;
 }
 
-export const Choices = <V extends string>({ className, label, value, onChange, options, shard }: ChoicesProps<V>) => (
-  <RadioGroupRoot className={className} aria-label={label} value={value} onValueChange={(d) => d.value !== null && onChange(d.value as V)}>
+export const Choices = <V extends string>({ className, label, value, onChange, options, shard, ref }: ChoicesProps<V>) => (
+  <RadioGroupRoot ref={ref} data-snav="container" className={className} aria-label={label} value={value} onValueChange={(d) => d.value !== null && onChange(d.value as V)}>
     {shard ? <RadioGroupIndicator data-mira="shard" /> : null}
     {options.map((o) => (
       <RadioGroupItem key={o.value} value={o.value} style={o.style}>
