@@ -144,7 +144,6 @@ function reference(straight: Profile, round: Profile, top: float, most: float): 
     return (straights + rounds + mixed) / 3.0
 }
 
-// Two sides that lean are held further apart than two that stand.
 function leans(left: Profile, right: Profile): bool {
     let leftLeans = among(left.name, leaningRight) && !right.isMark()
     let rightLeans = among(right.name, leaningLeft) && !left.isMark()
