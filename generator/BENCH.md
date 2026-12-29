@@ -19,7 +19,7 @@ The hinter that sharpens small sizes rounds each bar by itself. The prototype ke
 
 ## Drawing
 
-The curves are no better: they are the same. Skia joins and cuts the shapes of the prototype; LurLang does it with 681 lines of its own, and `compare/all.sh` finds the same font.
+The curves are no better: they are the same. Skia joins and cuts the shapes of the prototype; LurLang does it with 681 lines of its own, and `compare/all.sh` finds the same drawings, spacing and kerning.
 
 | | Prototype | LurLang and C |
 | --- | --- | --- |
