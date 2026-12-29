@@ -1,0 +1,214 @@
+import { abs, floor, max, sqrt } from "std:math"
+import { Path, Pt, Side, pt } from "./path"
+
+export type Glyph(xs: Array<int>, ys: Array<int>, onCurve: Array<bool>, ends: Array<int>)
+
+let tolerance = 0.6
+
+function plus(a: Pt, b: Pt): Pt { return pt(a.x + b.x, a.y + b.y) }
+function minus(a: Pt, b: Pt): Pt { return pt(a.x - b.x, a.y - b.y) }
+function times(a: Pt, k: float): Pt { return pt(a.x * k, a.y * k) }
+function over(a: Pt, k: float): Pt { return pt(a.x / k, a.y / k) }
+function size(a: Pt): float { return sqrt(a.x * a.x + a.y * a.y) }
+
+function dot(a: Pt, b: Pt): float {
+    let out = a.x * b.x + a.y * b.y
+    if abs(out) < 0.000000000000001 { return 0.0 }
+    return out
+}
+
+function thirdDifference(a: Pt, b: Pt, c: Pt, d: Pt): float {
+    return size(minus(plus(minus(d, times(c, 3.0)), times(b, 3.0)), a))
+}
+
+export function quadControl(s: Side): Array<Pt> {
+    let out: Array<Pt> = []
+    if !s.curved || thirdDifference(s.a, s.b, s.c, s.d) > 0.000001 { return out }
+    let q = times(plus(plus(s.a, times(minus(s.b, s.a), 1.5)), plus(s.d, times(minus(s.c, s.d), 1.5))), 0.5)
+    # Skia holds binary32 coordinates: this recovers the exact one.
+    out.push(pt(float(f32(q.x)), float(f32(q.y))))
+    return out
+}
+
+# Whether the on-curve point between two quadratics is the implied one, which pathops leaves out.
+export function implied(on: Pt, before: Pt, after: Pt): bool {
+    return abs(on.x - (before.x + after.x) * 0.5) < 0.000002 && abs(on.y - (before.y + after.y) * 0.5) < 0.000002
+}
+
+function fits(p0: Pt, p1: Pt, p2: Pt, p3: Pt, depth: int): bool {
+    if size(p2) <= tolerance && size(p1) <= tolerance { return true }
+    let mid = times(plus(plus(p0, times(plus(p1, p2), 3.0)), p3), 0.125)
+    if !(size(mid) <= tolerance) { return false }
+    if depth == 64 { return true }
+    let slope = times(minus(minus(plus(p3, p2), p1), p0), 0.125)
+    return fits(p0, times(plus(p0, p1), 0.5), minus(mid, slope), mid, depth + 1) && fits(mid, plus(mid, slope), times(plus(p2, p3), 0.5), p3, depth + 1)
+}
+
+function single(a: Pt, b: Pt, c: Pt, d: Pt): Array<Pt> {
+    let none: Array<Pt> = []
+    if !(thirdDifference(a, b, c, d) <= tolerance * 21.0) { return none }
+    let ab = minus(b, a)
+    let cd = minus(d, c)
+    let normal = pt(-ab.y, ab.x)
+    let den = dot(normal, cd)
+    var q = b
+    if den == 0.0 {
+        if !(b.x == c.x && b.y == c.y && (a.x == b.x && a.y == b.y || c.x == d.x && c.y == d.y)) { return none }
+    } else {
+        q = plus(c, times(cd, dot(normal, minus(a, c)) / den))
+    }
+    let c1 = plus(a, times(minus(q, a), 2.0 / 3.0))
+    let c2 = plus(d, times(minus(q, d), 2.0 / 3.0))
+    let zero = pt(0.0, 0.0)
+    if !fits(zero, minus(c1, b), minus(c2, c), zero, 0) { return none }
+    return [q, d]
+}
+
+function errorFactor(n: int): float {
+    let g = float(n - 2) / float(4 * (n - 1))
+    var error = (4.0 / 27.0) * (1.0 + g) * (1.0 + g) * (1.0 + g)
+    if n > 3 {
+        let c = float(n - 3) / float(4 * (n - 1))
+        let w = c / 3.0
+        error = max(error, c + 2.0 * w * sqrt(w))
+    }
+    return error
+}
+
+function halves(p0: Pt, p1: Pt, p2: Pt, p3: Pt): Array<Array<Pt>> {
+    let mid = times(plus(plus(p0, times(plus(p1, p2), 3.0)), p3), 0.125)
+    let slope = times(minus(minus(plus(p3, p2), p1), p0), 0.125)
+    return [[p0, times(plus(p0, p1), 0.5), minus(mid, slope), mid], [mid, plus(mid, slope), times(plus(p2, p3), 0.5), p3]]
+}
+
+function thirds(p0: Pt, p1: Pt, p2: Pt, p3: Pt): Array<Array<Pt>> {
+    let k = 1.0 / 27.0
+    let mid1 = times(plus(plus(plus(times(p0, 8.0), times(p1, 12.0)), times(p2, 6.0)), p3), k)
+    let slope1 = times(minus(plus(p3, times(p2, 3.0)), times(p0, 4.0)), k)
+    let mid2 = times(plus(plus(plus(p0, times(p1, 6.0)), times(p2, 12.0)), times(p3, 8.0)), k)
+    let slope2 = times(minus(minus(times(p3, 4.0), times(p1, 3.0)), p0), k)
+    return [
+        [p0, over(plus(times(p0, 2.0), p1), 3.0), minus(mid1, slope1), mid1],
+        [mid1, plus(mid1, slope1), minus(mid2, slope2), mid2],
+        [mid2, plus(mid2, slope2), over(plus(p2, times(p3, 2.0)), 3.0), p3],
+    ]
+}
+
+function pieces(p0: Pt, p1: Pt, p2: Pt, p3: Pt, n: int): Array<Array<Pt>> {
+    if n == 2 { return halves(p0, p1, p2, p3) }
+    if n == 3 { return thirds(p0, p1, p2, p3) }
+    let out: Array<Array<Pt>> = []
+    if n == 4 || n == 6 {
+        for h in halves(p0, p1, p2, p3) {
+            var parts = halves(h[0], h[1], h[2], h[3])
+            if n == 6 { parts = thirds(h[0], h[1], h[2], h[3]) }
+            for part in parts { out.push(part) }
+        }
+        return out
+    }
+    let c = times(minus(p1, p0), 3.0)
+    let b = minus(times(minus(p2, p1), 3.0), c)
+    let d = p0
+    let a = minus(minus(minus(p3, d), c), b)
+    let dt = 1.0 / float(n)
+    let delta2 = dt * dt
+    let delta3 = dt * delta2
+    for i = 0, n - 1 {
+        let t = float(i) * dt
+        let t2 = t * t
+        let a1 = times(a, delta3)
+        let b1 = times(plus(times(times(a, 3.0), t), b), delta2)
+        let c1 = times(plus(plus(times(times(b, 2.0), t), c), times(times(a, 3.0), t2)), dt)
+        let d1 = plus(plus(plus(times(times(a, t), t2), times(b, t2)), times(c, t)), d)
+        let e2 = plus(over(c1, 3.0), d1)
+        let e3 = plus(over(plus(b1, c1), 3.0), e2)
+        let e4 = plus(plus(plus(a1, d1), c1), b1)
+        out.push([d1, e2, e3, e4])
+    }
+    return out
+}
+
+function quadratics(a: Pt, b: Pt, c: Pt, d: Pt): Array<Pt> {
+    let one = single(a, b, c, d)
+    if one.len() > 0 { return one }
+    let d3 = thirdDifference(a, b, c, d)
+    var n = 0
+    for i = 2, 100 {
+        if d3 <= tolerance * (float(i * i * i) / errorFactor(i)) {
+            n = i
+            break
+        }
+    }
+    let out: Array<Pt> = []
+    if n == 0 { return out }
+    let parts = pieces(a, b, c, d, n)
+    for i = 0, n - 1 {
+        let s = parts[i]
+        let first = plus(s[0], times(minus(s[1], s[0]), 1.5))
+        let last = plus(s[3], times(minus(s[2], s[3]), 1.5))
+        out.push(plus(first, times(minus(last, first), float(i) / float(n - 1))))
+    }
+    out.push(d)
+    return out
+}
+
+function round(v: float): int { return int(floor(v + 0.5)) }
+
+export function emptyGlyph(): Glyph { return Glyph(xs: [], ys: [], onCurve: [], ends: []) }
+
+function contourInto(g: Glyph, points: Array<Pt>, onCurve: Array<bool>) {
+    let n = points.len()
+    if n <= 1 { return }
+    var last = n - 1
+    if points[0].x == points[last].x && points[0].y == points[last].y { last = last - 1 }
+    for i = 0, last {
+        g.xs.push(round(points[i].x))
+        g.ys.push(round(points[i].y))
+        g.onCurve.push(onCurve[i])
+    }
+    g.ends.push(g.xs.len() - 1)
+}
+
+export function glyph(p: Path): Glyph {
+    let out = emptyGlyph()
+    for ring in p.rings {
+        if ring.len() == 0 { continue }
+        let points: Array<Pt> = [ring[0].a]
+        let onCurve: Array<bool> = [true]
+        var before: Array<Pt> = []
+        for s in ring {
+            let q = quadControl(s)
+            if q.len() > 0 {
+                if before.len() > 0 && implied(s.a, before[0], q[0]) {
+                    points.pop()
+                    onCurve.pop()
+                }
+                points.push(q[0])
+                onCurve.push(false)
+                points.push(s.d)
+                onCurve.push(true)
+            } else if s.curved {
+                let added = quadratics(s.a, s.b, s.c, s.d)
+                for i = 0, added.len() - 1 {
+                    points.push(added[i])
+                    onCurve.push(i == added.len() - 1)
+                }
+            } else {
+                points.push(s.d)
+                onCurve.push(true)
+            }
+            before = q
+        }
+        contourInto(out, points, onCurve)
+    }
+    return out
+}
+
+# The missing glyph: a frame, in the order pathops leaves the difference of two rectangles.
+export function notdef(stem: float, cap: float): Glyph {
+    let out = emptyGlyph()
+    let square: Array<bool> = [true, true, true, true]
+    contourInto(out, [pt(540.0, 0.0), pt(540.0, cap), pt(60.0, cap), pt(60.0, 0.0)], square)
+    contourInto(out, [pt(540.0 - stem, stem), pt(60.0 + stem, stem), pt(60.0 + stem, cap - stem), pt(540.0 - stem, cap - stem)], square)
+    return out
+}
