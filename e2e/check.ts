@@ -4,7 +4,7 @@ import { type Browser, type BrowserContextOptions, chromium, firefox, type Page,
 import { build } from "../scripts/build";
 import { serve } from "../scripts/serve";
 
-const WIDTHS = [320, 390, 768, 1024, 1440, 1920];
+const WIDTHS = [320, 390, 768, 1024, 1110, 1440, 1920];
 const AT_ONCE = 5;
 const shots = process.argv[2];
 
@@ -340,6 +340,23 @@ for (const width of [320, 1440])
           expect(seen.loaded, `${width}: no face of Mira Mono is loaded`);
           await shot(page, `mono-${width}-${i + 1}`);
         }
+        if (width !== 1440) return;
+        const state = () =>
+          page.evaluate(() => {
+            const pre = document.querySelector("#mono pre") as Element;
+            return {
+              cuts: document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target === pre && a.playState === "running").map((a) => `${(a as CSSAnimation).animationName} ${a.effect?.getComputedTiming().duration}`).join(),
+              lit: [...pre.querySelectorAll("mark")].map((m) => m.textContent).join(" "),
+            };
+          });
+        await page.locator("#mono .rules label").first().click();
+        const clicked = await state();
+        expect(clicked.cuts === "mira-cut 300", `a click on a quality plays ${clicked.cuts || "nothing"}`);
+        await page.waitForTimeout(500);
+        await page.keyboard.press("ArrowDown");
+        const pressed = await state();
+        expect(pressed.cuts === "", `an arrow key on a quality plays ${pressed.cuts}`);
+        expect(pressed.lit !== clicked.lit, "an arrow key leaves the lit signs as they are");
       },
       { width },
     ),

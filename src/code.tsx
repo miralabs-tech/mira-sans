@@ -25,8 +25,8 @@ interface Quality {
 }
 
 export const QUALITIES: readonly Quality[] = [
-  { id: "case", title: "Une seule largeur", text: "Le m et le i occupent la même case : les colonnes tombent d’aplomb.", lit: /([mi])/ },
-  { id: "formes", title: "Rien ne se confond", text: "Le I, le l, le 1 et la barre, puis le O et le zéro : chacun a sa forme.", lit: /([Il1|O0])/ },
+  { id: "case", title: "Une seule largeur", text: <>Le <code>m</code> et le <code>i</code> occupent la même case : les colonnes tombent d’aplomb.</>, lit: /([mi])/ },
+  { id: "formes", title: "Rien ne se confond", text: <>Le <code>I</code>, le <code>l</code>, le <code>1</code> et la barre <code>|</code>, puis le <code>O</code> et le zéro <code>0</code> : chacun a sa forme.</>, lit: /([Il1|O0])/ },
   { id: "axe", title: "Un seul axe", text: <>Dans <code>=&gt;</code> et <code>&lt;=</code>, le trait fait face à la pointe, même en petit corps.</>, lit: /(=>|<=|=)/ },
 ];
 

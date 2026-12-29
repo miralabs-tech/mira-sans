@@ -42,7 +42,7 @@ export const FONTS: readonly { readonly id: FontId; readonly name: string; reado
       Light: "Le code en grand, sur une diapositive",
       Regular: "Le code de tous les jours",
       Medium: "Le code en petit corps",
-      SemiBold: "Les titres dans un terminal",
+      SemiBold: "Les titres d’une page de documentation",
       Bold: "Un mot-clé à faire ressortir",
     },
   },
