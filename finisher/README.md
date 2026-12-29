@@ -2,6 +2,8 @@
 
 Takes an unhinted TrueType font, hints it with ttfautohint's library (hinting range 8 to 48) and writes the `.ttf` and the `.woff2`.
 
+The hinter rounds each bar by itself: `level.c` reads its result at every size and moves `=`, `+`, `-`, `−` and `≠` back by whole pixels to where they are drawn.
+
 ```
 finish <in.ttf> <out> [--name-last]
 ```

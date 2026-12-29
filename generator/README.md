@@ -1,13 +1,15 @@
 # Generator
 
-Draws Mira Sans and writes its files, in LurLang, compiled ahead of time. The [finisher](../finisher), in C, hints each file and writes its WOFF2.
+Draws Mira Sans and Mira Mono and writes their files, in LurLang, compiled ahead of time. The [finisher](../finisher), in C, hints each file and writes its WOFF2.
+
+[BENCH.md](./BENCH.md) sets it against the prototype it replaced.
 
 ```sh
 lurc build generator/main.lur -o build/mirasans.exe
 cmake -S finisher -B finisher/build && cmake --build finisher/build -j
-build/mirasans.exe                                                          # fonts/
+build/mirasans.exe                                                          # fonts/sans/
 build/mirasans.exe --name "Mira Sans Web" --a round --zero slashed          # variants/MiraSansWeb/
-build/mirasans.exe --width fixed                                            # fonts/, the family for code
+build/mirasans.exe --width fixed                                            # fonts/mono/
 lurc build generator/check.lur -o build/check.exe && build/check.exe         # the logo's grid, stray corners: exit 1 on a fault
 ```
 
