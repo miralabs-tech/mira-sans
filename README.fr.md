@@ -6,7 +6,7 @@
 
 > Une police sans empattement de tous les jours, tracée sur la grille de construction du m de miralabs.
 
-📖 [English](./README.md) · Français
+📖 [English](./README.md) · Français · [Site](https://miralabs-tech.github.io/mira-sans/)
 
 <p align="center"><img src="docs/preview.png" alt="Mira Sans : son nom en grand, ses cinq graisses et ses deux formes du a et du zéro" width="100%"></p>
 
@@ -57,7 +57,7 @@ Deux contrôles sortent en erreur quand quelque chose cloche : `sources/check_ou
 
 ## Le site
 
-[`site/`](./site) contient la page qui présente la police et celle qui compose une variante sans Python : les formes sont construites à l'avance, et le navigateur écrit le nom choisi dans les fichiers. Il est fait avec [standarui](https://github.com/miralabs-tech/standarui) et [bun](https://bun.sh), et demande l'installation Python ci-dessus.
+Le site est à l'adresse [miralabs-tech.github.io/mira-sans](https://miralabs-tech.github.io/mira-sans/). [`site/`](./site) contient la page qui présente la police et celle qui compose une variante sans Python : les formes sont construites à l'avance, et le navigateur écrit le nom choisi dans les fichiers. Il est fait avec [standarui](https://github.com/miralabs-tech/standarui) et [bun](https://bun.sh), et demande l'installation Python ci-dessus.
 
 ```sh
 cd site
@@ -67,6 +67,8 @@ bun run build      # écrit site/dist
 bun run test       # relit les polices renommées avec fontTools
 bun run e2e        # Chromium, Firefox et WebKit ; demande bunx playwright install une fois
 ```
+
+Le workflow `Pages` le publie, à la main : `gh workflow run pages.yml`.
 
 ## Licence
 
