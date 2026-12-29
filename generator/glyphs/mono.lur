@@ -26,6 +26,8 @@ export function fitted(wide: float, draw: function(float): Path): Path {
     return draw(least)
 }
 
+function onAxis(dash: Path): Path { return dash.move(0.0, Level.math - dash.bounds().centre().y).clean() }
+
 export class Mono(): Pen, Alphabet {
     function list(self, b: Bearings) {
         self.letters()
@@ -131,8 +133,10 @@ export class Mono(): Pen, Alphabet {
         self.ampersand().redraw("ampersand", 0.0)
         let signs = self.signs(self.stem)
         signs.hash(Cell.wide).redraw("numbersign", 0.0)
-        signs.dash(Cell.wide).clean().redraw("emdash", 0.0)
-        signs.dash(400.0).clean().redraw("endash", 0.0)
+        // In code a dash is a minus or the shaft of an arrow: it stands on the axis of the operators.
+        onAxis(signs.dash(250.0 + self.stem * 0.4)).redraw("hyphen", 0.0)
+        onAxis(signs.dash(400.0)).redraw("endash", 0.0)
+        onAxis(signs.dash(Cell.wide)).redraw("emdash", 0.0)
         signs.check(Cell.wide).redraw("checkmark", 0.0)
         self.trademark().redraw("trademark", 0.0)
         self.ellipsis().redraw("ellipsis", 0.0)

@@ -69,6 +69,8 @@ typedef struct {
 bool sfnt_read(const uint8_t *data, size_t size, Sfnt *font, const char **error);
 const Table *sfnt_find(const Sfnt *font, uint32_t tag);
 
+/* Writes to `control` the moves, in the hinter's own language, that put the operators back where they are drawn. */
+bool level(const uint8_t *hinted, size_t size, unsigned first_ppem, unsigned last_ppem, Buffer *control, const char **error);
 bool hint(const uint8_t *data, size_t size, Buffer *out, const char **error);
 bool woff2_encode(const uint8_t *ttf, size_t size, bool name_last, Buffer *out, const char **error);
 
