@@ -14,7 +14,8 @@ import { Writer } from "./writer"
 export type Kern(left: int, right: int, value: int)
 
 // `kerns` is sorted.
-export type Face(family: string, weight: Weight, kerns: Array<Kern>, time: int)
+// `otherA` names the a that ss01 brings.
+export type Face(family: string, weight: Weight, otherA: string, kerns: Array<Kern>, time: int)
 
 // The number of the first name a font defines for itself.
 let ownName = 256
@@ -284,7 +285,7 @@ class Name(): Table {
             records.words([1, 0, 0, label.id, label.text.length(), strings.size()])
             strings.tag(label.text)
         }
-        labels.push(Label(ownName, "Double-storey a"))
+        labels.push(Label(ownName, self.face.otherA))
         for label in labels {
             records.words([3, 1, 0x409, label.id, 2 * label.text.length(), strings.size()])
             strings.words(label.text.codes())

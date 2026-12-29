@@ -2,7 +2,8 @@
 
 [![licence](https://img.shields.io/badge/licence-OFL--1.1-blue)](./OFL.txt)
 [![graisses](https://img.shields.io/badge/graisses-5-purple)](./fonts)
-[![caractères](https://img.shields.io/badge/caract%C3%A8res-344-purple)](./sources/build.py)
+[![caractères](https://img.shields.io/badge/caract%C3%A8res-344-purple)](./fonts)
+[![dessinée en](https://img.shields.io/badge/dessin%C3%A9e%20en-LurLang-blue)](./generator)
 
 > Une police sans empattement de tous les jours, tracée sur la grille de construction du m de miralabs.
 
@@ -23,7 +24,7 @@ Un trait mesure tout le reste. Le n, le u, le m et le w partagent les deux même
 
 ## L'utiliser
 
-Téléchargez les fichiers du dossier [`fonts/`](./fonts) : `.woff2` pour le web (25 Ko chacun), `.ttf` pour l'installer.
+Téléchargez les fichiers du dossier [`fonts/`](./fonts) : `.woff2` pour le web (24 Ko chacun), `.ttf` pour l'installer. Le [site](https://miralabs-tech.github.io/mira-sans/) présente la police et [compose une variante](https://miralabs-tech.github.io/mira-sans/composer/), avec vos formes et votre nom, dans le navigateur.
 
 ```css
 @font-face {
@@ -37,38 +38,20 @@ Téléchargez les fichiers du dossier [`fonts/`](./fonts) : `.woff2` pour le web
 .rond { font-feature-settings: "ss01"; }
 ```
 
-## La construire
+## Comment elle est faite
 
-Python 3.12 et [uv](https://docs.astral.sh/uv/) :
+- [`generator/`](./generator), en **LurLang**, compilé à l'avance : dessine chaque signe, fusionne et découpe les formes, règle les espaces et le crénage, écrit le fichier TrueType.
+- [`finisher/`](./finisher), en **C23** : règle la netteté de chaque fichier avec ttfautohint et écrit son WOFF2.
 
-```sh
-uv venv --python 3.12
-uv pip install -r requirements.txt
-uv run --no-project python sources/build.py
-```
+Les cinq graisses prennent environ une seconde.
 
-Une variante prend vos choix comme formes par défaut, sous son propre nom, dans `variants/` :
+**LurLang est fermé jusqu'à sa v1 officielle.** Son compilateur n'est pas public : ce code se lit, il ne se construit pas encore. Il le pourra le jour où LurLang s'ouvre.
 
-```sh
-uv run --no-project python sources/build.py --name "Mira Sans Web" --a round --zero slashed --weights Regular,Bold
-```
-
-Deux contrôles sortent en erreur quand quelque chose cloche : `sources/check_outlines.py` cherche les coins qui dépassent dans les cinq graisses, `sources/check_grid.py` une lettre ou un chiffre qui quitte la grille.
-
-## Le site
-
-Le site est à l'adresse [miralabs-tech.github.io/mira-sans](https://miralabs-tech.github.io/mira-sans/). [`site/`](./site) contient la page qui présente la police et celle qui compose une variante sans Python : les formes sont construites à l'avance, et le navigateur écrit le nom choisi dans les fichiers. Il est fait avec [standarui](https://github.com/miralabs-tech/standarui) et [bun](https://bun.sh), et demande l'installation Python ci-dessus.
-
-```sh
-cd site
-bun install
-bun run dev        # http://localhost:4173/mira-sans/, et /mira-sans/games/ aux couleurs de miralabs.games
-bun run build      # écrit site/dist
-bun run test       # relit les polices renommées avec fontTools
-bun run e2e        # Chromium, Firefox et WebKit ; demande bunx playwright install une fois
-```
-
-Le workflow `Pages` le publie, à la main : `gh workflow run pages.yml`.
+| Branche | Ce qu'elle contient |
+| --- | --- |
+| `main` | la police et ce qui la dessine |
+| [`site`](https://github.com/miralabs-tech/mira-sans/tree/site) | le site |
+| [`vibe-proto`](https://github.com/miralabs-tech/mira-sans/tree/vibe-proto) | le premier générateur, un prototype en Python, et les outils qui comparent les deux |
 
 ## Licence
 

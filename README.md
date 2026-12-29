@@ -2,7 +2,8 @@
 
 [![license](https://img.shields.io/badge/license-OFL--1.1-blue)](./OFL.txt)
 [![weights](https://img.shields.io/badge/weights-5-purple)](./fonts)
-[![characters](https://img.shields.io/badge/characters-344-purple)](./sources/build.py)
+[![characters](https://img.shields.io/badge/characters-344-purple)](./fonts)
+[![drawn in](https://img.shields.io/badge/drawn%20in-LurLang-blue)](./generator)
 
 > An everyday sans serif drawn on the construction grid of the miralabs m.
 
@@ -23,7 +24,7 @@ One stroke measures everything. The n, u, m and w share the same two circles, th
 
 ## Use it
 
-Download the files from [`fonts/`](./fonts): `.woff2` for the web (25 kB each), `.ttf` to install.
+Download the files from [`fonts/`](./fonts): `.woff2` for the web (24 kB each), `.ttf` to install. The [site](https://miralabs-tech.github.io/mira-sans/) shows the font and [composes a variant](https://miralabs-tech.github.io/mira-sans/composer/), with your shapes and your name, in the browser.
 
 ```css
 @font-face {
@@ -37,38 +38,20 @@ Download the files from [`fonts/`](./fonts): `.woff2` for the web (25 kB each), 
 .round { font-feature-settings: "ss01"; }
 ```
 
-## Build it
+## How it is made
 
-Python 3.12 and [uv](https://docs.astral.sh/uv/):
+- [`generator/`](./generator), in **LurLang**, compiled ahead of time: draws every sign, joins and cuts the shapes, spaces and kerns them, and writes the TrueType file.
+- [`finisher/`](./finisher), in **C23**: hints each file with ttfautohint and writes its WOFF2.
 
-```sh
-uv venv --python 3.12
-uv pip install -r requirements.txt
-uv run --no-project python sources/build.py
-```
+The five weights take about a second.
 
-A variant takes your choices as its default shapes, under a name of its own, in `variants/`:
+**LurLang is closed until its official v1.** Its compiler is not public: this code can be read, not built yet. It will be the day LurLang opens.
 
-```sh
-uv run --no-project python sources/build.py --name "Mira Sans Web" --a round --zero slashed --weights Regular,Bold
-```
-
-Two checks exit 1 when something is off: `sources/check_outlines.py` looks for stray corners in the five weights, `sources/check_grid.py` for a letter or figure that leaves the grid.
-
-## The site
-
-The site is at [miralabs-tech.github.io/mira-sans](https://miralabs-tech.github.io/mira-sans/). [`site/`](./site) holds the page that shows the font and the one that composes a variant without Python: the shapes are built ahead, and the browser writes the chosen name in the files. It is made with [standarui](https://github.com/miralabs-tech/standarui) and [bun](https://bun.sh), and needs the Python setup above.
-
-```sh
-cd site
-bun install
-bun run dev        # http://localhost:4173/mira-sans/, and /mira-sans/games/ in the colours of miralabs.games
-bun run build      # writes site/dist
-bun run test       # reads the renamed fonts back with fontTools
-bun run e2e        # Chromium, Firefox and WebKit; needs bunx playwright install once
-```
-
-The `Pages` workflow publishes it, by hand: `gh workflow run pages.yml`.
+| Branch | What it holds |
+| --- | --- |
+| `main` | the font and what draws it |
+| [`site`](https://github.com/miralabs-tech/mira-sans/tree/site) | the site |
+| [`vibe-proto`](https://github.com/miralabs-tech/mira-sans/tree/vibe-proto) | the first generator, a prototype in Python, and the tools that compare the two |
 
 ## License
 

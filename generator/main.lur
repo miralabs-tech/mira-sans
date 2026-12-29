@@ -11,7 +11,7 @@ import { Choice, draw } from "./set"
 import { Box } from "./side"
 import { Bearings, Sign, Weight } from "./signs"
 
-class Family(name: string = Family.released, choice: Choice = Choice(false, false), weights: Array<string> = [], finisher: string = "finisher/build/finish") {
+class Family(name: string = Family.released, choice: Choice = Choice(false, false), weights: Array<string> = [], finisher: string = "./finisher/build/finish") {
     let released = "Mira Sans"
 
     // The name in a file name.
@@ -47,7 +47,7 @@ class Family(name: string = Family.released, choice: Choice = Choice(false, fals
         w.draw(self.choice)
         let file = self.slug() .. "-" .. w.name
         let raw = "build/" .. file .. ".ttf"
-        writeFont(raw, self.name, w)?
+        writeFont(raw, self.name, w, self.choice.roundA ? "Double-storey a" : "Round a")?
         let finish = run(self.finisher, [raw, self.folder() .. "/" .. file])
         if finish.exitCode() != 0 { return Err("finish: " .. finish.stderr()) }
         return Ok(Sign.where(function(s: Sign): bool { return s.isDrawn() }).length())

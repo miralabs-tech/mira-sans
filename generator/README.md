@@ -8,10 +8,9 @@ cmake -S finisher -B finisher/build && cmake --build finisher/build -j
 build/mirasans.exe                                                          # fonts/
 build/mirasans.exe --name "Mira Sans Web" --a round --zero slashed          # variants/MiraSansWeb/
 lurc build generator/check.lur -o build/check.exe && build/check.exe         # the logo's grid, stray corners: exit 1 on a fault
-bash compare/all.sh <lurc>                                                  # holds it against the Python generator in sources/
 ```
 
-`lurc` and its runtime come from the `dev` branch of LurLang.
+LurLang is closed until its official v1: `lurc` and its runtime come from the `dev` branch of its private repository.
 
 A `Pen` is a weight and the constructions every sign shares. An alphabet is a pen that knows its letters: it joins `Pen` and the contract `Alphabet`, whose one method, `list`, puts its signs in the font with their bearings. A variant is a class that joins an alphabet and changes a letter. `Sign` and `Weight` are found through their class (`Sign.get("a")`, `for w in Weight`), and each table of the file is a class that writes itself.
 
@@ -26,7 +25,7 @@ A `Pen` is a weight and the constructions every sign shares. An alphabet is a pe
 | `tables.lur`, `writer.lur`, `data.lur` | the tables of the file and its bytes |
 | `helpers.lur` | what the standard library of LurLang does not have yet |
 | `check.lur`, `grid.lur`, `corners.lur` | the checks, run by hand after a drawing changes |
-| `text.lur`, `draw.lur`, `opscheck.lur` | outlines as text, and the two small programs of `compare/all.sh` |
+| `text.lur`, `draw.lur`, `opscheck.lur` | outlines as text, and the two small programs `compare/all.sh` runs, on the branch `vibe-proto` |
 
 `check` alone runs both checks. `check grid <board.json>` also writes the outlines the site lays on the logo's grid, `check corners` runs the second check only, `check chars <chars.txt>` writes every character of the font.
 

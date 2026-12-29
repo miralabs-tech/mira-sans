@@ -75,10 +75,10 @@ export function characters(): string {
 }
 
 // The bytes written, or why the font could not be.
-export function writeFont(file: string, family: string, w: Weight): Result<int, string> {
+export function writeFont(file: string, family: string, w: Weight, otherA: string): Result<int, string> {
     let pairs = kernPairs(w.bearing)
     if pairs == nil { return Err("a sign the kerning is measured by is missing") }
     // The font counts its seconds from 1904.
-    let face = Face(family, w, pairs.kerns(), now() / 1000 + 2082844800)
+    let face = Face(family, w, otherA, pairs.kerns(), now() / 1000 + 2082844800)
     return Ok(writeBytes(file, fontFile(face)?))
 }
