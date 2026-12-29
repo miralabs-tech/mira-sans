@@ -25,9 +25,9 @@ jobs:
       - run: uv pip install -r requirements.txt
       - run: bun install --frozen-lockfile
         working-directory: site
-      - run: bun run typecheck
-        working-directory: site
       - run: bun run build
+        working-directory: site
+      - run: bun run typecheck
         working-directory: site
       - run: bun run test
         working-directory: site

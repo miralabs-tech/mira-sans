@@ -6,7 +6,7 @@
 
 > An everyday sans serif drawn on the construction grid of the miralabs m.
 
-📖 English · [Français](./README.fr.md)
+📖 English · [Français](./README.fr.md) · [Site](https://miralabs-tech.github.io/mira-sans/)
 
 <p align="center"><img src="docs/preview.png" alt="Mira Sans: its name in large type, its five weights and its two forms of a and zero" width="100%"></p>
 
@@ -57,7 +57,7 @@ Two checks exit 1 when something is off: `sources/check_outlines.py` looks for s
 
 ## The site
 
-[`site/`](./site) holds the page that shows the font and the one that composes a variant without Python: the shapes are built ahead, and the browser writes the chosen name in the files. It is made with [standarui](https://github.com/miralabs-tech/standarui) and [bun](https://bun.sh), and needs the Python setup above.
+The site is at [miralabs-tech.github.io/mira-sans](https://miralabs-tech.github.io/mira-sans/). [`site/`](./site) holds the page that shows the font and the one that composes a variant without Python: the shapes are built ahead, and the browser writes the chosen name in the files. It is made with [standarui](https://github.com/miralabs-tech/standarui) and [bun](https://bun.sh), and needs the Python setup above.
 
 ```sh
 cd site
@@ -67,6 +67,8 @@ bun run build      # writes site/dist
 bun run test       # reads the renamed fonts back with fontTools
 bun run e2e        # Chromium, Firefox and WebKit; needs bunx playwright install once
 ```
+
+The `Pages` workflow publishes it, by hand: `gh workflow run pages.yml`.
 
 ## License
 
