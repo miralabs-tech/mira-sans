@@ -201,7 +201,9 @@ export class Symbols(): Pen, Alphabet {
         let math = self.mathSide(b)
         [operators.plus().move(0.0, 60.0), operators.mathBar(40.0)].union().put("plusminus", "±", math, math)
         let wide = operators.mathWidth()
-        let strike = self.thinned(0.8).diagonal(wide * 0.28, Level.math - 225.0, wide * 0.72, Level.math + 225.0)
+        let low = Level.math - 225.0
+        let top = Level.math + 225.0
+        let strike = self.thinned(0.8).diagonal(wide * 0.28, low, wide * 0.72, top)
         [operators.equal(), strike].union().put("notequal", "≠", math, math)
         let less = operators.less().move(0.0, 62.0)
         let under = operators.mathBar(18.0)
@@ -309,7 +311,9 @@ export class Symbols(): Pen, Alphabet {
                 Vertex(x - t / 2.0 + lean, Level.cap),
             ]))
         }
-        for y in [0.34 * Level.cap, 0.66 * Level.cap] { bars.push(rect(0.0, y - t * 0.46, wide, y + t * 0.46)) }
+        for y in [0.34 * Level.cap, 0.66 * Level.cap] {
+            bars.push(rect(0.0, y - t * 0.46, wide, y + t * 0.46))
+        }
         return bars.union()
     }
 
@@ -338,7 +342,11 @@ export class Symbols(): Pen, Alphabet {
             .quarterAcross(Vec2(0.605 * wide, 0.795 * cap))
             .curveTo(Vec2(0.605 * wide, 0.56 * cap), Vec2(a, 0.52 * cap), Vec2(a, 0.245 * cap))
             .quarterUp(Vec2(0.36 * wide, self.halfBar()))
-            .curveTo(Vec2(0.64 * wide, self.halfBar()), Vec2(0.80 * wide, 0.20 * cap), Vec2(0.845 * wide, 0.44 * cap))
+            .curveTo(
+                Vec2(0.64 * wide, self.halfBar()),
+                Vec2(0.80 * wide, 0.20 * cap),
+                Vec2(0.845 * wide, 0.44 * cap),
+            )
             .stroke(self.stem, self.contrast)
         let left = rect(-50.0, 0.0, 0.7 * wide, cap + 20.0)
         let right = rect(0.7 * wide - 1.0, 0.0, 2.0 * wide, cap + 20.0)
@@ -361,7 +369,11 @@ export class Symbols(): Pen, Alphabet {
             .quarterAcross(Vec2(a, middle))
             .quarterUp(Vec2(wide / 2.0, top - h))
             .quarterAcross(Vec2(right, middle + 30.0))
-            .curveTo(Vec2(right, middle - 130.0), Vec2(right - 0.05 * wide, foot + h), Vec2(0.79 * wide, foot + h))
+            .curveTo(
+                Vec2(right, middle - 130.0),
+                Vec2(right - 0.05 * wide, foot + h),
+                Vec2(0.79 * wide, foot + h),
+            )
             .curveTo(Vec2(0.70 * wide, foot + h), Vec2(stem, 0.17 * Level.cap), Vec2(stem, 0.32 * Level.cap))
             .lineTo(Vec2(stem, 0.665 * Level.cap))
             .stroke(thin.stem, thin.contrast)

@@ -5,10 +5,10 @@ import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Extent, Outline, Point, outline } from "../truetype/outline"
 
-// A sign stands at its left bearing, on the baseline. The class keeps those of one weight, in the order of the font: the
-// number of a sign is its place there.
-// The path is clean, without overlap and its outer contours clockwise: what comes from an operation is, a bare polygon or a
-// mirrored path needs `clean`.
+// A sign stands at its left bearing, on the baseline. The class keeps those of one weight, in the order of
+// the font: the number of a sign is its place there.
+// The path is clean, without overlap and its outer contours clockwise: what comes from an operation is, a
+// bare polygon or a mirrored path needs `clean`.
 // `chars` holds every character the sign stands for; `base` is the letter an accented one kerns like.
 export class Sign(
     @id name: string,
@@ -41,4 +41,6 @@ export function put(drawing: Path, name: string, chars: string, left: float, rig
 }
 
 // A letter is named by itself.
-export function letter(drawing: Path, char: string, left: float, right: float) { drawing.put(char, char, left, right) }
+export function letter(drawing: Path, char: string, left: float, right: float) {
+    drawing.put(char, char, left, right)
+}

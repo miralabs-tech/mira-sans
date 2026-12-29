@@ -32,7 +32,13 @@ export class Figures(): Pen, Alphabet {
         let half = 0.78 * self.halfBar()
         let left = 0.5 * Level.cap + Logo.slope * (x - wide / 2.0)
         let right = 0.5 * Level.cap + Logo.slope * (wide - x - wide / 2.0)
-        return union([self.pill(wide, 0.0, Level.cap), polygon([Vertex(x, left - half), Vertex(wide - x, right - half), Vertex(wide - x, right + half), Vertex(x, left + half)])])
+        let slash = polygon([
+            Vertex(x, left - half),
+            Vertex(wide - x, right - half),
+            Vertex(wide - x, right + half),
+            Vertex(x, left + half),
+        ])
+        return [self.pill(wide, 0.0, Level.cap), slash].union()
     }
 
     function zero(self): Path { return self.pill(self.widthN(), 0.0, Level.cap) }
@@ -43,7 +49,13 @@ export class Figures(): Pen, Alphabet {
         let bar = 2.0 * self.halfBar()
         let low = Level.cap - Logo.slope * (x + self.stem)
         let high = Level.cap - Logo.slope * (x + self.stem - (x + 1.0))
-        return union([self.upright(x, Level.cap), polygon([Vertex(0.0, low - bar), Vertex(x + 1.0, high - bar), Vertex(x + 1.0, high), Vertex(0.0, low)])])
+        let flag = polygon([
+            Vertex(0.0, low - bar),
+            Vertex(x + 1.0, high - bar),
+            Vertex(x + 1.0, high),
+            Vertex(0.0, low),
+        ])
+        return [self.upright(x, Level.cap), flag].union()
     }
 
     function two(self): Path {
@@ -57,11 +69,22 @@ export class Figures(): Pen, Alphabet {
         let rise = y - bar
         // The diagonal lands on the corner of the bar: how far its centre stands from it.
         var foot = self.stem
-        for step in 0..<30 { foot = a * Vec2(x - foot, rise / self.contrast).length() / (rise / self.contrast) }
+        for step in 0..<30 {
+            foot = a * Vec2(x - foot, rise / self.contrast).length() / (rise / self.contrast)
+        }
         let run = x - foot
         let r = self.flush(cx)
-        let neck = self.line([Vertex(cx, crown), Vertex(x, crown, x - cx), Vertex(x, y, 0.55 * (x - cx)), Vertex(foot - run, bar - rise)])
-        return union([neck.within(rect(-50.0, bar, wide + 50.0, Level.cap + 50.0)), self.endLeft(cx - r, crown, r, cx + 2.0), rect(0.0, 0.0, wide, bar)])
+        let neck = self.line([
+            Vertex(cx, crown),
+            Vertex(x, crown, x - cx),
+            Vertex(x, y, 0.55 * (x - cx)),
+            Vertex(foot - run, bar - rise),
+        ])
+        return [
+            neck.within(rect(-50.0, bar, wide + 50.0, Level.cap + 50.0)),
+            self.endLeft(cx - r, crown, r, cx + 2.0),
+            rect(0.0, 0.0, wide, bar),
+        ].union()
     }
 
     function three(self): Path {
@@ -73,23 +96,33 @@ export class Figures(): Pen, Alphabet {
         let upper = self.span(1.5, 2.25)
         let waist = self.span(0.5, 1.25)
         let q = self.flush(cx)
-        return union([
-            self.line([Vertex(cx - 1.0, crown), Vertex(upper, crown, Arc.largest), Vertex(upper, Level.waist, Arc.largest), Vertex(waist, Level.waist)]),
-            self.line([Vertex(waist, Level.waist), Vertex(right, Level.waist, Arc.largest), Vertex(right, h, Arc.largest), Vertex(cx - 1.0, h)]),
-            self.endLeft(cx - q, crown, q, cx + 2.0),
-            self.endLow(cx - q, h, q, cx + 2.0),
+        let top = self.line([
+            Vertex(cx - 1.0, crown),
+            Vertex(upper, crown, Arc.largest),
+            Vertex(upper, Level.waist, Arc.largest),
+            Vertex(waist, Level.waist),
         ])
+        let bottom = self.line([
+            Vertex(waist, Level.waist),
+            Vertex(right, Level.waist, Arc.largest),
+            Vertex(right, h, Arc.largest),
+            Vertex(cx - 1.0, h),
+        ])
+        let head = self.endLeft(cx - q, crown, q, cx + 2.0)
+        let tail = self.endLow(cx - q, h, q, cx + 2.0)
+        return [top, bottom, head, tail].union()
     }
 
     function four(self): Path {
         let x = self.span(1.0, 2.0)
         let y = 1.25 * Logo.unit
         let bar = 2.0 * self.halfBar()
-        return self.cutTop(union([
+        let body = [
             rect(x, 0.0, x + self.stem, Level.cap),
             rect(0.0, y, self.span(2.0, 2.75), y + bar),
             self.slant(0.0, y + bar, x + self.stem, Level.cap),
-        ]), 0.0, x + self.stem, Level.cap)
+        ].union()
+        return self.cutTop(body, 0.0, x + self.stem, Level.cap)
     }
 
     function five(self): Path {
@@ -100,11 +133,16 @@ export class Figures(): Pen, Alphabet {
         let top = self.span(2.0, 2.25)
         let y = 4.0 * Logo.unit - h
         let q = self.flush(cx)
-        return union([
-            rect(0.0, Level.cap - 2.0 * h, top, Level.cap).without(self.nibRight(top, Level.cap - 2.0 * h, Level.cap)),
-            self.line([Vertex(a, Level.cap), Vertex(a, y), Vertex(right, y, Arc.largest), Vertex(right, h, Arc.largest), Vertex(cx - 1.0, h)]),
-            self.endLow(cx - q, h, q, cx + 2.0),
+        let flag = rect(0.0, Level.cap - 2.0 * h, top, Level.cap)
+            .without(self.nibRight(top, Level.cap - 2.0 * h, Level.cap))
+        let body = self.line([
+            Vertex(a, Level.cap),
+            Vertex(a, y),
+            Vertex(right, y, Arc.largest),
+            Vertex(right, h, Arc.largest),
+            Vertex(cx - 1.0, h),
         ])
+        return [flag, body, self.endLow(cx - q, h, q, cx + 2.0)].union()
     }
 
     function six(self): Path {
@@ -113,22 +151,29 @@ export class Figures(): Pen, Alphabet {
         let crown = Level.cap - self.halfBar()
         let top = 4.0 * Logo.unit
         let q = self.flush(cx)
-        return union([
-            self.line([Vertex(a, top / 2.0), Vertex(a, crown, cx - a), Vertex(cx + 2.0, crown)]),
+        return [
+            self.line([
+                Vertex(a, top / 2.0),
+                Vertex(a, crown, cx - a),
+                Vertex(cx + 2.0, crown),
+            ]),
             self.endRight(cx + q, crown, q, cx - 2.0),
             self.pill(self.widthN(), 0.0, top),
-        ])
+        ].union()
     }
 
     function seven(self): Path {
         let wide = self.span(2.0, 2.25)
         let y = Level.cap - 2.0 * self.halfBar()
-        return union([rect(0.0, y, wide, Level.cap).without(self.nibLeft(0.0, y, Level.cap)), self.slant(0.75 * self.square(), 0.0, wide, y)])
+        let bar = rect(0.0, y, wide, Level.cap).without(self.nibLeft(0.0, y, Level.cap))
+        return [bar, self.slant(0.75 * self.square(), 0.0, wide, y)].union()
     }
 
     function eight(self): Path {
         let h = self.halfBar()
-        return union([self.pill(self.span(2.0, 2.25), Level.waist - h, Level.cap).move(0.125 * self.square(), 0.0), self.pill(self.widthN(), 0.0, Level.waist + h)])
+        let upper = self.pill(self.span(2.0, 2.25), Level.waist - h, Level.cap)
+            .move(0.125 * self.square(), 0.0)
+        return [upper, self.pill(self.widthN(), 0.0, Level.waist + h)].union()
     }
 
     function nine(self): Path { return self.six().turn(self.widthN(), Level.cap) }

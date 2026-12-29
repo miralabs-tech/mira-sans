@@ -48,7 +48,11 @@ export class Currency(): Pen {
         let q = self.flush(wide - cx)
         let y = 3.0 * Logo.unit
         return [
-            self.line([Vertex(x, h), Vertex(x, crown, cx - x), Vertex(cx + 2.0, crown)]),
+            self.line([
+                Vertex(x, h),
+                Vertex(x, crown, cx - x),
+                Vertex(cx + 2.0, crown),
+            ]),
             self.endRight(cx + q, crown, q, cx - 2.0),
             rect(0.0, 0.0, wide, 2.0 * h),
             rect(0.0, y - h, self.span(1.0, 2.25), y + h),
