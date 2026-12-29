@@ -1,0 +1,77 @@
+# Runs the operations of a .ops file, or the simplification of a .glyphs file, and writes them in the same form.
+# opscheck <in.ops> <out.ops>   opscheck <in.glyphs> <out.simple>
+import { args, exit } from "std:os"
+import { readFile, writeFile } from "std:fs"
+import { uptime } from "std:time"
+import { Path, Pt, Side, curve, line, pt } from "./path"
+import { lines } from "./dump"
+import { add, both, simplify, sub } from "./ops"
+
+type Reader(rows: Array<string>, at: int)
+
+function row(r: Reader): string { return r.at < r.rows.len() ? r.rows[r.at] : "" }
+
+function outline(r: Reader): Path {
+    let rings: Array<Array<Side>> = []
+    var cur = pt(0.0, 0.0)
+    while true {
+        let w = row(r).split(" ")
+        if w[0] != "M" && w[0] != "L" && w[0] != "C" && w[0] != "Z" { break }
+        r.at++
+        if w[0] == "Z" { continue }
+        let v: Array<Pt> = []
+        for i = 1, w.len() - 2, 2 { v.push(pt(w[i].toFloat() ?? 0.0, w[i + 1].toFloat() ?? 0.0)) }
+        if w[0] == "M" {
+            rings.push([])
+        } else if w[0] == "L" {
+            rings[rings.len() - 1].push(line(cur, v[0]))
+        } else {
+            rings[rings.len() - 1].push(curve(cur, v[0], v[1], v[2]))
+        }
+        cur = v[v.len() - 1]
+    }
+    return Path(rings: rings)
+}
+
+function put(out: Array<string>, p: Path) { for l in lines(p) { out.push(l) } }
+
+let files = args()
+if files.len() != 2 {
+    print("opscheck <in.ops or in.glyphs> <out>")
+    exit(2)
+}
+let r = Reader(rows: readFile(files[0]).split("\n"), at: 0)
+let out: Array<string> = []
+var spent = 0
+var count = 0
+while row(r) != "" {
+    let head = row(r)
+    out.push(head)
+    r.at++
+    if head.startsWith("G") {
+        let p = outline(r)
+        let t = uptime()
+        let q = simplify(p)
+        spent += uptime() - t
+        put(out, q)
+    } else {
+        r.at++
+        let a = outline(r)
+        r.at++
+        let b = outline(r)
+        r.at++
+        outline(r)
+        let t = uptime()
+        let q = head == "O union" ? add([a, b]) : head == "O difference" ? sub(a, b) : both(a, b)
+        spent += uptime() - t
+        out.push("A")
+        put(out, a)
+        out.push("B")
+        put(out, b)
+        out.push("R")
+        put(out, q)
+    }
+    count++
+}
+writeFile(files[1], out.join("\n") .. "\n")
+print(count .. " outlines in " .. spent .. " ms")
