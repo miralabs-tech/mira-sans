@@ -1,6 +1,6 @@
 import { roundEven } from "../core/number"
 import { Sign } from "../glyphs/sign"
-import { Kern } from "../truetype/tables"
+import { Kern } from "../truetype/table"
 import { Pair } from "./white"
 
 // Kerning by the numbers of the signs; the first value set for a pair stays.

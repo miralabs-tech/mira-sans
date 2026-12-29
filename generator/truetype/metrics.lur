@@ -1,0 +1,102 @@
+import * as math from "std:math"
+import { Pen } from "../design/pen"
+import { Bearings, Weight } from "../design/weight"
+import { Vertex } from "../geometry/line"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Sign } from "../glyphs/sign"
+import { Extent, Outline, Point } from "./outline"
+import { Glyf, Loca } from "./shapes"
+import { Face, Kern, Table, Vertical, isBold } from "./table"
+import { Writer } from "./writer"
+
+export class Head(loca: Loca): Table {
+    function name(self): string { return "head" }
+
+    function write(self, out: Writer) {
+        let box = signsBox()
+        let bold = self.face.isBold() ? 1 : 0
+        let longOffsets = self.loca.isLong() ? 1 : 0
+        // Version 0.100, in fractions of 65536.
+        out.u32(0x00010000)
+            .u32(6554)
+            .u32(0)
+            .u32(0x5F0F3CF5)
+            .words([3, 1000])
+            .u64(self.face.time)
+            .u64(self.face.time)
+            .words([box.x0, box.y0, box.x1, box.y1, bold, 3, 2, longOffsets, 0])
+    }
+}
+
+export class Hhea(): Table {
+    function name(self): string { return "hhea" }
+
+    function write(self, out: Writer) {
+        var widest = 0
+        var right: int? = nil
+        for sign in Sign {
+            widest = widest.max(sign.advance)
+            let box = sign.outline.extent()
+            if box != nil {
+                let bearing = sign.advance - box.x1
+                right = (right ?? bearing).min(bearing)
+            }
+        }
+        let box = signsBox()
+        out.u32(0x00010000)
+            .words([Vertical.ascender, Vertical.descender, 0, widest, box.x0, right ?? 0, box.x1, 1])
+            .words([0, 0, 0, 0, 0, 0, 0, longMetrics()])
+    }
+}
+
+export class Hmtx(): Table {
+    function name(self): string { return "hmtx" }
+
+    function write(self, out: Writer) {
+        let long = longMetrics()
+        for sign in Sign {
+            if sign.number < long { out.u16(sign.advance) }
+            out.u16(sign.outline.extent()?.x0 ?? 0)
+        }
+    }
+}
+
+export class Maxp(): Table {
+    function name(self): string { return "maxp" }
+
+    function write(self, out: Writer) {
+        var points = 0
+        var contours = 0
+        for sign in Sign {
+            points = points.max(sign.outline.count())
+            contours = contours.max(sign.outline.contours.length())
+        }
+        out.u32(0x00010000).words([Sign.count(), points, contours, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0])
+    }
+}
+
+// The box of every sign together.
+function signsBox(): Extent {
+    var all: Extent? = nil
+    for sign in Sign {
+        let box = sign.outline.extent()
+        if box != nil { all = all == nil ? box : together(all, box) }
+    }
+    return all ?? Extent(0, 0, 0, 0)
+}
+
+function together(a: Extent, b: Extent): Extent {
+    return Extent(a.x0.min(b.x0), a.y0.min(b.y0), a.x1.max(b.x1), a.y1.max(b.y1))
+}
+
+// Signs of one width at the end of the font share its last number.
+function longMetrics(): int {
+    var count = 0
+    var last = -1
+    for sign in Sign {
+        if sign.advance != last { count = sign.number + 1 }
+        last = sign.advance
+    }
+    return count
+}

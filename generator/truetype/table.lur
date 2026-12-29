@@ -1,0 +1,32 @@
+// The tables of a TrueType font: each one writes itself from the signs of the weight at work.
+import { roundEven } from "../core/number"
+import { Pen } from "../design/pen"
+import { Bearings, Weight } from "../design/weight"
+import { Vertex } from "../geometry/line"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Writer } from "./writer"
+
+// Two glyph numbers brought together by a negative value.
+export type Kern(left: int, right: int, value: int)
+
+// `kerns` is sorted.
+// `otherA` names the a that ss01 brings.
+export type Face(family: string, weight: Weight, otherA: string, kerns: Array<Kern>, time: int)
+
+// A table of the font. What cannot be written leaves its reason in the `fault` of the writer it is given.
+export class Table(face: Face) {
+    function name(self): string
+
+    function write(self, out: Writer)
+}
+
+export class Vertical {
+    let ascender = 960
+    let descender = -240
+}
+
+export function isBold(face: Face): bool { return face.weight.name == "Bold" }
+
+// The lines under and through a text.
+export function lineWidth(face: Face): int { return roundEven(face.weight.pen.stem * 0.8) }

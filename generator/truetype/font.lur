@@ -10,7 +10,16 @@ import { Box } from "../geometry/side"
 import { Sign } from "../glyphs/sign"
 import { kerns } from "../kerning/numbers"
 import { Pair, kernPairs } from "../kerning/white"
-import { Face, Kern, fontFile } from "./tables"
+import { Cmap, Os2 } from "./characters"
+import { Feature, Gpos, Gsub } from "./layout"
+import { Head, Hhea, Hmtx, Maxp } from "./metrics"
+import { Name, Post } from "./names"
+import { Extent, Outline, Point } from "./outline"
+import { Glyf, Loca } from "./shapes"
+import { Face, Kern, Table } from "./table"
+import { Writer } from "./writer"
+
+type Written(name: string, out: Writer)
 
 // Every character of the font, in order.
 export function characters(): string {
@@ -30,4 +39,61 @@ export function writeFont(file: string, family: string, w: Weight, otherA: strin
     // The font counts its seconds from 1904.
     let face = Face(family, w, otherA, pairs.kerns(), time.now() / 1000 + 2082844800)
     return Ok(fs.writeBytes(file, fontFile(face)?))
+}
+
+// The bytes of the font, or why it cannot be written.
+export function fontFile(face: Face): Result<Bytes, string> {
+    let written: Array<Written> = []
+    for table in tablesOf(face) {
+        let out = Writer()
+        table.write(out)
+        let fault = out.fault
+        if fault != nil { return Err(fault) }
+        written.push(Written(table.name(), out))
+    }
+    return Ok(assembled(written))
+}
+
+// The order of the file is the one of the names.
+function tablesOf(face: Face): Array<Table> {
+    let glyf = Glyf(face: face)
+    let loca = Loca(glyf: glyf, face: face)
+    return [
+        Gpos(face: face),
+        Gsub(face: face),
+        Os2(face: face),
+        Cmap(face: face),
+        glyf,
+        Head(loca: loca, face: face),
+        Hhea(face: face),
+        Hmtx(face: face),
+        loca,
+        Maxp(face: face),
+        Name(face: face),
+        Post(face: face),
+    ]
+}
+
+function assembled(tables: Array<Written>): Bytes {
+    let n = tables.length()
+    let file = Writer().u32(0x00010000).u16(n).searchFields(n, 16)
+    let body = Writer()
+    var headAt = 0
+    for table in tables {
+        let at = 12 + 16 * n + body.size()
+        if table.name == "head" { headAt = at }
+        file.tag(table.name)
+            .u32(table.out.checksum())
+            .u32(at)
+            .u32(table.out.size())
+        body.append(table.out).pad(4)
+    }
+    file.append(body)
+    adjust(file, headAt)
+    return file.data
+}
+
+function adjust(file: Writer, headAt: int) {
+    let value = 0xB1B0AFBA - file.checksum()
+    for i in 0..<4 { file.data[headAt + 8 + i] = (value >> (8 * (3 - i))) & 0xFF }
 }
