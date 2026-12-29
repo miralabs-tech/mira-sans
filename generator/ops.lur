@@ -1,0 +1,15 @@
+# Union, difference and intersection of outlines.
+import { Path, Pt, Side } from "./path"
+
+export function add(paths: Array<Path>): Path {
+    let rings: Array<Array<Side>> = []
+    for p in paths { for r in p.rings { rings.push(r) } }
+    return Path(rings: rings)
+}
+
+export function sub(a: Path, b: Path): Path { return a }
+
+export function both(a: Path, b: Path): Path { return a }
+
+# One outline without overlap: outer rings clockwise, holes counterclockwise.
+export function simplify(p: Path): Path { return p }

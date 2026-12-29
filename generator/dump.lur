@@ -1,0 +1,19 @@
+# Writes outlines in the text form of compare/dump.py, one line per side.
+import { Path, Pt, Side } from "./path"
+
+export function lines(p: Path): Array<string> {
+    let out: Array<string> = []
+    for ring in p.rings {
+        if ring.len() == 0 { continue }
+        out.push("M " .. ring[0].a.x .. " " .. ring[0].a.y)
+        for s in ring {
+            if s.curved {
+                out.push("C " .. s.b.x .. " " .. s.b.y .. " " .. s.c.x .. " " .. s.c.y .. " " .. s.d.x .. " " .. s.d.y)
+            } else {
+                out.push("L " .. s.d.x .. " " .. s.d.y)
+            }
+        }
+        out.push("Z")
+    }
+    return out
+}

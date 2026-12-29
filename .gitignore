@@ -1,3 +1,5 @@
 .venv/
 __pycache__/
 variants/
+build/
+*.exe

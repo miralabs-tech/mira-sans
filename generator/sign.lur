@@ -1,0 +1,17 @@
+# One sign of the font: its outline stands at its left bearing, on the baseline.
+import { Path, Pt, Side } from "./path"
+
+export type Sign(name: string, path: Path, left: float, right: float, advance: int, codes: Array<int>)
+
+# A weight: stem, side bearing, contrast of the level parts, counter of the n.
+export type Weight(name: string, value: int, stem: float, bearing: float, contrast: float, counter: float)
+
+export function weights(): Array<Weight> {
+    return [
+        Weight(name: "Light", value: 300, stem: 58.0, bearing: 90.0, contrast: 1.0, counter: 340.0),
+        Weight(name: "Regular", value: 400, stem: 85.0, bearing: 85.0, contrast: 1.0, counter: 324.0),
+        Weight(name: "Medium", value: 500, stem: 98.0, bearing: 81.0, contrast: 1.0, counter: 304.0),
+        Weight(name: "SemiBold", value: 600, stem: 112.0, bearing: 76.0, contrast: 1.0, counter: 280.0),
+        Weight(name: "Bold", value: 700, stem: 136.0, bearing: 67.0, contrast: 0.9, counter: 268.0),
+    ]
+}

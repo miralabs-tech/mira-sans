@@ -1,0 +1,229 @@
+# Outlines: closed rings of straight and cubic sides, and the ways to build and move them.
+import { abs, cos, floor, max, min, sin, sqrt, tan } from "std:math"
+
+export type Pt(x: float, y: float)
+
+# A straight side keeps its handles on its ends: b = a and c = d.
+export type Side(a: Pt, b: Pt, c: Pt, d: Pt, curved: bool)
+
+# Rings are filled by the nonzero rule, whatever their direction.
+export type Path(rings: Array<Array<Side>>)
+
+# A corner of a polygon, rounded by a true arc of radius r.
+export type Vertex(x: float, y: float, r: float)
+
+export type Box(x0: float, y0: float, x1: float, y1: float)
+
+let halfTurn = 3.141592653589793
+
+export function hypot(x: float, y: float): float { return sqrt(x * x + y * y) }
+
+export function atan2(y: float, x: float): float {
+    let d = hypot(x, y)
+    if d == 0.0 { return 0.0 }
+    let c = x / d
+    let s = y / d
+    var t = 0.8
+    if c < 0.0 { t = 2.4 }
+    if s < 0.0 { t = -t }
+    for i = 0, 7 {
+        let e = s * cos(t) - c * sin(t)
+        t = t + e * (1.0 + e * e / 6.0)
+    }
+    return t
+}
+
+export function pt(x: float, y: float): Pt { return Pt(x: x, y: y) }
+export function vertex(x: float, y: float, r: float): Vertex { return Vertex(x: x, y: y, r: r) }
+export function line(a: Pt, d: Pt): Side { return Side(a: a, b: a, c: d, d: d, curved: false) }
+export function curve(a: Pt, b: Pt, c: Pt, d: Pt): Side { return Side(a: a, b: b, c: c, d: d, curved: true) }
+
+export function at(s: Side, t: float): Pt {
+    let u = 1.0 - t
+    if !s.curved { return pt(u * s.a.x + t * s.d.x, u * s.a.y + t * s.d.y) }
+    let a = u * u * u
+    let b = 3.0 * u * u * t
+    let c = 3.0 * u * t * t
+    let d = t * t * t
+    return pt(a * s.a.x + b * s.b.x + c * s.c.x + d * s.d.x, a * s.a.y + b * s.b.y + c * s.c.y + d * s.d.y)
+}
+
+export function reversed(ring: Array<Side>): Array<Side> {
+    let out: Array<Side> = []
+    for i = 0, ring.len() - 1 {
+        let s = ring[ring.len() - 1 - i]
+        out.push(Side(a: s.d, b: s.c, c: s.b, d: s.a, curved: s.curved))
+    }
+    return out
+}
+
+# x' = a x + c y + e and y' = b x + d y + f, the order of Skia's transform.
+export function tr(p: Path, a: float, b: float, c: float, d: float, e: float, f: float): Path {
+    let rings: Array<Array<Side>> = []
+    for ring in p.rings {
+        let out: Array<Side> = []
+        for s in ring {
+            out.push(Side(
+                a: pt(a * s.a.x + c * s.a.y + e, b * s.a.x + d * s.a.y + f),
+                b: pt(a * s.b.x + c * s.b.y + e, b * s.b.x + d * s.b.y + f),
+                c: pt(a * s.c.x + c * s.c.y + e, b * s.c.x + d * s.c.y + f),
+                d: pt(a * s.d.x + c * s.d.y + e, b * s.d.x + d * s.d.y + f),
+                curved: s.curved))
+        }
+        rings.push(out)
+    }
+    return Path(rings: rings)
+}
+
+export function move(p: Path, dx: float, dy: float): Path { return tr(p, 1.0, 0.0, 0.0, 1.0, dx, dy) }
+export function flipx(p: Path, w: float): Path { return tr(p, -1.0, 0.0, 0.0, 1.0, w, 0.0) }
+export function flipy(p: Path, h: float): Path { return tr(p, 1.0, 0.0, 0.0, -1.0, 0.0, h) }
+export function turn(p: Path, w: float, h: float): Path { return tr(p, -1.0, 0.0, 0.0, -1.0, w, h) }
+
+# Where a cubic coordinate stops growing, between its ends.
+function peaks(a: float, b: float, c: float, d: float): Array<float> {
+    let out: Array<float> = []
+    let i = -a + 3.0 * b - 3.0 * c + d
+    let j = 2.0 * (a - 2.0 * b + c)
+    let k = b - a
+    let keep = function(t: float) { if t > 0.0 && t < 1.0 { out.push(t) } }
+    if abs(i) < 0.000000001 {
+        if abs(j) > 0.000000001 { keep(-k / j) }
+        return out
+    }
+    let q = j * j - 4.0 * i * k
+    if q >= 0.0 {
+        keep((-j + sqrt(q)) / (2.0 * i))
+        keep((-j - sqrt(q)) / (2.0 * i))
+    }
+    return out
+}
+
+# The box of the ink, not of the handles.
+export function bounds(p: Path): Box {
+    var x0 = 1000000000.0
+    var y0 = x0
+    var x1 = -x0
+    var y1 = -x0
+    for ring in p.rings {
+        for s in ring {
+            let seen: Array<Pt> = [s.a, s.d]
+            if s.curved {
+                for t in peaks(s.a.x, s.b.x, s.c.x, s.d.x) { seen.push(at(s, t)) }
+                for t in peaks(s.a.y, s.b.y, s.c.y, s.d.y) { seen.push(at(s, t)) }
+            }
+            for v in seen {
+                x0 = min(x0, v.x)
+                y0 = min(y0, v.y)
+                x1 = max(x1, v.x)
+                y1 = max(y1, v.y)
+            }
+        }
+    }
+    return Box(x0: x0, y0: y0, x1: x1, y1: y1)
+}
+
+# Signed: positive when the ring runs counterclockwise.
+export function area(ring: Array<Side>): float {
+    var sum = 0.0
+    for s in ring {
+        if s.curved {
+            sum = sum + (s.a.x * (6.0 * s.b.y + 3.0 * s.c.y + s.d.y) + 3.0 * s.b.x * (-2.0 * s.a.y + s.c.y + s.d.y) + 3.0 * s.c.x * (-s.a.y - s.b.y + 2.0 * s.d.y) + s.d.x * (-s.a.y - 3.0 * s.b.y - 6.0 * s.c.y)) / 20.0
+        } else {
+            sum = sum + (s.a.x * s.d.y - s.d.x * s.a.y) / 2.0
+        }
+    }
+    return sum
+}
+
+export type Corner(ux: float, uy: float, vx: float, vy: float, turn: float)
+
+export function corner(ax: float, ay: float, bx: float, by: float, cx: float, cy: float): Corner {
+    let d = hypot(bx - ax, by - ay)
+    let e = hypot(cx - bx, cy - by)
+    let ux = (bx - ax) / d
+    let uy = (by - ay) / d
+    let vx = (cx - bx) / e
+    let vy = (cy - by) / e
+    return Corner(ux: ux, uy: uy, vx: vx, vy: vy, turn: atan2(ux * vy - uy * vx, ux * vx + uy * vy))
+}
+
+function straight(ring: Array<Side>, a: Pt, d: Pt) { if hypot(d.x - a.x, d.y - a.y) > 0.0 { ring.push(line(a, d)) } }
+
+# Closed ring through the vertices, each rounded by its own arc; y is scaled by sy at the end.
+export function contour(pts: Array<Vertex>, sy: float): Array<Side> {
+    let n = pts.len()
+    let info: Array<Corner> = []
+    let t: Array<float> = []
+    for i = 0, n - 1 {
+        let p = pts[(i + n - 1) % n]
+        let q = pts[(i + 1) % n]
+        let k = corner(p.x, p.y, pts[i].x, pts[i].y, q.x, q.y)
+        info.push(k)
+        var back = 0.0
+        if pts[i].r > 0.0 { back = pts[i].r * abs(tan(k.turn / 2.0)) }
+        t.push(back)
+    }
+    for pass = 0, 3 {
+        for i = 0, n - 1 {
+            let j = (i + 1) % n
+            let length = hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y)
+            let taken = t[i] + t[j]
+            if taken > length + 0.000000001 {
+                t[i] = t[i] * length / taken
+                t[j] = t[j] * length / taken
+            }
+        }
+    }
+    let ring: Array<Side> = []
+    var first = pt(0.0, 0.0)
+    var cur = first
+    var started = false
+    for i = 0, n - 1 {
+        let p = pts[i]
+        let k = info[i]
+        let sharp = t[i] < 0.000001 || abs(k.turn) < 0.000001
+        var sx = p.x
+        var sv = p.y
+        if !sharp {
+            sx = p.x - k.ux * t[i]
+            sv = p.y - k.uy * t[i]
+        }
+        let to = pt(sx, sv * sy)
+        if started { straight(ring, cur, to) } else { first = to }
+        started = true
+        cur = to
+        if sharp { continue }
+        let r = t[i] / abs(tan(k.turn / 2.0))
+        var s = 1.0
+        if k.turn < 0.0 { s = -1.0 }
+        let ox = sx - k.uy * r * s
+        let oy = sv + k.ux * r * s
+        let start = atan2(sv - oy, sx - ox)
+        let quarter = halfTurn / 2.0
+        let base = floor(start / quarter)
+        # An arc is cut where it crosses an axis, so that its extremes are points of the outline.
+        let cuts: Array<float> = [0.0]
+        for m = -8, 8 {
+            let a = ((base + float(m) * s) * quarter - start) * s
+            if a > 0.001 && a < abs(k.turn) - 0.001 { cuts.push(a) }
+        }
+        cuts.push(abs(k.turn))
+        for c = 0, cuts.len() - 2 {
+            let u = start + cuts[c] * s
+            let v = start + cuts[c + 1] * s
+            let h = 4.0 / 3.0 * tan((cuts[c + 1] - cuts[c]) / 4.0) * r * s
+            let end = pt(ox + r * cos(v), (oy + r * sin(v)) * sy)
+            ring.push(curve(cur, pt(ox + r * cos(u) - h * sin(u), (oy + r * sin(u) + h * cos(u)) * sy), pt(ox + r * cos(v) + h * sin(v), (oy + r * sin(v) - h * cos(v)) * sy), end))
+            cur = end
+        }
+    }
+    straight(ring, cur, first)
+    return ring
+}
+
+export function poly(pts: Array<Vertex>): Path { return Path(rings: [contour(pts, 1.0)]) }
+
+export function rect(x0: float, y0: float, x1: float, y1: float): Path {
+    return poly([vertex(x0, y0, 0.0), vertex(x1, y0, 0.0), vertex(x1, y1, 0.0), vertex(x0, y1, 0.0)])
+}
