@@ -55,6 +55,19 @@ uv run --no-project python sources/build.py --name "Mira Sans Web" --a round --z
 
 Deux contrôles sortent en erreur quand quelque chose cloche : `sources/check_outlines.py` cherche les coins qui dépassent dans les cinq graisses, `sources/check_grid.py` une lettre ou un chiffre qui quitte la grille.
 
+## Le site
+
+[`site/`](./site) contient la page qui présente la police et celle qui compose une variante sans Python : les formes sont construites à l'avance, et le navigateur écrit le nom choisi dans les fichiers. Il est fait avec [standarui](https://github.com/miralabs-tech/standarui) et [bun](https://bun.sh), et demande l'installation Python ci-dessus.
+
+```sh
+cd site
+bun install
+bun run dev        # http://localhost:4173/mira-sans/, et /mira-sans/games/ aux couleurs de miralabs.games
+bun run build      # écrit site/dist
+bun run test       # relit les polices renommées avec fontTools
+bun run e2e        # Chromium, Firefox et WebKit ; demande bunx playwright install une fois
+```
+
 ## Licence
 
 [SIL Open Font License 1.1](./OFL.txt) : utilisez-la, modifiez-la et partagez-la, mais ne la vendez pas seule. Le logo de miralabs ne fait pas partie de la police et n'est pas couvert par cette licence.
