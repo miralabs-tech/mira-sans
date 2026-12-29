@@ -6,7 +6,15 @@ import { Pen } from "./pen"
 export class Weight(@id name: string, value: int, bearing: float, pen: Pen) {
     function bearings(self): Bearings {
         let b = self.bearing
-        return Bearings(stem: b, round: b * 0.60, open: b * 0.40, arm: b * 0.34, slant: b * 0.17, capStem: b * 1.08, capRound: b * 0.80)
+        return Bearings(
+            stem: b,
+            round: b * 0.60,
+            open: b * 0.40,
+            arm: b * 0.34,
+            slant: b * 0.17,
+            capStem: b * 1.08,
+            capRound: b * 0.80,
+        )
     }
 }
 
@@ -17,4 +25,12 @@ new Weight("SemiBold", 600, 76.0, Pen(stem: 112.0, contrast: 1.0, counter: 280.0
 new Weight("Bold", 700, 67.0, Pen(stem: 136.0, contrast: 0.9, counter: 268.0))
 
 // The white left beside a side of a sign, by its form.
-export type Bearings(stem: float, round: float, open: float, arm: float, slant: float, capStem: float, capRound: float)
+export type Bearings(
+    stem: float,
+    round: float,
+    open: float,
+    arm: float,
+    slant: float,
+    capStem: float,
+    capRound: float,
+)
