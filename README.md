@@ -10,6 +10,9 @@
 
 <p align="center"><img src="docs/preview.png" alt="Mira Sans: its name in large type, its five weights and its two forms of a and zero" width="100%"></p>
 
+> [!NOTE]
+> Prototype, kept for the record. The font is now drawn in LurLang and finished in C, on [`main`](https://github.com/miralabs-tech/mira-sans/tree/main). `bash compare/all.sh <lurc> <checkout of main>` holds the two against each other: same drawings, spacing and kerning.
+
 ## What it is
 
 One stroke measures everything. The n, u, m and w share the same two circles, the join of arch and stem keeps one sharp corner, and a bar ends on a single slanted cut. In SemiBold, the 62 letters and figures land on the grid of the logo.
@@ -54,21 +57,6 @@ uv run --no-project python sources/build.py --name "Mira Sans Web" --a round --z
 ```
 
 Two checks exit 1 when something is off: `sources/check_outlines.py` looks for stray corners in the five weights, `sources/check_grid.py` for a letter or figure that leaves the grid.
-
-## The site
-
-The site is at [miralabs-tech.github.io/mira-sans](https://miralabs-tech.github.io/mira-sans/). [`site/`](./site) holds the page that shows the font and the one that composes a variant without Python: the shapes are built ahead, and the browser writes the chosen name in the files. It is made with [standarui](https://github.com/miralabs-tech/standarui) and [bun](https://bun.sh), and needs the Python setup above.
-
-```sh
-cd site
-bun install
-bun run dev        # http://localhost:4173/mira-sans/, and /mira-sans/games/ in the colours of miralabs.games
-bun run build      # writes site/dist
-bun run test       # reads the renamed fonts back with fontTools
-bun run e2e        # Chromium, Firefox and WebKit; needs bunx playwright install once
-```
-
-The `Pages` workflow publishes it, by hand: `gh workflow run pages.yml`.
 
 ## License
 

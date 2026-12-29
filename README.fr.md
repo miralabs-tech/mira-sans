@@ -10,6 +10,9 @@
 
 <p align="center"><img src="docs/preview.png" alt="Mira Sans : son nom en grand, ses cinq graisses et ses deux formes du a et du zéro" width="100%"></p>
 
+> [!NOTE]
+> Prototype, gardé pour mémoire. La police est maintenant dessinée en LurLang et finie en C, sur [`main`](https://github.com/miralabs-tech/mira-sans/tree/main). `bash compare/all.sh <lurc> <copie de main>` compare les deux : mêmes dessins, mêmes espaces, même crénage.
+
 ## De quoi s'agit-il ?
 
 Un trait mesure tout le reste. Le n, le u, le m et le w partagent les deux mêmes cercles, la jonction de l'arche et du fût garde un coin franc, et une barre finit par un seul bout tranché. En SemiBold, les 62 lettres et chiffres tombent sur la grille du logo.
@@ -54,21 +57,6 @@ uv run --no-project python sources/build.py --name "Mira Sans Web" --a round --z
 ```
 
 Deux contrôles sortent en erreur quand quelque chose cloche : `sources/check_outlines.py` cherche les coins qui dépassent dans les cinq graisses, `sources/check_grid.py` une lettre ou un chiffre qui quitte la grille.
-
-## Le site
-
-Le site est à l'adresse [miralabs-tech.github.io/mira-sans](https://miralabs-tech.github.io/mira-sans/). [`site/`](./site) contient la page qui présente la police et celle qui compose une variante sans Python : les formes sont construites à l'avance, et le navigateur écrit le nom choisi dans les fichiers. Il est fait avec [standarui](https://github.com/miralabs-tech/standarui) et [bun](https://bun.sh), et demande l'installation Python ci-dessus.
-
-```sh
-cd site
-bun install
-bun run dev        # http://localhost:4173/mira-sans/, et /mira-sans/games/ aux couleurs de miralabs.games
-bun run build      # écrit site/dist
-bun run test       # relit les polices renommées avec fontTools
-bun run e2e        # Chromium, Firefox et WebKit ; demande bunx playwright install une fois
-```
-
-Le workflow `Pages` le publie, à la main : `gh workflow run pages.yml`.
 
 ## Licence
 

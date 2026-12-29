@@ -389,7 +389,7 @@ def build(style, family=FAMILY, pick=None, extra=None):
     fea.append(f"  enum pos [quotesingle quoteright] [{' '.join(wide)}] 46;")
     fea.append("} kern;")
     alts = " ".join(f"sub {n[:-5]} by {n};" for n in gs if n.endswith(".ss01"))
-    label = "Round a" if gs["a"][0].bounds[0] == 0 and (pick or {}).get("a") != "round" else "Double-storey a"
+    label = "Double-storey a" if (pick or {}).get("a") == "round" else "Round a"
     fea += [f'feature ss01 {{ featureNames {{ name "{label}"; }}; {alts} }} ss01;', "feature zero { sub zero by zero.alt; } zero;"]
     addOpenTypeFeaturesFromString(fb.font, "\n".join(fea))
     folder = os.path.join(ROOT, "fonts" if family == FAMILY else os.path.join("variants", re.sub(r"[^A-Za-z0-9]", "", family)))
