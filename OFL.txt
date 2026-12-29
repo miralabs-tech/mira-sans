@@ -1,4 +1,4 @@
-Copyright 2026 The Mira Sans Project Authors (https://github.com/miralabs-tech/mira-sans)
+Copyright 2026 The Miralabs Font Project Authors (https://github.com/miralabs-tech/miralabs-font)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

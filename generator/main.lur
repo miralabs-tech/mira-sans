@@ -1,8 +1,8 @@
 // Builds the family: mirasans [--width fixed] [--name "Mira Sans Web"] [--a round] [--zero slashed]
 //                             [--weights Regular,Bold] [--finish <program>]
 // `--width fixed` gives the family for code, every sign in a cell of one width, its zero slashed.
-// Fonts go to fonts/, a variant to variants/<Name>/. The finisher, in C, hints each file and writes its
-// WOFF2.
+// Fonts go to fonts/sans/ and fonts/mono/, a variant to variants/<Name>/. The finisher, in C, hints
+// each file and writes its WOFF2.
 import * as fs from "std:fs"
 import * as os from "std:os"
 import { processExitCode, processStderr, run } from "std:process"
@@ -30,7 +30,8 @@ class Family(
     function slug(self): string { return self.title().split(" ").join("") }
 
     function folder(self): string {
-        return self.name == nil ? "fonts" : "variants/" .. self.slug()
+        if self.name != nil { return "variants/" .. self.slug() }
+        return self.isFixed ? "fonts/mono" : "fonts/sans"
     }
 
     function wanted(self): Array<Weight> {

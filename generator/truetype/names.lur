@@ -43,8 +43,8 @@ function labelsOf(face: Face): Array<Label> {
     let full = family .. " " .. style
     // Old programs know four styles in a family: any other is a family of its own.
     let plain = style == "Regular" || style == "Bold"
-    let copyright = "Copyright 2026 The Mira Sans Project Authors "
-        .. "(https://github.com/miralabs-tech/mira-sans)"
+    let copyright = "Copyright 2026 The Miralabs Font Project Authors "
+        .. "(https://github.com/miralabs-tech/miralabs-font)"
     let license = "This Font Software is licensed under the SIL Open Font License, Version 1.1. "
         .. "This license is available with a FAQ at: https://openfontlicense.org"
     return [
