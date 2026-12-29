@@ -1,210 +1,218 @@
 // The capital letters.
 import { min } from "std:math"
+import { Vertex, polygon, rect } from "./line"
 import { Level, Logo } from "./logo"
-import { union, within, without } from "./ops"
-import { Contour, Path, Side, Vertex, mirror, move, polygon, rect, turn } from "./path"
-import { Pen, bowl, crossing, endLow, ess, flush, halfBar, halfStem, kay, line, mouth, nibLeft, nibRight, pill, pointed, slashed, span, square, under, upright, widthCapO, widthH, zed } from "./pen"
-import { Bearings, Sign, Signs } from "./signs"
+import { Path, union } from "./path"
+import { Pen } from "./pen"
+import { Box, Contour, Side } from "./side"
+import { Alphabet, Bearings, Sign, letter, put } from "./signs"
 
-export function capitals(signs: Signs, p: Pen, b: Bearings) {
-    signs.letter("A", p.capA(), b.capStem, b.capStem)
-    signs.letter("B", p.capB(), b.capStem, b.round)
-    signs.letter("C", p.capC(), b.capRound, b.open)
-    signs.letter("D", p.capD(), b.capStem, b.capRound)
-    signs.letter("E", p.capE(), b.capStem, b.open)
-    signs.letter("F", p.capF(), b.capStem, b.slant)
-    signs.letter("G", p.capG(), b.capRound, b.stem * 0.92)
-    signs.letter("H", p.capH(), b.capStem, b.capStem)
-    signs.letter("I", p.upright(0.0, Level.cap), b.capStem, b.capStem)
-    signs.letter("J", p.capJ(), b.open, b.capStem)
-    signs.letter("K", p.capK(), b.capStem, b.stem * 0.90)
-    signs.letter("L", p.capL(), b.capStem, b.slant)
-    signs.letter("M", p.capM(), b.capStem, b.capStem)
-    signs.letter("N", p.capN(), b.capStem, b.capStem)
-    signs.letter("O", p.capO(), b.capRound, b.capRound)
-    signs.letter("P", p.capP(), b.capStem, b.open)
-    signs.letter("Q", p.capQ(), b.capRound, b.capRound)
-    signs.letter("R", p.capR(), b.capStem, b.stem * 0.92)
-    signs.letter("S", p.capS(), b.open * 1.1, b.open * 1.1)
-    signs.letter("T", p.capT(), b.arm * 0.8, b.arm * 0.8)
-    signs.letter("U", p.capU(), b.capStem, b.capStem)
-    signs.letter("V", p.capV(), b.stem * 0.92, b.stem * 0.92)
-    signs.letter("W", p.capW(), b.capStem, b.capStem)
-    signs.letter("X", p.capX(), b.stem * 0.92, b.stem * 0.92)
-    signs.letter("Y", p.capY(), b.stem * 0.92, b.stem * 0.92)
-    signs.letter("Z", p.capZ(), b.open, b.open)
+export class Capitals(): Pen, Alphabet {
+    function list(self, b: Bearings) {
+        letter("A", self.a(), b.capStem, b.capStem)
+        letter("B", self.b(), b.capStem, b.round)
+        letter("C", self.c(), b.capRound, b.open)
+        letter("D", self.d(), b.capStem, b.capRound)
+        letter("E", self.e(), b.capStem, b.open)
+        letter("F", self.f(), b.capStem, b.slant)
+        letter("G", self.g(), b.capRound, b.stem * 0.92)
+        letter("H", self.h(), b.capStem, b.capStem)
+        letter("I", self.upright(0.0, Level.cap), b.capStem, b.capStem)
+        letter("J", self.j(), b.open, b.capStem)
+        letter("K", self.k(), b.capStem, b.stem * 0.90)
+        letter("L", self.l(), b.capStem, b.slant)
+        letter("M", self.m(), b.capStem, b.capStem)
+        letter("N", self.n(), b.capStem, b.capStem)
+        letter("O", self.o(), b.capRound, b.capRound)
+        letter("P", self.p(), b.capStem, b.open)
+        letter("Q", self.q(), b.capRound, b.capRound)
+        letter("R", self.r(), b.capStem, b.stem * 0.92)
+        letter("S", self.s(), b.open * 1.1, b.open * 1.1)
+        letter("T", self.t(), b.arm * 0.8, b.arm * 0.8)
+        letter("U", self.u(), b.capStem, b.capStem)
+        letter("V", self.v(), b.stem * 0.92, b.stem * 0.92)
+        letter("W", self.w(), b.capStem, b.capStem)
+        letter("X", self.x(), b.stem * 0.92, b.stem * 0.92)
+        letter("Y", self.y(), b.stem * 0.92, b.stem * 0.92)
+        letter("Z", self.z(), b.open, b.open)
+    }
+
+    // The middle of a bar that hangs from the cap height.
+    function crown(self): float { return Level.cap - self.halfBar() }
+
+    private function full(self): Path { return rect(0.0, 0.0, self.stem, Level.cap) }
+
+    // The inner bar of the E and the F, cut like the logo, around the height y.
+    private function tongue(self, y: float): Path {
+        let end = self.span(1.0, 2.75)
+        let h = self.halfBar()
+        return rect(0.0, y - h, end, y + h).without(self.nibRight(end, y - h, y + h))
+    }
+
+    function a(self): Path {
+        let wide = self.widthH()
+        let a = self.halfStem()
+        let y = 2.0 * Logo.unit
+        return union([self.n(), rect(a, y - self.halfBar(), wide - a, y + self.halfBar())])
+    }
+
+    function b(self): Path {
+        return union([self.bowl(self.span(2.0, 2.5), Level.waist - self.halfBar(), Level.cap), self.bowl(self.span(2.0, 2.75), 0.0, Level.waist + self.halfBar())])
+    }
+
+    function c(self): Path {
+        return self.pill(self.widthH(), 0.0, Level.cap).without(self.mouth(self.widthH(), 4.5 * Logo.unit, 2.0 * Logo.unit))
+    }
+
+    function d(self): Path { return self.bowl(self.widthH(), 0.0, Level.cap) }
+
+    function e(self): Path {
+        let wide = self.span(1.0, 3.0)
+        let bar = 2.0 * self.halfBar()
+        return union([self.full(), rect(0.0, 0.0, wide, bar), rect(0.0, Level.cap - bar, wide, Level.cap), self.tongue(Level.waist)])
+    }
+
+    function f(self): Path {
+        return union([self.full(), rect(0.0, Level.cap - 2.0 * self.halfBar(), self.span(1.0, 3.0), Level.cap), self.tongue(3.0 * Logo.unit)])
+    }
+
+    function g(self): Path {
+        let wide = self.widthCapO()
+        let right = wide - self.halfStem()
+        let y = 3.25 * Logo.unit
+        let gap = rect(wide * 0.5, y, wide + 300.0, Level.cap).within(self.under(right, 4.5 * Logo.unit))
+        return union([self.pill(wide, 0.0, Level.cap).without(gap), rect(self.span(1.0, 1.75), y - 2.0 * self.halfBar(), right, y)])
+    }
+
+    function h(self): Path {
+        let wide = self.widthH()
+        return union([
+            self.upright(0.0, Level.cap),
+            rect(wide - self.stem, 0.0, wide, Level.cap),
+            rect(self.halfStem(), Level.waist - self.halfBar(), wide, Level.waist + self.halfBar()),
+        ])
+    }
+
+    function j(self): Path {
+        let wide = self.span(2.0, 2.0)
+        let a = self.halfStem()
+        let h = self.halfBar()
+        let q = self.flush(wide / 2.0)
+        let hook = self.line([Vertex(wide - a, Level.cap), Vertex(wide - a, h, wide / 2.0 - a), Vertex(wide / 2.0 - 2.0, h)])
+        return union([hook, self.endLow(wide / 2.0 - q, h, q, wide / 2.0 + 2.0)])
+    }
+
+    function k(self): Path { return self.kay(self.span(2.0, 2.75), Level.cap, Level.cap, Level.waist) }
+
+    function l(self): Path { return union([self.upright(0.0, Level.cap), rect(0.0, 0.0, self.span(1.0, 2.75), 2.0 * self.halfBar())]) }
+
+    function m(self): Path {
+        let a = self.halfStem()
+        let y = self.crown()
+        let step = self.stem + self.counter
+        return union([
+            self.line([Vertex(a, 0.0), Vertex(a, y), Vertex(a + step, y, step / 2.0), Vertex(a + step, 0.0)]),
+            self.line([Vertex(a + step, 0.0), Vertex(a + step, y, step / 2.0), Vertex(a + 2.0 * step, y, step / 2.0), Vertex(a + 2.0 * step, 0.0)]),
+        ])
+    }
+
+    function n(self): Path {
+        let wide = self.widthH()
+        let a = self.halfStem()
+        let y = self.crown()
+        return self.line([Vertex(a, 0.0), Vertex(a, y), Vertex(wide - a, y, wide / 2.0 - a), Vertex(wide - a, 0.0)])
+    }
+
+    function o(self): Path { return self.pill(self.widthCapO(), 0.0, Level.cap) }
+
+    function p(self): Path {
+        return union([self.full(), self.bowl(self.span(2.0, 2.75), 3.0 * Logo.unit - self.halfBar(), Level.cap)])
+    }
+
+    // The O and the logo's shard, set across it.
+    function q(self): Path {
+        let x = self.span(1.0, 1.75)
+        let rise = Logo.slope * self.stem
+        let low = -1.25 * Logo.unit
+        let top = 2.25 * Logo.unit - rise
+        return union([self.o(), polygon([Vertex(x, low), Vertex(x + self.stem, low + rise), Vertex(x + self.stem, top + rise), Vertex(x, top)])])
+    }
+
+    // The bowl of the P on an arch, as the two arches of the m meet.
+    function r(self): Path {
+        let wide = self.span(2.0, 2.75)
+        let a = self.halfStem()
+        let y = 3.0 * Logo.unit
+        let leg = self.line([Vertex(a, y), Vertex(wide - a, y, min(self.span(0.5, 1.75), y / self.contrast)), Vertex(wide - a, 0.0)])
+        return union([self.full(), self.bowl(wide, y - self.halfBar(), Level.cap), leg])
+    }
+
+    function s(self): Path { return self.ess(self.span(2.0, 2.5), Level.cap, Level.waist) }
+
+    function t(self): Path {
+        let wide = self.span(1.0, 4.0)
+        let a = self.halfStem()
+        let y = Level.cap - 2.0 * self.halfBar()
+        return union([rect(0.0, y, wide, Level.cap).without(self.nibLeft(0.0, y, Level.cap)), rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, Level.cap)])
+    }
+
+    function u(self): Path { return self.n().turn(self.widthH(), Level.cap) }
+
+    function v(self): Path { return self.pointed(self.widthH(), Level.cap, 360.0) }
+
+    function w(self): Path { return self.m().turn(3.0 * self.stem + 2.0 * self.counter, Level.cap) }
+
+    function x(self): Path { return self.crossing(self.widthH(), Level.cap, 1.25, 330.0) }
+
+    function y(self): Path {
+        let wide = self.widthH()
+        let a = self.halfStem()
+        let y = 2.5 * Logo.unit + self.halfBar()
+        let r = min(wide / 2.0 - a, (Level.cap - y) / self.contrast)
+        let fork = self.line([Vertex(a, Level.cap), Vertex(a, y, r), Vertex(wide - a, y, r), Vertex(wide - a, Level.cap)])
+        return union([fork, rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, y)])
+    }
+
+    function z(self): Path { return self.zed(self.span(2.0, 2.5), Level.cap) }
 }
 
-export function foreignCapitals(signs: Signs, p: Pen, b: Bearings) {
-    signs.put("AE", p.capAE(), b.capStem, b.open, "Æ")
-    signs.put("OE", p.capOE(), b.capRound, b.open, "Œ")
-    signs.put("Oslash", p.slashed(p.capO(), Level.cap, 0.03), b.capRound * 0.8, b.capRound * 0.8, "Ø")
-    signs.put("Eth", p.barredD(), b.slant, b.capRound, "Ð")
-    signs.put("Dcroat", p.barredD(), b.slant, b.capRound, "Đ")
-    signs.put("Thorn", p.capThorn(), b.capStem, b.open, "Þ")
-    signs.put("Lslash", p.barredL(), b.slant, b.slant, "Ł")
-}
+// The capitals other alphabets add: some are a letter of this one with a bar.
+export class ForeignCapitals(): Capitals {
+    function list(self, b: Bearings) {
+        put("AE", self.ae(), b.capStem, b.open, "Æ")
+        put("OE", self.oe(), b.capRound, b.open, "Œ")
+        put("Oslash", self.o(), b.capRound * 0.8, b.capRound * 0.8, "Ø")
+        put("Eth", self.d(), b.slant, b.capRound, "Ð")
+        put("Dcroat", self.d(), b.slant, b.capRound, "Đ")
+        put("Thorn", self.thorn(), b.capStem, b.open, "Þ")
+        put("Lslash", self.l(), b.slant, b.slant, "Ł")
+    }
 
-// The middle of a bar that hangs from the cap height.
-function crown(p: Pen): float { return Level.cap - p.halfBar() }
+    function o(self): Path { return self.slashed(super.o(), Level.cap, 0.03) }
 
-function full(p: Pen): Path { return rect(0.0, 0.0, p.stem, Level.cap) }
+    function d(self): Path {
+        return union([super.d().move(0.5 * self.square(), 0.0), rect(0.0, Level.waist - self.halfBar(), self.span(1.0, 1.75), Level.waist + self.halfBar())])
+    }
 
-// The inner bar of the E and the F, cut like the logo, around the height y.
-function tongue(p: Pen, y: float): Path {
-    let end = p.span(1.0, 2.75)
-    let h = p.halfBar()
-    return rect(0.0, y - h, end, y + h).without(nibRight(end, y - h, y + h))
-}
+    function l(self): Path {
+        let y = 0.33 * Level.cap
+        let x = self.stem + 210.0
+        let end = y + Logo.slope * x
+        let bar = 1.8 * self.halfBar()
+        return union([super.l().move(70.0, 0.0), polygon([Vertex(0.0, y), Vertex(x, end), Vertex(x, end + bar), Vertex(0.0, y + bar)])])
+    }
 
-function capA(p: Pen): Path {
-    let wide = p.widthH()
-    let a = p.halfStem()
-    let y = 2.0 * Logo.unit
-    return union([p.capN(), rect(a, y - p.halfBar(), wide - a, y + p.halfBar())])
-}
+    function ae(self): Path {
+        let wide = self.span(1.0, 3.0)
+        let a = self.halfStem()
+        let y = 2.0 * Logo.unit
+        let arch = self.line([Vertex(a, 0.0), Vertex(a, self.crown(), wide / 2.0), Vertex(wide + self.stem, self.crown())])
+        return union([self.e().move(wide, 0.0), arch, rect(a, y - self.halfBar(), wide + a, y + self.halfBar())])
+    }
 
-function capB(p: Pen): Path {
-    return union([p.bowl(p.span(2.0, 2.5), Level.waist - p.halfBar(), Level.cap), p.bowl(p.span(2.0, 2.75), 0.0, Level.waist + p.halfBar())])
-}
+    function oe(self): Path { return union([super.d().mirror(self.widthH()), self.e().move(self.widthH() - self.stem, 0.0)]) }
 
-export function capC(p: Pen): Path {
-    return p.pill(p.widthH(), 0.0, Level.cap).without(p.mouth(p.widthH(), 4.5 * Logo.unit, 2.0 * Logo.unit))
-}
-
-function capD(p: Pen): Path { return p.bowl(p.widthH(), 0.0, Level.cap) }
-
-function capE(p: Pen): Path {
-    let wide = p.span(1.0, 3.0)
-    let bar = 2.0 * p.halfBar()
-    return union([p.full(), rect(0.0, 0.0, wide, bar), rect(0.0, Level.cap - bar, wide, Level.cap), p.tongue(Level.waist)])
-}
-
-function capF(p: Pen): Path {
-    return union([p.full(), rect(0.0, Level.cap - 2.0 * p.halfBar(), p.span(1.0, 3.0), Level.cap), p.tongue(3.0 * Logo.unit)])
-}
-
-function capG(p: Pen): Path {
-    let wide = p.widthCapO()
-    let right = wide - p.halfStem()
-    let y = 3.25 * Logo.unit
-    let gap = rect(wide * 0.5, y, wide + 300.0, Level.cap).within(under(right, 4.5 * Logo.unit))
-    return union([p.pill(wide, 0.0, Level.cap).without(gap), rect(p.span(1.0, 1.75), y - 2.0 * p.halfBar(), right, y)])
-}
-
-function capH(p: Pen): Path {
-    let wide = p.widthH()
-    return union([
-        p.upright(0.0, Level.cap),
-        rect(wide - p.stem, 0.0, wide, Level.cap),
-        rect(p.halfStem(), Level.waist - p.halfBar(), wide, Level.waist + p.halfBar()),
-    ])
-}
-
-function capJ(p: Pen): Path {
-    let wide = p.span(2.0, 2.0)
-    let a = p.halfStem()
-    let h = p.halfBar()
-    let q = p.flush(wide / 2.0)
-    let hook = p.line([Vertex(wide - a, Level.cap), Vertex(wide - a, h, wide / 2.0 - a), Vertex(wide / 2.0 - 2.0, h)])
-    return union([hook, p.endLow(wide / 2.0 - q, h, q, wide / 2.0 + 2.0)])
-}
-
-function capK(p: Pen): Path { return p.kay(p.span(2.0, 2.75), Level.cap, Level.cap, Level.waist) }
-
-function capL(p: Pen): Path { return union([p.upright(0.0, Level.cap), rect(0.0, 0.0, p.span(1.0, 2.75), 2.0 * p.halfBar())]) }
-
-export function capM(p: Pen): Path {
-    let a = p.halfStem()
-    let y = p.crown()
-    let step = p.stem + p.counter
-    return union([
-        p.line([Vertex(a, 0.0), Vertex(a, y), Vertex(a + step, y, step / 2.0), Vertex(a + step, 0.0)]),
-        p.line([Vertex(a + step, 0.0), Vertex(a + step, y, step / 2.0), Vertex(a + 2.0 * step, y, step / 2.0), Vertex(a + 2.0 * step, 0.0)]),
-    ])
-}
-
-function capN(p: Pen): Path {
-    let wide = p.widthH()
-    let a = p.halfStem()
-    let y = p.crown()
-    return p.line([Vertex(a, 0.0), Vertex(a, y), Vertex(wide - a, y, wide / 2.0 - a), Vertex(wide - a, 0.0)])
-}
-
-function capO(p: Pen): Path { return p.pill(p.widthCapO(), 0.0, Level.cap) }
-
-function capP(p: Pen): Path {
-    return union([p.full(), p.bowl(p.span(2.0, 2.75), 3.0 * Logo.unit - p.halfBar(), Level.cap)])
-}
-
-// The O and the logo's shard, set across it.
-function capQ(p: Pen): Path {
-    let x = p.span(1.0, 1.75)
-    let rise = Logo.slope * p.stem
-    let low = -1.25 * Logo.unit
-    let top = 2.25 * Logo.unit - rise
-    return union([p.capO(), polygon([Vertex(x, low), Vertex(x + p.stem, low + rise), Vertex(x + p.stem, top + rise), Vertex(x, top)])])
-}
-
-// The bowl of the P on an arch, as the two arches of the m meet.
-export function capR(p: Pen): Path {
-    let wide = p.span(2.0, 2.75)
-    let a = p.halfStem()
-    let y = 3.0 * Logo.unit
-    let leg = p.line([Vertex(a, y), Vertex(wide - a, y, min(p.span(0.5, 1.75), y / p.contrast)), Vertex(wide - a, 0.0)])
-    return union([p.full(), p.bowl(wide, y - p.halfBar(), Level.cap), leg])
-}
-
-export function capS(p: Pen): Path { return p.ess(p.span(2.0, 2.5), Level.cap, Level.waist) }
-
-export function capT(p: Pen): Path {
-    let wide = p.span(1.0, 4.0)
-    let a = p.halfStem()
-    let y = Level.cap - 2.0 * p.halfBar()
-    return union([rect(0.0, y, wide, Level.cap).without(nibLeft(0.0, y, Level.cap)), rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, Level.cap)])
-}
-
-function capU(p: Pen): Path { return p.capN().turn(p.widthH(), Level.cap) }
-
-function capV(p: Pen): Path { return p.pointed(p.widthH(), Level.cap, 360.0) }
-
-function capW(p: Pen): Path { return p.capM().turn(3.0 * p.stem + 2.0 * p.counter, Level.cap) }
-
-function capX(p: Pen): Path { return p.crossing(p.widthH(), Level.cap, 1.25, 330.0) }
-
-export function capY(p: Pen): Path {
-    let wide = p.widthH()
-    let a = p.halfStem()
-    let y = 2.5 * Logo.unit + p.halfBar()
-    let r = min(wide / 2.0 - a, (Level.cap - y) / p.contrast)
-    let fork = p.line([Vertex(a, Level.cap), Vertex(a, y, r), Vertex(wide - a, y, r), Vertex(wide - a, Level.cap)])
-    return union([fork, rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, y)])
-}
-
-function capZ(p: Pen): Path { return p.zed(p.span(2.0, 2.5), Level.cap) }
-
-function capAE(p: Pen): Path {
-    let wide = p.span(1.0, 3.0)
-    let a = p.halfStem()
-    let y = 2.0 * Logo.unit
-    let arch = p.line([Vertex(a, 0.0), Vertex(a, p.crown(), wide / 2.0), Vertex(wide + p.stem, p.crown())])
-    return union([p.capE().move(wide, 0.0), arch, rect(a, y - p.halfBar(), wide + a, y + p.halfBar())])
-}
-
-function capOE(p: Pen): Path { return union([p.capD().mirror(p.widthH()), p.capE().move(p.widthH() - p.stem, 0.0)]) }
-
-function barredD(p: Pen): Path {
-    return union([p.capD().move(0.5 * p.square(), 0.0), rect(0.0, Level.waist - p.halfBar(), p.span(1.0, 1.75), Level.waist + p.halfBar())])
-}
-
-function capThorn(p: Pen): Path {
-    return union([p.upright(0.0, Level.cap), p.bowl(p.span(2.0, 2.75), 1.25 * Logo.unit, 5.25 * Logo.unit)])
-}
-
-function barredL(p: Pen): Path {
-    let y = 0.33 * Level.cap
-    let x = p.stem + 210.0
-    let end = y + Logo.slope * x
-    let bar = 1.8 * p.halfBar()
-    return union([p.capL().move(70.0, 0.0), polygon([Vertex(0.0, y), Vertex(x, end), Vertex(x, end + bar), Vertex(0.0, y + bar)])])
+    function thorn(self): Path {
+        return union([self.upright(0.0, Level.cap), self.bowl(self.span(2.0, 2.75), 1.25 * Logo.unit, 5.25 * Logo.unit)])
+    }
 }

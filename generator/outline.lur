@@ -1,12 +1,38 @@
 // An outline as TrueType holds it: integer points, and quadratics in place of the cubics.
-import { abs, floor, max, sqrt } from "std:math"
+import { abs, floor, max, min, sqrt } from "std:math"
 import { sortedBy } from "./helpers"
-import { Box, Contour, Path, Side, bounds, height, leftOf, width } from "./path"
+import { Path } from "./path"
+import { Box, Contour, Side } from "./side"
 
 // A point is on the outline, or the control of a quadratic; the end of two quadratics in line is left out.
 export type Point(x: int, y: int, on: bool)
 
-export type Outline = Array<Array<Point>>
+// The box of some points.
+export type Extent(x0: int, y0: int, x1: int, y1: int)
+
+export class Outline(contours: Array<Array<Point>> = []) {
+    function count(self): int {
+        var out = 0
+        for contour in self.contours { out += contour.length() }
+        return out
+    }
+
+    // nil when there is nothing to see.
+    function extent(self): Extent? {
+        if self.contours.length() == 0 { return nil }
+        let first = self.contours[0][0]
+        let box = Extent(first.x, first.y, first.x, first.y)
+        for contour in self.contours {
+            for p in contour {
+                box.x0 = min(box.x0, p.x)
+                box.y0 = min(box.y0, p.y)
+                box.x1 = max(box.x1, p.x)
+                box.y1 = max(box.y1, p.y)
+            }
+        }
+        return box
+    }
+}
 
 // How far a quadratic may stand from its cubic.
 let tolerance = 0.6
@@ -92,7 +118,7 @@ function dot(a: Vec2, b: Vec2): float {
 function whole(s: Side.Curve): Vec2? {
     if !(thirdDifference(s) <= tolerance * 21.0) { return nil }
     let into = s.d - s.c
-    let normal = leftOf(s.b - s.a)
+    let normal = Vec2(s.a.y - s.b.y, s.b.x - s.a.x)
     let den = dot(normal, into)
     if den == 0.0 && (s.b != s.c || s.a != s.b && s.c != s.d) { return nil }
     let q = den == 0.0 ? s.b : s.c + into * (dot(normal, s.a - s.c) / den)
@@ -134,9 +160,9 @@ function point(v: Vec2, on: bool): Point { return Point(rounded(v.x), rounded(v.
 
 // Largest contour first, each from its rightmost point: ttfautohint pairs stems in the order it meets them,
 // and with any other start a sign and its mirror, ← and →, can get bars of different weights.
-function settled(p: Path): Path {
-    let out: Path = []
-    for contour in p {
+function settled(p: Path): Array<Contour> {
+    let out: Array<Contour> = []
+    for contour in p.contours {
         var first = 0
         for i, s in contour.indexed() {
             let a = point(s.a, true)
@@ -147,11 +173,14 @@ function settled(p: Path): Path {
         for i in 0..<contour.length() { turned.push(contour[(first + i) % contour.length()]) }
         out.push(turned)
     }
-    return out.sortedBy(function(c: Contour): float { return -[c].bounds().width() * [c].bounds().height() })
+    return out.sortedBy(function(c: Contour): float {
+        let box = Path([c]).bounds()
+        return -box.width() * box.height()
+    })
 }
 
 export function outline(p: Path): Outline {
-    let out: Outline = []
+    let out = Outline()
     for contour in p.settled() {
         let points: Array<Point> = []
         var before: Vec2? = nil
@@ -165,7 +194,7 @@ export function outline(p: Path): Outline {
             }
             before = q
         }
-        out.push(points)
+        out.contours.push(points)
     }
     return out
 }

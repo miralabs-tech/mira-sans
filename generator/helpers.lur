@@ -33,6 +33,14 @@ export function hex4(n: int): string {
     return out
 }
 
+export function last<T>(items: Array<T>): T { return items[items.length() - 1] }
+
+export function filled<T>(count: int, value: T): Array<T> {
+    let out: Array<T> = []
+    for i in 0..<count { out.push(value) }
+    return out
+}
+
 // Smallest key first; equal keys keep their order.
 export function sortedBy<T>(items: Array<T>, key: function(T): float): Array<T> {
     let out: Array<T> = []

@@ -3,8 +3,8 @@
 import { writeFile } from "std:fs"
 import { args, exit } from "std:os"
 import { uptime } from "std:time"
-import { simplified, union, within, without } from "./ops"
-import { Contour, Path, Side } from "./path"
+import { Path, union } from "./path"
+import { Box, Contour, Side } from "./side"
 import { Reader, lines, reader } from "./text"
 
 let files = args()
@@ -27,7 +27,7 @@ while source.row() != "" {
     if head.startsWith("G") {
         let p = source.outline()
         let start = uptime()
-        let q = p.simplified()
+        let q = p.clean()
         spent += uptime() - start
         write(head, q)
     } else {

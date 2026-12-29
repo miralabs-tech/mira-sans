@@ -1,14 +1,9 @@
 // Where sides meet: the parts of a curve, its nearest point, its crossings.
 import { abs, max, min } from "std:math"
-import { Box, Side, at, hull, near, speed } from "./path"
+import { Box, Side, at, hull, speed } from "./side"
 
 // The positions s on one side and t on the other where the two cross.
 export type Meet(s: float, t: float)
-
-type Span(least: float, most: float)
-
-// The part of a side from u to v, while it is searched.
-type Part(side: Side, box: Box, flat: bool, u: float, v: float)
 
 // The polar form of a cubic: its handles over any stretch are values of it.
 function polar(s: Side.Curve, t: float, u: float, v: float): Vec2 {
@@ -55,23 +50,6 @@ function flat(s: Side): bool {
     return true
 }
 
-function part(s: Side, u: float, v: float): Part { return Part(s, s.hull(), s.flat(), u, v) }
-
-function halves(p: Part): Array<Part> {
-    let s = p.side
-    if s is Curve && !p.flat {
-        let ab = s.a.lerp(s.b, 0.5)
-        let bc = s.b.lerp(s.c, 0.5)
-        let cd = s.c.lerp(s.d, 0.5)
-        let abc = ab.lerp(bc, 0.5)
-        let bcd = bc.lerp(cd, 0.5)
-        let middle = abc.lerp(bcd, 0.5)
-        let m = (p.u + p.v) / 2.0
-        return [part(Curve(ab, abc, a: s.a, d: middle), p.u, m), part(Curve(bcd, cd, a: middle, d: s.d), m, p.v)]
-    }
-    return [p]
-}
-
 // Newton on both sides at once, from s and t; what does not settle on a common point is no crossing.
 export function settle(p: Side, q: Side, start: Meet, first: float, last: float): Meet? {
     var s = start.s
@@ -90,6 +68,8 @@ export function settle(p: Side, q: Side, start: Meet, first: float, last: float)
     }
     return (p.at(s) - q.at(t)).length() > 0.00001 ? nil : Meet(s, t)
 }
+
+type Span(least: float, most: float)
 
 // How far the points of a side stand to the left of the line through a along v, least and most.
 function reach(s: Side, a: Vec2, v: Vec2): Span {
@@ -116,28 +96,56 @@ function apart(p: Side, q: Side): bool {
     return other.least > own.most + gap || other.most < own.least - gap
 }
 
-function search(p: Side, q: Side, m: Part, n: Part, found: Array<Meet>) {
-    if !m.box.near(n.box, 0.001) || m.side.apart(n.side) || n.side.apart(m.side) { return }
-    if !m.flat || !n.flat {
-        for a in m.halves() {
-            for b in n.halves() { search(p, q, a, b, found) }
+// The part of a side from u to v, while it is searched.
+class Part(side: Side, u: float, v: float, box: Box, flat: bool) {
+    function halves(self): Array<Part> {
+        let s = self.side
+        if s is Curve && !self.flat {
+            let ab = s.a.lerp(s.b, 0.5)
+            let bc = s.b.lerp(s.c, 0.5)
+            let cd = s.c.lerp(s.d, 0.5)
+            let abc = ab.lerp(bc, 0.5)
+            let bcd = bc.lerp(cd, 0.5)
+            let middle = abc.lerp(bcd, 0.5)
+            let m = (self.u + self.v) / 2.0
+            return [Curve(ab, abc, a: s.a, d: middle).part(self.u, m), Curve(bcd, cd, a: middle, d: s.d).part(m, self.v)]
         }
-        return
+        return [self]
     }
-    let v = m.side.d - m.side.a
-    let w = n.side.d - n.side.a
-    let k = v.x * w.y - v.y * w.x
-    if k == 0.0 { return }
-    let gap = n.side.a - m.side.a
-    let s = (gap.x * w.y - gap.y * w.x) / k
-    let t = (gap.x * v.y - gap.y * v.x) / k
-    if s < -0.1 || s > 1.1 || t < -0.1 || t > 1.1 { return }
-    let meet = settle(p, q, Meet(m.u + (m.v - m.u) * s, n.u + (n.v - n.u) * t), 0.0, 1.0)
-    if meet != nil { found.push(meet) }
+
+    function apart(self, other: Part): bool {
+        return !self.box.near(other.box, 0.001) || self.side.apart(other.side) || other.side.apart(self.side)
+    }
 }
 
-export function crossings(p: Side, q: Side): Array<Meet> {
-    let found: Array<Meet> = []
-    search(p, q, p.part(0.0, 1.0), q.part(0.0, 1.0), found)
-    return found
+function part(s: Side, u: float, v: float): Part { return Part(s, u, v, s.hull(), s.flat()) }
+
+// The search for the crossings of two sides: both are halved until each half is as good as straight.
+class Search(p: Side, q: Side, found: Array<Meet> = []) {
+    function run(self): Array<Meet> {
+        self.between(self.p.part(0.0, 1.0), self.q.part(0.0, 1.0))
+        return self.found
+    }
+
+    private function between(self, m: Part, n: Part) {
+        if m.apart(n) { return }
+        if !m.flat || !n.flat {
+            for a in m.halves() {
+                for b in n.halves() { self.between(a, b) }
+            }
+            return
+        }
+        let v = m.side.d - m.side.a
+        let w = n.side.d - n.side.a
+        let k = v.x * w.y - v.y * w.x
+        if k == 0.0 { return }
+        let gap = n.side.a - m.side.a
+        let s = (gap.x * w.y - gap.y * w.x) / k
+        let t = (gap.x * v.y - gap.y * v.x) / k
+        if s < -0.1 || s > 1.1 || t < -0.1 || t > 1.1 { return }
+        let meet = settle(self.p, self.q, Meet(m.u + (m.v - m.u) * s, n.u + (n.v - n.u) * t), 0.0, 1.0)
+        if meet != nil { self.found.push(meet) }
+    }
 }
+
+export function crossings(p: Side, q: Side): Array<Meet> { return Search(p, q).run() }

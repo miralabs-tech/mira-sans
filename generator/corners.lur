@@ -1,7 +1,8 @@
 // Stray corners of a drawn outline: the traces of two shapes that nearly meet.
 import { abs } from "std:math"
 import { roundEven, turnTo } from "./helpers"
-import { Contour, Path, Side, speed } from "./path"
+import { Path } from "./path"
+import { Box, Contour, Side, speed } from "./side"
 
 let degree = 3.141592653589793 / 180.0
 
@@ -10,7 +11,7 @@ function degrees(before: Side, after: Side): float { return turnTo(before.speed(
 // A nub is a short side between two corners, a kink a corner too flat to be meant.
 export function strayCorners(p: Path): Array<string> {
     let out: Array<string> = []
-    for contour in p {
+    for contour in p.contours {
         let n = contour.length()
         for i, s in contour.indexed() {
             let start = degrees(contour[(i + n - 1) % n], s)

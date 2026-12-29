@@ -1,4 +1,4 @@
-// Checks the drawings: check                      both checks below; exit 1 when one finds something
+// Checks the drawings: check                      the grid and the corners; exit 1 when one finds something
 //                      check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file,
 //                                                 writes there the outlines the site shows on it
 //                      check corners              stray corners and overlaps, five weights, accented letters included
@@ -7,86 +7,105 @@ import { writeFile } from "std:fs"
 import { args, exit } from "std:os"
 import { strayCorners } from "./corners"
 import { characters } from "./font"
+import { Vertex } from "./line"
+import { Extent, Outline, Point, outline } from "./outline"
 import { board, offGrid } from "./grid"
-import { simplified } from "./ops"
-import { Point, outline } from "./outline"
-import { Side } from "./path"
-import { drawn } from "./set"
-import { Choice, Sign, Weight, weightNamed, weights } from "./signs"
+import { Path } from "./path"
+import { Pen } from "./pen"
+import { Choice, draw } from "./set"
+import { Box, Contour, Side } from "./side"
+import { Bearings, Sign, Weight } from "./signs"
 
 let released = Choice(roundA: false, slashedZero: false)
 
-function semiBold(): Array<Sign> {
-    let w = weightNamed("SemiBold")
-    return w == nil ? [] : w.drawn(released)
-}
-
-// The signs of some characters, in the order of these.
-function of(signs: Array<Sign>, chars: string): Array<Sign> {
+// The drawn signs of some characters, in the order of these.
+function signsOf(chars: string): Array<Sign> {
     let out: Array<Sign> = []
     for char in chars.split("") {
-        for sign in signs {
-            if sign.chars == char { out.push(sign) }
-        }
+        for sign in Sign.where(function(s: Sign): bool { return s.chars == char }) { out.push(sign) }
     }
     return out
 }
 
-function checkGrid(file?: string): bool {
-    let signs = semiBold()
-    let wanted = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-    var on = 0
-    for sign in signs.of(wanted) {
-        let places = sign.offGrid()
-        if places.length() == 0 {
-            on++
-        } else {
-            print(sign.chars .. "  " .. places.join("  "))
-        }
-    }
-    let off = wanted.length() - on
-    if file != nil { writeFile(file, signs.of("EHmwndiL1").board()) }
-    print(on .. " signs on the grid (ends carried by a cut are free), " .. off .. " off")
-    return off == 0
+// A check prints what it finds, then a line that sums it up.
+class Check {
+    // False when something is wrong.
+    function run(self): bool
 }
 
-function checkCorners(): bool {
-    let found: HashMap<string, Array<string>> = {}
-    for w in weights() {
-        for sign in w.drawn(released) {
-            let faults = sign.path.strayCorners()
-            // Nothing cleans a sign after it is drawn: an overlap or a reversed contour would go to the font.
-            if sign.path.outline() != sign.path.simplified().outline() { faults.push("not clean") }
-            for fault in faults {
-                if !found.has(sign.name) { found[sign.name] = [] }
-                found[sign.name].push(w.name .. " " .. fault)
+class GridCheck(file?: string): Check {
+    let wanted = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
+    function run(self): bool {
+        Weight.get("SemiBold")?.draw(released)
+        var on = 0
+        for sign in signsOf(GridCheck.wanted) {
+            let places = sign.offGrid()
+            if places.length() == 0 {
+                on++
+            } else {
+                print(sign.chars .. "  " .. places.join("  "))
             }
         }
+        let file = self.file
+        if file != nil { writeFile(file, signsOf("EHmwndiL1").board()) }
+        let off = GridCheck.wanted.length() - on
+        print(on .. " signs on the grid (ends carried by a cut are free), " .. off .. " off")
+        return off == 0
     }
-    for name, corners in found.pairs() { print(name .. "  " .. corners[0] .. ", " .. corners.length() .. " in all") }
-    print(found.length() .. " glyphs with stray corners, " .. weights().length() .. " weights checked, accented letters included")
-    return found.length() == 0
 }
 
-function writeChars(file?: string) {
-    let w = weights()[0]
-    let chars = w.drawn(released).characters(w)
-    if file == nil { print(chars) } else { writeFile(file, chars) }
+// The faults of a sign, in every weight.
+class Faults(@id name: string, first: string, count: int = 0)
+
+class CornerCheck(): Check {
+    function run(self): bool {
+        for w in Weight {
+            w.draw(released)
+            for sign in Sign {
+                if !sign.isDrawn() { continue }
+                for corner in sign.path.strayCorners() { self.note(sign.name, w.name .. " " .. corner) }
+                // Nothing cleans a sign after it is drawn: an overlap or a reversed contour would go to the font.
+                if sign.outline != sign.path.clean().outline() { self.note(sign.name, w.name .. " not clean") }
+            }
+        }
+        for faults in Faults { print(faults.name .. "  " .. faults.first .. ", " .. faults.count .. " in all") }
+        print(Faults.count() .. " glyphs with stray corners, " .. Weight.count() .. " weights checked, accented letters included")
+        return Faults.count() == 0
+    }
+
+    private function note(self, name: string, fault: string) {
+        let faults = Faults.get(name) ?? new Faults(name, fault)
+        faults.count++
+    }
+}
+
+class CharacterList(file?: string): Check {
+    function run(self): bool {
+        Weight.get("Regular")?.draw(released)
+        let file = self.file
+        if file == nil { print(characters()) } else { writeFile(file, characters()) }
+        return true
+    }
 }
 
 let given = args()
-var sound = true
-match given.get(0) ?? "all" {
-    "all" => {
-        let onGrid = checkGrid()
-        sound = checkCorners() && onGrid
+let file = given.get(1)
+let checks: Array<Check> = []
+match given.get(0) ?? "" {
+    "" => {
+        checks.push(GridCheck())
+        checks.push(CornerCheck())
     },
-    "grid" => { sound = checkGrid(given.get(1)) },
-    "corners" => { sound = checkCorners() },
-    "chars" => { writeChars(given.get(1)) },
-    _ => {
-        print("usage: check [grid [board.json] | corners | chars [chars.txt]]")
-        exit(2)
-    },
+    "grid" => { checks.push(GridCheck(file)) },
+    "corners" => { checks.push(CornerCheck()) },
+    "chars" => { checks.push(CharacterList(file)) },
+    _ => {},
 }
+if checks.length() == 0 {
+    print("usage: check [grid [board.json] | corners | chars [chars.txt]]")
+    exit(2)
+}
+var sound = true
+for check in checks { sound = check.run() && sound }
 if !sound { exit(1) }

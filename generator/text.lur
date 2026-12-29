@@ -1,10 +1,11 @@
 // Outlines as lines of text, in the form of compare/dump.py: M x y, L x y, C x y x y x y and Z.
 import { readFile } from "std:fs"
-import { Contour, Path, Side, Tracer } from "./path"
+import { Path } from "./path"
+import { Box, Contour, Side, Tracer } from "./side"
 
 export function lines(p: Path): Array<string> {
     let out: Array<string> = []
-    for contour in p {
+    for contour in p.contours {
         let start = contour[0].a
         out.push("M " .. start.x .. " " .. start.y)
         for s in contour {
@@ -30,7 +31,7 @@ export class Reader(rows: Array<string>, at: int = 0) {
 
     // The outline that starts here, up to a row that belongs to none.
     function outline(self): Path {
-        let out: Path = []
+        let out = Path()
         var tracer = Tracer(Vec2(0.0, 0.0))
         while true {
             let words = self.row().split(" ")
@@ -39,7 +40,7 @@ export class Reader(rows: Array<string>, at: int = 0) {
             match words[0] {
                 "M" => {
                     tracer = Tracer(v[0])
-                    out.push(tracer.sides)
+                    out.contours.push(tracer.sides)
                 },
                 "L" => { tracer.lineTo(v[0]) },
                 "C" => { tracer.curveTo(v[0], v[1], v[2]) },

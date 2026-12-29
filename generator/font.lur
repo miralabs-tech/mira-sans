@@ -1,46 +1,21 @@
-// The signs of a weight become a font file: glyphs, characters, kerning, choices of shapes.
+// The signs of the weight at work become a font file.
 import { writeBytes } from "std:fs"
 import { now } from "std:time"
 import { roundEven, sortedBy } from "./helpers"
 import { Pair, kernPairs } from "./kern"
-import { Level } from "./logo"
-import { Outline, Point, outline } from "./outline"
-import { Contour, Path, Side } from "./path"
+import { Vertex } from "./line"
+import { Path } from "./path"
 import { Pen } from "./pen"
-import { Sign, Weight } from "./signs"
-import { Character, Face, Glyph, Kern, Swap, fontFile } from "./tables"
+import { Box } from "./side"
+import { Bearings, Sign, Weight } from "./signs"
+import { Face, Kern, fontFile } from "./tables"
 
-// The glyphs, under the numbers and the names the tables call them by.
-class Glyphs(list: Array<Glyph> = [], characters: Array<Character> = [], private numbers: HashMap<string, int> = {}) {
-    function add(self, name: string, advance: int, outline: Outline, chars: string) {
-        let number = self.list.length()
-        self.numbers[name] = number
-        self.list.push(Glyph(name, advance, outline))
-        for code in chars.codes() { self.characters.push(Character(code, number)) }
-    }
-
-    // By code, as the tables want them.
-    function sorted(self): Array<Character> { return self.characters.sortedBy(function(c: Character): float { return float(c.code) }) }
-
-    function number(self, name: string): int { return self.numbers[name] }
-
-    // From each glyph to its other form, whose name ends in `ending`.
-    function swaps(self, ending: string): Array<Swap> {
-        let out: Array<Swap> = []
-        for i, g in self.list.indexed() {
-            let other = self.numbers.get(g.name .. ending)
-            if other != nil { out.push(Swap(i, other)) }
-        }
-        return out
-    }
-}
-
-// Kerning by glyph numbers; the first value set for a pair stays.
-class Kerning(glyphs: int, values: HashMap<int, int> = {}) {
-    function set(self, lefts: Array<int>, rights: Array<int>, value: int) {
+// Kerning by the numbers of the signs; the first value set for a pair stays.
+class Kerning(count: int, values: HashMap<int, int> = {}) {
+    function set(self, lefts: Array<Sign>, rights: Array<Sign>, value: int) {
         for a in lefts {
             for b in rights {
-                let key = a * self.glyphs + b
+                let key = a.number * self.count + b.number
                 if !self.values.has(key) { self.values[key] = value }
             }
         }
@@ -48,9 +23,9 @@ class Kerning(glyphs: int, values: HashMap<int, int> = {}) {
 
     function sorted(self): Array<Kern> {
         let out: Array<Kern> = []
-        for a in 0..<self.glyphs {
-            for b in 0..<self.glyphs {
-                let value = self.values.get(a * self.glyphs + b)
+        for a in 0..<self.count {
+            for b in 0..<self.count {
+                let value = self.values.get(a * self.count + b)
                 if value != nil { out.push(Kern(a, b, value)) }
             }
         }
@@ -58,75 +33,52 @@ class Kerning(glyphs: int, values: HashMap<int, int> = {}) {
     }
 }
 
-function kerns(glyphs: Glyphs, signs: Array<Sign>, w: Weight): Array<Kern> {
-    let accented: HashMap<string, Array<int>> = {}
-    for s in signs { accented[s.name] = [] }
-    for s in signs {
-        let base = s.base
-        if base != nil { accented[base].push(glyphs.number(s.name)) }
-    }
-    let kerning = Kerning(glyphs.list.length())
-    for pair in kernPairs(signs, w.bearing) {
-        let lefts = [glyphs.number(pair.left)]
-        for n in accented[pair.left] { lefts.push(n) }
-        let rights = [glyphs.number(pair.right)]
-        if pair.left == "a" { lefts.push(glyphs.number("a.ss01")) }
-        if pair.right == "a" { rights.push(glyphs.number("a.ss01")) }
-        kerning.set(lefts, rights, pair.amount)
+// What kerns like a letter: its forms, and the accented letters made of it. The class keeps those already gathered.
+class Kin(@id name: string, forms: Array<Sign>, accented: Array<Sign>)
+
+function kin(name: string): Kin {
+    return Kin.get(name) ?? new Kin(
+        name,
+        forms: Sign.where(function(s: Sign): bool { return s.name == name || s.name == name .. ".ss01" }),
+        accented: Sign.where(function(s: Sign): bool { return s.base == name }),
+    )
+}
+
+function kerns(pairs: Array<Pair>): Array<Kern> {
+    for gathered in Kin { gathered.remove() }
+    let kerning = Kerning(Sign.count())
+    for pair in pairs {
+        let a = kin(pair.left)
+        let b = kin(pair.right)
         // An accent keeps its letter from going under the arm or the slope of a capital.
-        let under = "TVWYFP".contains(pair.left) && "aceimnopqrsuvwxyz".contains(pair.right)
-        kerning.set(lefts, accented[pair.right], under ? roundEven(pair.amount * 0.45) : pair.amount)
+        let under = "TVWYFP".contains(a.name) && "aceimnopqrsuvwxyz".contains(b.name)
+        let withAccents = under ? roundEven(pair.amount * 0.45) : pair.amount
+        for lefts in [a.forms, a.accented] {
+            kerning.set(lefts, b.forms, pair.amount)
+            kerning.set(lefts, b.accented, withAccents)
+        }
     }
     // The accents of the i are wider than it and meet a quote.
-    kerning.set([glyphs.number("quotesingle"), glyphs.number("quoteright")], accented["i"], 46)
+    for quote in ["quotesingle", "quoteright"] { kerning.set(kin(quote).forms, kin("i").accented, 46) }
     return kerning.sorted()
 }
 
-// The missing glyph: a frame.
-function frame(stem: int): Outline {
-    let cap = int(Level.cap)
-    return [
-        [Point(540, 0, true), Point(540, cap, true), Point(60, cap, true), Point(60, 0, true)],
-        [Point(540 - stem, stem, true), Point(60 + stem, stem, true), Point(60 + stem, cap - stem, true), Point(540 - stem, cap - stem, true)],
-    ]
-}
-
-function numbered(signs: Array<Sign>, w: Weight): Glyphs {
-    let glyphs = Glyphs()
-    let space = roundEven(0.205 * 1000.0 + 0.35 * w.bearing)
-    let empty: Outline = []
-    glyphs.add(".notdef", 600, frame(int(w.pen.stem)), "")
-    glyphs.add("space", space, empty, " \u{A0}")
-    for s in signs { glyphs.add(s.name, s.advance, s.path.outline(), s.chars) }
-    let thin = roundEven(space * 0.62)
-    glyphs.add("thinspace", thin, empty, "\u{2009}")
-    glyphs.add("nnbsp", thin, empty, "\u{202F}")
-    glyphs.add("figurespace", glyphs.list[glyphs.number("zero")].advance, empty, "\u{2007}")
-    return glyphs
-}
-
 // Every character of the font, in order.
-export function characters(signs: Array<Sign>, w: Weight): string {
+export function characters(): string {
+    let codes: Array<int> = []
+    for sign in Sign {
+        for code in sign.chars.codes() { codes.push(code) }
+    }
     var out = ""
-    for c in signs.numbered(w).sorted() { out ..= fromCode(c.code) }
+    for code in codes.sortedBy(function(code: int): float { return float(code) }) { out ..= fromCode(code) }
     return out
 }
 
-export function writeFont(file: string, family: string, w: Weight, signs: Array<Sign>) {
-    let glyphs = signs.numbered(w)
-    let face = Face(
-        family: family,
-        style: w.name,
-        weight: w.value,
-        stem: roundEven(w.pen.stem * 0.8),
-        glyphs: glyphs.list,
-        characters: glyphs.sorted(),
-        kerns: glyphs.kerns(signs, w),
-        alternates: glyphs.swaps(".ss01"),
-        alternateName: "Double-storey a",
-        zeros: glyphs.swaps(".alt"),
-        // The font counts its seconds from 1904.
-        time: now() / 1000 + 2082844800,
-    )
-    writeBytes(file, face.fontFile())
+// The bytes written, or why the font could not be.
+export function writeFont(file: string, family: string, w: Weight): Result<int, string> {
+    let pairs = kernPairs(w.bearing)
+    if pairs == nil { return Err("a sign the kerning is measured by is missing") }
+    // The font counts its seconds from 1904.
+    let face = Face(family, w, pairs.kerns(), now() / 1000 + 2082844800)
+    return Ok(writeBytes(file, fontFile(face)?))
 }

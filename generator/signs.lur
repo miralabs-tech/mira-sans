@@ -1,59 +1,51 @@
-// The signs of one weight while they are drawn: each stands at its left bearing, on the baseline.
+// The signs of the weight at work, and the alphabets that draw them.
 import { roundEven } from "./helpers"
-import { Box, Contour, Path, Side, bounds, move } from "./path"
+import { Vertex } from "./line"
+import { Extent, Outline, Point, outline } from "./outline"
+import { Path } from "./path"
 import { Pen } from "./pen"
+import { Box, Contour, Side } from "./side"
 
-export type Weight(name: string, value: int, bearing: float, pen: Pen)
-
-export function weights(): Array<Weight> {
-    return [
-        Weight("Light", 300, 90.0, Pen(stem: 58.0, contrast: 1.0, counter: 340.0)),
-        Weight("Regular", 400, 85.0, Pen(stem: 85.0, contrast: 1.0, counter: 324.0)),
-        Weight("Medium", 500, 81.0, Pen(stem: 98.0, contrast: 1.0, counter: 304.0)),
-        Weight("SemiBold", 600, 76.0, Pen(stem: 112.0, contrast: 1.0, counter: 280.0)),
-        Weight("Bold", 700, 67.0, Pen(stem: 136.0, contrast: 0.9, counter: 268.0)),
-    ]
-}
-
-export function weightNamed(name: string): Weight? {
-    for w in weights() {
-        if w.name == name { return w }
+export class Weight(@id name: string, value: int, bearing: float, pen: Pen) {
+    function bearings(self): Bearings {
+        let b = self.bearing
+        return Bearings(stem: b, round: b * 0.60, open: b * 0.40, arm: b * 0.34, slant: b * 0.17, capStem: b * 1.08, capRound: b * 0.80)
     }
-    return nil
 }
 
-// The shapes a variant of the family chooses.
-export type Choice(roundA: bool, slashedZero: bool)
+new Weight("Light", 300, 90.0, Pen(stem: 58.0, contrast: 1.0, counter: 340.0))
+new Weight("Regular", 400, 85.0, Pen(stem: 85.0, contrast: 1.0, counter: 324.0))
+new Weight("Medium", 500, 81.0, Pen(stem: 98.0, contrast: 1.0, counter: 304.0))
+new Weight("SemiBold", 600, 76.0, Pen(stem: 112.0, contrast: 1.0, counter: 280.0))
+new Weight("Bold", 700, 67.0, Pen(stem: 136.0, contrast: 0.9, counter: 268.0))
 
 // The white left beside a side of a sign, by its form.
 export type Bearings(stem: float, round: float, open: float, arm: float, slant: float, capStem: float, capRound: float)
 
-export function bearings(w: Weight): Bearings {
-    let b = w.bearing
-    return Bearings(stem: b, round: b * 0.60, open: b * 0.40, arm: b * 0.34, slant: b * 0.17, capStem: b * 1.08, capRound: b * 0.80)
-}
-
+// A sign stands at its left bearing, on the baseline. The class keeps those of one weight, in the order of the font: the
+// number of a sign is its place there.
 // The path is clean, without overlap and its outer contours clockwise: what comes from an operation is, a bare polygon or a
-// mirrored path needs `simplified`.
+// mirrored path needs `clean`.
 // `chars` holds every character the sign stands for; `base` is the letter an accented one kerns like.
-export type Sign(name: string, path: Path, left: float, right: float, advance: int, chars: string, base?: string)
+export class Sign(@id name: string, path: Path, outline: Outline, left: float, right: float, advance: int, chars: string, base?: Sign.id, number: int = Sign.count()) {
+    // False for a space and the missing sign.
+    function isDrawn(self): bool { return self.path.contours.length() > 0 }
 
-// The reference rounds its advances from single precision bounds.
-export function advanceOf(path: Path, right: float): float { return float(f32(path.bounds().x1)) + right }
-
-export class Signs(list: Array<Sign> = [], private byName: HashMap<string, Sign> = {}) {
-    function get(self, name: string): Sign { return self.byName[name] }
-
-    function add(self, sign: Sign) {
-        self.list.push(sign)
-        self.byName[sign.name] = sign
-    }
-
-    function put(self, name: string, path: Path, left: float, right: float, chars: string) {
-        let placed = path.move(left - path.bounds().x0, 0.0)
-        self.add(Sign(name, placed, left, right, roundEven(advanceOf(placed, right)), chars))
-    }
-
-    // A letter is named by itself.
-    function letter(self, char: string, path: Path, left: float, right: float) { self.put(char, path, left, right, char) }
+    // The reference rounds its advances from single precision bounds.
+    function exactAdvance(self): float { return float(f32(self.path.bounds().x1)) + self.right }
 }
+
+// What draws signs and lists them, in the order of the font.
+export class Alphabet {
+    function list(self, b: Bearings)
+}
+
+export function put(name: string, path: Path, left: float, right: float, chars: string): Sign {
+    let placed = path.move(left - path.bounds().x0, 0.0)
+    let sign = new Sign(name, placed, placed.outline(), left, right, 0, chars)
+    sign.advance = roundEven(sign.exactAdvance())
+    return sign
+}
+
+// A letter is named by itself.
+export function letter(char: string, path: Path, left: float, right: float) { put(char, path, left, right, char) }

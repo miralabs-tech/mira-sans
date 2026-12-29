@@ -3,17 +3,15 @@ import { abs, max, min } from "std:math"
 import { roundEven } from "./helpers"
 import { Level } from "./logo"
 import { control, implied } from "./outline"
-import { Contour, Side, Tracer, at } from "./path"
+import { Path } from "./path"
+import { Box, Contour, Side, Tracer, at } from "./side"
 import { Sign } from "./signs"
 
-// The letters or signs `left` and `right`, brought together by a negative amount.
+// Two letters or signs brought together by a negative amount.
 export type Pair(left: string, right: string, amount: int)
 
 // What a sign covers of one level.
 type Ink(left: float, right: float)
-
-// The ink at the levels 0, 20, 40... of a sign, nil where there is none.
-type Profile(name: string, advance: int, levels: Array<Ink?>)
 
 // The mean white between two signs, and the least where they face each other.
 type White(mean: float, least?: float)
@@ -21,6 +19,9 @@ type White(mean: float, least?: float)
 let step = 20
 let lowercase = "abcdefghijklmnopqrstuvwxyz"
 let capitals = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+let punctuation = ["period", "comma", "hyphen", "quoteright", "quoteleft", "colon", "slash", "parenright", "guillemotright", "guillemotleft"]
+
+function among(name: string, letters: string): bool { return name.length() == 1 && letters.contains(name) }
 
 // A contour as straight sides; a quadratic gives its control polygon.
 function flattened(contour: Contour): Contour {
@@ -40,12 +41,43 @@ function flattened(contour: Contour): Contour {
     return tracer.sides
 }
 
-function profile(sign: Sign): Profile {
-    let levels: Array<Ink?> = []
+// The ink of a sign at the levels 0, 20, 40..., nil where there is none. The class keeps those of the weight at work.
+class Profile(@id name: string, advance: int, levels: Array<Ink?>) {
+    // The white between this sign and the next up to the height `top`; no level counts for more than `most`.
+    function white(self, next: Profile, top: float, most: float): White {
+        var sum = 0.0
+        var least: float? = nil
+        let count = int(top) / step + 1
+        for i in 0..<count {
+            let left = self.levels[i]
+            let right = next.levels[i]
+            let after = left == nil ? most : self.advance - left.right
+            let before = right == nil ? most : right.left
+            if left != nil && right != nil { least = min(least ?? after + before, after + before) }
+            sum += min(after + before, most)
+        }
+        return White(sum / count, least)
+    }
+
+    function isMark(self): bool { return punctuation.contains(self.name) }
+
+    // Whether the pair is worth measuring: one of the two at least has a side that opens, and the two can follow each other.
+    function meets(self, next: Profile): bool {
+        let a = self.name
+        let b = next.name
+        let aOpens = among(a, "rvwyxkftzcLTVWYAPFKXRDOQUJ") || ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotleft"].contains(a)
+        let bOpens = among(b, "vwyxTVWYAXJjz") || ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotright"].contains(b)
+        if !aOpens && !bOpens || self.isMark() && next.isMark() || among(a, lowercase) && among(b, capitals) { return false }
+        return !(next.isMark() && !among(a, "rvwyTVWYPFDOQAL")) && !(self.isMark() && !among(b, "vwyTVWYAXJ"))
+    }
+}
+
+function measure(sign: Sign) {
     let sides: Contour = []
-    for contour in sign.path {
+    for contour in sign.path.contours {
         for s in contour.flattened() { sides.push(s) }
     }
+    let levels: Array<Ink?> = []
     for i = 0, int(Level.cap) / step {
         // Just over the level, where no side lies.
         let y = i * step + 0.37
@@ -63,77 +95,43 @@ function profile(sign: Sign): Profile {
         }
         levels.push(ink)
     }
-    return Profile(sign.name, sign.advance, levels)
+    new Profile(sign.name, sign.advance, levels)
 }
 
-// The white after a and before b up to the height `top`; no level counts for more than `most`.
-function white(a: Profile, b: Profile, top: float, most: float): White {
-    var sum = 0.0
-    var least: float? = nil
-    let count = int(top) / step + 1
-    for i in 0..<count {
-        let left = a.levels[i]
-        let right = b.levels[i]
-        let after = left == nil ? most : a.advance - left.right
-        let before = right == nil ? most : right.left
-        if left != nil && right != nil { least = min(least ?? after + before, after + before) }
-        sum += min(after + before, most)
-    }
-    return White(sum / count, least)
-}
+// The pairs to bring together or apart; nil when a sign they are measured by is missing. The white to reach is the one
+// between two straight letters, two round ones, and one of each.
+export function kernPairs(bearing: float): Array<Pair>? {
+    for profile in Profile { profile.remove() }
+    for name in (lowercase .. capitals).split("") { measure(Sign.get(name)?) }
+    for name in punctuation { measure(Sign.get(name)?) }
 
-// The white to reach: the one between two straight letters, two round ones, and one of each.
-function wanted(straight: Profile, round: Profile, top: float, most: float): float {
-    return (white(straight, straight, top, most).mean + white(round, round, top, most).mean + white(straight, round, top, most).mean) / 3.0
-}
-
-function among(name: string, letters: string): bool { return name.length() == 1 && letters.contains(name) }
-
-// The pairs worth measuring: one of the two at least has a side that opens, and the two can follow each other.
-function meets(a: string, b: string, punctuation: Array<string>): bool {
-    let aSign = punctuation.contains(a)
-    let bSign = punctuation.contains(b)
-    let aOpens = among(a, "rvwyxkftzcLTVWYAPFKXRDOQUJ") || ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotleft"].contains(a)
-    let bOpens = among(b, "vwyxTVWYAXJjz") || ["period", "comma", "hyphen", "quoteright", "quoteleft", "slash", "guillemotright"].contains(b)
-    if !aOpens && !bOpens || aSign && bSign || among(a, lowercase) && among(b, capitals) { return false }
-    return !(bSign && !among(a, "rvwyTVWYPFDOQAL")) && !(aSign && !among(b, "vwyTVWYAXJ"))
-}
-
-export function kernPairs(signs: Array<Sign>, bearing: float): Array<Pair> {
-    let punctuation = ["period", "comma", "hyphen", "quoteright", "quoteleft", "colon", "slash", "parenright", "guillemotright", "guillemotleft"]
-    let byName: HashMap<string, Profile> = {}
-    for sign in signs {
-        if among(sign.name, lowercase .. capitals) || punctuation.contains(sign.name) { byName[sign.name] = sign.profile() }
-    }
-    let profiles: Array<Profile> = []
-    for letter in (lowercase .. capitals).split("") { profiles.push(byName[letter]) }
-    for name in punctuation { profiles.push(byName[name]) }
-
+    // No level counts for more than this.
     let most = 2.0 * bearing * 1.75
-    let wantedLow = wanted(byName["n"], byName["o"], Level.x, most)
-    let wantedTall = wanted(byName["H"], byName["O"], Level.cap, most)
+    let wanted = function(straight: Profile, round: Profile, top: float): float {
+        return (straight.white(straight, top, most).mean + round.white(round, top, most).mean + straight.white(round, top, most).mean) / 3.0
+    }
+    let low = wanted(Profile.get("n")?, Profile.get("o")?, Level.x)
+    let tall = wanted(Profile.get("H")?, Profile.get("O")?, Level.cap)
 
-    let pairs: Array<Pair> = []
-    for left in profiles {
-        for right in profiles {
+    let out: Array<Pair> = []
+    for left in Profile {
+        for right in Profile {
+            if !left.meets(right) { continue }
             let a = left.name
             let b = right.name
-            if !meets(a, b, punctuation) { continue }
-            let aSign = punctuation.contains(a)
-            let bSign = punctuation.contains(b)
-            let tall = among(b, capitals) || among(a, capitals) && bSign
-            let found = white(left, right, tall ? Level.cap : Level.x, most)
-            var k = ((tall ? wantedTall : wantedLow) - found.mean) * (tall ? 0.80 : 0.95)
+            let isTall = among(b, capitals) || among(a, capitals) && right.isMark()
+            let white = left.white(right, isTall ? Level.cap : Level.x, most)
+            var k = ((isTall ? tall : low) - white.mean) * (isTall ? 0.80 : 0.95)
             if k > 0.0 { k = k * 0.35 }
-            let least = found.least
+            let least = white.least
             if least != nil {
-                let diagonal = among(a, "kvwxyKRVWXY") && !bSign || among(b, "vwxyVWXY") && !aSign
+                let diagonal = among(a, "kvwxyKRVWXY") && !right.isMark() || among(b, "vwxyVWXY") && !left.isMark()
                 k = max(k, (diagonal ? 1.35 : 0.62) * bearing - least)
             }
-            if aSign || bSign { k = k * 0.72 }
+            if left.isMark() || right.isMark() { k = k * 0.72 }
             k = max(k, -115.0)
-            if abs(k) >= 7.0 { pairs.push(Pair(a, b, roundEven(k))) }
+            if abs(k) >= 7.0 { out.push(Pair(a, b, roundEven(k))) }
         }
     }
-    return pairs
+    return out
 }

@@ -1,116 +1,10 @@
 // The pen of a weight, and what every sign is built with, from the construction of the miralabs m: square spurless
 // corners, true-arc arches, one cut slope.
 import { abs, min } from "std:math"
+import { Arc, Polyline, Vertex, polygon, rect } from "./line"
 import { Logo } from "./logo"
-import { simplified, union, within, without } from "./ops"
-import { Box, Contour, Path, Side, Tracer, Vertex, at, atLeft, bounds, flip, leftOf, mirror, polygon, rect, scale, speed, turn, width } from "./path"
-import { Arc, loop, stroke } from "./stroke"
-
-// On the logo's grid a stem is 1 wide and the counter of the n is 2.5; a bar is contrast * stem high.
-export type Pen(stem: float, contrast: float, counter: float)
-
-// The centre line of a stem is half a stem from its edge, the one of a bar half a bar.
-export function halfStem(p: Pen): float { return p.stem / 2.0 }
-
-export function halfBar(p: Pen): float { return p.contrast * p.stem / 2.0 }
-
-// One square of the grid inside a counter: the counters follow the weight, the stems do too, each its own way.
-export function square(p: Pen): float { return p.counter / 2.5 }
-
-// The width of so many stems and squares.
-export function span(p: Pen, stems: float, squares: float): float { return stems * p.stem + squares * p.square() }
-
-export function widthN(p: Pen): float { return p.span(2.0, 2.5) }
-
-export function widthO(p: Pen): float { return p.span(2.0, 2.75) }
-
-export function widthH(p: Pen): float { return p.span(2.0, 3.0) }
-
-export function widthCapO(p: Pen): float { return p.span(2.0, 3.25) }
-
-// The line of the m: a vertex is square, or a true arc when it carries a radius.
-export function line(p: Pen, vertices: Array<Vertex>): Path { return vertices.stroke(p.stem, p.contrast) }
-
-// The same pen, k times as wide.
-export function thinned(p: Pen, k: float): Pen { return Pen(p.stem * k, p.contrast, p.counter) }
-
-// The pen of a sign drawn to be shrunk k times: thicker, so that it keeps up with its neighbours.
-export function small(p: Pen, k: float): Pen { return Pen(p.stem / k * 0.84, p.contrast, p.counter) }
-
-// Shrunk k times, its left edge at 0.
-export function shrunk(path: Path, k: float): Path { return path.scale(k, k).atLeft() }
-
-// Half the width, measured level, of a diagonal that goes by (dx, dy).
-function halfDiagonal(p: Pen, dx: float, dy: float): float {
-    let lean = abs(dy) / Vec2(dx, dy).length()
-    return p.stem * (p.contrast + (1.0 - p.contrast) * lean) / lean / 2.0
-}
-
-// Diagonal bar with level ends; x0 and x1 are its centres at y0 and y1.
-export function diagonal(p: Pen, x0: float, y0: float, x1: float, y1: float): Path {
-    let half = p.halfDiagonal(x1 - x0, y1 - y0)
-    return polygon([Vertex(x0 - half, y0), Vertex(x0 + half, y0), Vertex(x1 + half, y1), Vertex(x1 - half, y1)])
-}
-
-// Diagonal whose left edge meets (left, y0) and right edge meets (right, y1), so that it lands on the corners it joins.
-export function slant(p: Pen, left: float, y0: float, right: float, y1: float): Path {
-    var half = 0.0
-    for step in 0..<30 { half = p.halfDiagonal(right - half - (left + half), y1 - y0) }
-    return p.diagonal(left + half, y0, right - half, y1)
-}
-
-// Under and over the logo's cut, which ends at (x1, y) when it comes from x0.
-export function cutFoot(path: Path, x0: float, x1: float, y: float): Path {
-    return path.without(polygon([Vertex(x0 - 1.0, y - 400.0), Vertex(x1 + 1.0, y - 400.0), Vertex(x1 + 1.0, y + Logo.slope * (x1 - x0 + 1.0)), Vertex(x0 - 1.0, y - Logo.slope)]))
-}
-
-export function cutTop(path: Path, x0: float, x1: float, y: float): Path {
-    return path.without(polygon([Vertex(x0 - 1.0, y - Logo.slope * (x1 - x0 + 1.0)), Vertex(x1 + 1.0, y + Logo.slope), Vertex(x1 + 1.0, y + 400.0), Vertex(x0 - 1.0, y + 400.0)]))
-}
-
-// Upright whose top is cut like the bar of the i.
-export function upright(p: Pen, x: float, top: float): Path {
-    return rect(x, 0.0, x + p.stem, top + 200.0).cutTop(x, x + p.stem, top)
-}
-
-// What the logo's cut takes off a bar between y0 and y1 that ends at x, on its right or on its left.
-export function nibRight(x: float, y0: float, y1: float): Path {
-    let d = Logo.slope * (y1 - y0)
-    return polygon([Vertex(x - d, y0), Vertex(x, y1), Vertex(x + 90.0, y1 + 1.0), Vertex(x + 90.0, y0 - 1.0), Vertex(x - d, y0 - 1.0)])
-}
-
-export function nibLeft(x: float, y0: float, y1: float): Path {
-    let d = Logo.slope * (y1 - y0)
-    return polygon([Vertex(x, y0), Vertex(x + d, y1), Vertex(x + d, y1 + 1.0), Vertex(x - 90.0, y1 + 1.0), Vertex(x - 90.0, y0)])
-}
-
-// The logo's detached piece: upright sides, both ends on the slope.
-export function shard(w: float, high: float): Path {
-    return polygon([Vertex(0.0, 0.0), Vertex(w, Logo.slope * w), Vertex(w, Logo.slope * w + high), Vertex(0.0, high)])
-}
-
-export function pieceHeight(p: Pen): float { return min(p.stem + 17.0, 146.0) }
-
-export function piece(p: Pen): Path { return shard(p.stem, p.pieceHeight()) }
-
-// The gap between a stem and its detached piece.
-export function slit(p: Pen): float { return 45.0 + 0.25 * p.stem }
-
-// Closed round: the arch of the m above, its mirror below, straight sides between.
-export function pill(p: Pen, wide: float, y0: float, y1: float): Path {
-    let a = p.halfStem()
-    let h = p.halfBar()
-    let r = wide / 2.0 - a
-    return [Vertex(a, y0 + h, r), Vertex(wide - a, y0 + h, r), Vertex(wide - a, y1 - h, r), Vertex(a, y1 - h, r)].loop(p.stem, p.contrast)
-}
-
-// Square on its stem, round on the far side: the arch of the m closed on its stem.
-export function bowl(p: Pen, wide: float, y0: float, y1: float): Path {
-    let a = p.halfStem()
-    let h = p.halfBar()
-    let r = min(wide / 2.0 - a, (y1 - y0 - 2.0 * h) / 2.0 / p.contrast)
-    return [Vertex(a, y0 + h), Vertex(wide - a, y0 + h, r), Vertex(wide - a, y1 - h, r), Vertex(a, y1 - h)].loop(p.stem, p.contrast)
-}
+import { Path, union } from "./path"
+import { Box, Contour, Side, Tracer } from "./side"
 
 // How far a handle stands for a quarter of a round.
 let handle = 0.565
@@ -125,180 +19,212 @@ function oval(x0: float, y0: float, x1: float, y1: float, k: float): Path {
     tracer.curveTo(Vec2(cx - rx, y1), Vec2(x0, cy + ry), Vec2(x0, cy))
     tracer.curveTo(Vec2(x0, cy - ry), Vec2(cx - rx, y0), Vec2(cx, y0))
     tracer.curveTo(Vec2(cx + rx, y0), Vec2(x1, cy - ry), Vec2(x1, cy))
-    return [tracer.sides]
+    return Path([tracer.sides])
 }
 
-// Closed bowl without a straight side, for the small rounds.
-export function ring(p: Pen, wide: float, y0: float, y1: float): Path {
-    let h = p.contrast * p.stem
-    return oval(0.0, y0, wide, y1, handle).without(oval(p.stem, y0 + h, wide - p.stem, y1 - h, handle + 0.012))
-}
+// On the logo's grid a stem is 1 wide and the counter of the n is 2.5; a bar is contrast * stem high. An alphabet is a pen
+// that knows its letters.
+export class Pen(stem: float, contrast: float, counter: float) {
+    // The centre line of a stem is half a stem from its edge, the one of a bar half a bar.
+    function halfStem(self): float { return self.stem / 2.0 }
 
-// Opening of a round on its right: two of the logo's cuts, which meet the middle of the stroke at the heights top and low.
-export function mouth(p: Pen, wide: float, top: float, low: float): Path {
-    let x = wide - p.halfStem()
-    let n = (top - low) / (2.0 * Logo.slope)
-    return polygon([Vertex(x - n, (top + low) / 2.0), Vertex(x + 400.0, low - Logo.slope * 400.0), Vertex(x + 400.0, top + Logo.slope * 400.0)])
-}
+    function halfBar(self): float { return self.contrast * self.stem / 2.0 }
 
-// Half-planes under and over the logo's cut through (x, y).
-export function under(x: float, y: float): Path {
-    return polygon([Vertex(-900.0, y + Logo.slope * (-900.0 - x)), Vertex(1900.0, y + Logo.slope * (1900.0 - x)), Vertex(1900.0, -3000.0), Vertex(-900.0, -3000.0)])
-}
+    // One square of the grid inside a counter: the counters follow the weight, the stems do too, each its own way.
+    function square(self): float { return self.counter / 2.5 }
 
-export function over(x: float, y: float): Path {
-    return polygon([Vertex(-900.0, y + Logo.slope * (-900.0 - x)), Vertex(1900.0, y + Logo.slope * (1900.0 - x)), Vertex(1900.0, 3000.0), Vertex(-900.0, 3000.0)])
-}
+    // The width of so many stems and squares.
+    function span(self, stems: float, squares: float): float { return stems * self.stem + squares * self.square() }
 
-// Radius of an end whose outer corner stands at the distance d from the centre of its arc.
-export function flush(p: Pen, d: float): float { return d * Logo.slopeLength - p.halfStem() }
+    function widthN(self): float { return self.span(2.0, 2.5) }
 
-// Arch from (x0, crown) to the right, stopped by the logo's cut, square to its stroke.
-export function endRight(p: Pen, x: float, crown: float, r: float, x0: float): Path {
-    let arch = p.line([Vertex(x0, crown), Vertex(x, crown, r), Vertex(x, crown - 1.5 * r * p.contrast)])
-    let reach = r * p.contrast * Logo.slope / Logo.slopeLength
-    let cut = under(x - r * (1.0 - 1.0 / Logo.slopeLength), crown - r * p.contrast + reach)
-    return arch.without(rect(x - 0.75 * r, -900.0, 1900.0, 1900.0).within(cut))
-}
+    function widthO(self): float { return self.span(2.0, 2.75) }
 
-export function endLeft(p: Pen, x: float, crown: float, r: float, x0: float): Path {
-    return p.endRight(-x, crown, r, -x0).mirror(0.0)
-}
+    function widthH(self): float { return self.span(2.0, 3.0) }
 
-// The same end under a bowl, on its left.
-export function endLow(p: Pen, x: float, low: float, r: float, x0: float): Path {
-    return p.endRight(-x, -low, r, -x0).turn(0.0, 0.0)
-}
+    function widthCapO(self): float { return self.span(2.0, 3.25) }
 
-// Two v point to point: upright ends, the same shoulder, k the steepness of the crossing.
-export function crossing(p: Pen, wide: float, high: float, k: float, r: float): Path {
-    let a = p.halfStem()
-    let y = high / 2.0 - (wide / 2.0 - a) * k
-    return union([
-        p.line([Vertex(a, 0.0), Vertex(a, y, r), Vertex(wide - a, high - y, r), Vertex(wide - a, high)]),
-        p.line([Vertex(wide - a, 0.0), Vertex(wide - a, y, r), Vertex(a, high - y, r), Vertex(a, high)]),
-    ])
-}
+    // The line of the m: a vertex is square, or a true arc when it carries a radius.
+    function line(self, vertices: Array<Vertex>): Path { return Polyline(vertices, closed: false).stroke(self.stem, self.contrast) }
 
-// Upright sides, an arch, then a point on the steep of the logo's cut: a v that is never a u.
-export function pointed(p: Pen, wide: float, high: float, r: float): Path {
-    let a = p.halfStem()
-    let y = (wide / 2.0 - a) / Logo.slope
-    let v = p.line([Vertex(a, high), Vertex(a, y, r), Vertex(wide / 2.0, 0.0), Vertex(wide - a, y, r), Vertex(wide - a, high)])
-    return v.within(rect(-50.0, 0.0, wide + 50.0, high))
-}
+    // The same pen, k times as wide.
+    function thinned(self, k: float): Pen { return Pen(self.stem * k, self.contrast, self.counter) }
 
-// S made of four arcs on a level spine; both ends come back to the edge, stopped by the logo's cut.
-export function ess(p: Pen, wide: float, high: float, spine: float): Path {
-    let a = p.halfStem()
-    let h = p.halfBar()
-    let cx = wide / 2.0
-    let q = p.flush(cx)
-    let body = p.line([
-        Vertex(cx, high - h),
-        Vertex(a, high - h, Arc.largest),
-        Vertex(a, spine, Arc.largest),
-        Vertex(wide - a, spine, Arc.largest),
-        Vertex(wide - a, h, Arc.largest),
-        Vertex(cx, h),
-    ])
-    return union([body, p.endRight(cx + q, high - h, q, cx - 2.0), p.endLow(cx - q, h, q, cx + 2.0)])
-}
+    // The same line closed on itself.
+    function loop(self, vertices: Array<Vertex>): Path { return Polyline(vertices).stroke(self.stem, self.contrast) }
 
-export function zed(p: Pen, wide: float, high: float): Path {
-    let b = 2.0 * p.halfBar()
-    return union([rect(0.0, high - b, wide, high).without(nibLeft(0.0, high - b, high)), rect(0.0, 0.0, wide, b), p.slant(0.0, b, wide, high - b)])
-}
+    // A pen k times as wide, without contrast: arrows, operators and small rounds are of one thickness.
+    function flat(self, k: float): Pen { return Pen(self.stem * k, 1.0, self.counter) }
 
-// Stem, and the right half of an arch over its mirror.
-export function kay(p: Pen, wide: float, high: float, top: float, waist: float): Path {
-    let a = p.halfStem()
-    let r = min(min(wide - 3.0 * a, (high - waist) / p.contrast), min(waist / p.contrast, p.span(0.5, 2.25)))
-    return union([
-        p.upright(0.0, top),
-        p.line([Vertex(a, waist), Vertex(wide - a, waist, r), Vertex(wide - a, high)]),
-        p.line([Vertex(a, waist), Vertex(wide - a, waist, r), Vertex(wide - a, 0.0)]),
-    ])
-}
-
-// The bar that crosses a letter from under its foot to over its top.
-export function slashed(p: Pen, path: Path, high: float, beyond: float): Path {
-    let box = path.bounds()
-    let inset = box.width() * 0.02
-    return union([path, p.thinned(0.72).diagonal(box.x0 + inset, -beyond * high - 10.0, box.x1 - inset, high + beyond * high + 10.0)])
-}
-
-// The side moved h to its left; a curve becomes short cubics that follow the true offset.
-function offset(s: Side, h: float): Contour {
-    if s is Curve {
-        let count = 5
-        let third = 1.0 / count / 3.0
-        let tracer = Tracer(s.offsetAt(0.0, h))
-        for i in 0..<count {
-            let v0 = s.offsetSpeed(1.0 * i / count, h)
-            let v1 = s.offsetSpeed((i + 1.0) / count, h)
-            let end = s.offsetAt((i + 1.0) / count, h)
-            tracer.curveTo(tracer.at + v0 * third, end - v1 * third, end)
-        }
-        return tracer.sides
+    // Half the width, measured level, of a diagonal that goes by (dx, dy).
+    private function halfDiagonal(self, dx: float, dy: float): float {
+        let lean = abs(dy) / Vec2(dx, dy).length()
+        return self.stem * (self.contrast + (1.0 - self.contrast) * lean) / lean / 2.0
     }
-    let v = s.d - s.a
-    let aside = leftOf(v / v.length()) * h
-    return [Line(a: s.a + aside, d: s.d + aside)]
-}
 
-function offsetAt(s: Side, t: float, h: float): Vec2 {
-    let v = s.speed(t)
-    return s.at(t) + leftOf(v / v.length()) * h
-}
-
-function offsetSpeed(s: Side.Curve, t: float, h: float): Vec2 {
-    let v = s.speed(t)
-    let bend = (s.c - s.b * 2.0 + s.a) * (6.0 * (1.0 - t)) + (s.d - s.c * 2.0 + s.b) * (6.0 * t)
-    let size = v.length()
-    return v * (1.0 - h * (v.x * bend.y - v.y * bend.x) / (size * size * size))
-}
-
-// One flank of an open centre line: mitred outside a corner, up to four times its half width, through the centre inside.
-function flank(centre: Contour, h: float): Contour {
-    let tracer = Tracer(centre[0].offsetAt(0.0, h))
-    for i, s in centre.indexed() {
-        let part = s.offset(h)
-        if i > 0 && (part[0].a - tracer.at).length() > 0.000001 {
-            let u = centre[i - 1].speed(1.0)
-            let v = s.speed(0.0)
-            let before = u / u.length()
-            let after = v / v.length()
-            let meet = before.dot(after)
-            if (before.x * after.y - before.y * after.x) * h > 0.0 {
-                tracer.lineTo(s.a)
-            } else if (1.0 + meet) / 2.0 >= 0.0625 {
-                tracer.lineTo(s.a + leftOf(before + after) * h / (1.0 + meet))
-            }
-        }
-        tracer.follow(part)
+    // Diagonal bar with level ends; x0 and x1 are its centres at y0 and y1.
+    function diagonal(self, x0: float, y0: float, x1: float, y1: float): Path {
+        let half = self.halfDiagonal(x1 - x0, y1 - y0)
+        return polygon([Vertex(x0 - half, y0), Vertex(x0 + half, y0), Vertex(x1 + half, y1), Vertex(x1 - half, y1)])
     }
-    return tracer.sides
-}
 
-// Strokes a drawn centre line, for the two signs that are not made of arcs.
-export function spline(p: Pen, centre: Contour): Path {
-    let tall = [centre].scale(1.0, 1.0 / p.contrast)[0]
-    let left = tall.flank(p.stem / 2.0)
-    let outline = Tracer(left[0].a)
-    outline.follow(left)
-    outline.follow(tall.flank(-p.stem / 2.0).flip())
-    outline.lineTo(left[0].a)
-    return [outline.sides].simplified().scale(1.0, p.contrast)
-}
+    // Diagonal whose left edge meets (left, y0) and right edge meets (right, y1), so that it lands on the corners it joins.
+    function slant(self, left: float, y0: float, right: float, y1: float): Path {
+        var half = 0.0
+        for step in 0..<30 { half = self.halfDiagonal(right - half - (left + half), y1 - y0) }
+        return self.diagonal(left + half, y0, right - half, y1)
+    }
 
-// Quarter of an ellipse, leaving upright or level.
-export function quarterUp(tracer: Tracer, b: Vec2) {
-    let a = tracer.at
-    tracer.curveTo(Vec2(a.x, a.y + handle * (b.y - a.y)), Vec2(b.x - handle * (b.x - a.x), b.y), b)
-}
+    // What the logo's cut leaves of a path over its foot, or under its top; the cut ends at (x1, y) when it comes from x0.
+    function cutFoot(self, path: Path, x0: float, x1: float, y: float): Path {
+        return path.without(polygon([Vertex(x0 - 1.0, y - 400.0), Vertex(x1 + 1.0, y - 400.0), Vertex(x1 + 1.0, y + Logo.slope * (x1 - x0 + 1.0)), Vertex(x0 - 1.0, y - Logo.slope)]))
+    }
 
-export function quarterAcross(tracer: Tracer, b: Vec2) {
-    let a = tracer.at
-    tracer.curveTo(Vec2(a.x + handle * (b.x - a.x), a.y), Vec2(b.x, b.y - handle * (b.y - a.y)), b)
+    function cutTop(self, path: Path, x0: float, x1: float, y: float): Path {
+        return path.without(polygon([Vertex(x0 - 1.0, y - Logo.slope * (x1 - x0 + 1.0)), Vertex(x1 + 1.0, y + Logo.slope), Vertex(x1 + 1.0, y + 400.0), Vertex(x0 - 1.0, y + 400.0)]))
+    }
+
+    // Upright whose top is cut like the bar of the i.
+    function upright(self, x: float, top: float): Path {
+        return self.cutTop(rect(x, 0.0, x + self.stem, top + 200.0), x, x + self.stem, top)
+    }
+
+    // What the logo's cut takes off a bar between y0 and y1 that ends at x, on its right or on its left.
+    function nibRight(self, x: float, y0: float, y1: float): Path {
+        let d = Logo.slope * (y1 - y0)
+        return polygon([Vertex(x - d, y0), Vertex(x, y1), Vertex(x + 90.0, y1 + 1.0), Vertex(x + 90.0, y0 - 1.0), Vertex(x - d, y0 - 1.0)])
+    }
+
+    function nibLeft(self, x: float, y0: float, y1: float): Path {
+        let d = Logo.slope * (y1 - y0)
+        return polygon([Vertex(x, y0), Vertex(x + d, y1), Vertex(x + d, y1 + 1.0), Vertex(x - 90.0, y1 + 1.0), Vertex(x - 90.0, y0)])
+    }
+
+    // The logo's detached piece: upright sides, both ends on the slope.
+    function shard(self, w: float, high: float): Path {
+        return polygon([Vertex(0.0, 0.0), Vertex(w, Logo.slope * w), Vertex(w, Logo.slope * w + high), Vertex(0.0, high)])
+    }
+
+    function pieceHeight(self): float { return min(self.stem + 17.0, 146.0) }
+
+    function piece(self): Path { return self.shard(self.stem, self.pieceHeight()) }
+
+    // The gap between a stem and its detached piece.
+    function slit(self): float { return 45.0 + 0.25 * self.stem }
+
+    // Closed round: the arch of the m above, its mirror below, straight sides between.
+    function pill(self, wide: float, y0: float, y1: float): Path {
+        let a = self.halfStem()
+        let h = self.halfBar()
+        let r = wide / 2.0 - a
+        return self.loop([Vertex(a, y0 + h, r), Vertex(wide - a, y0 + h, r), Vertex(wide - a, y1 - h, r), Vertex(a, y1 - h, r)])
+    }
+
+    // Square on its stem, round on the far side: the arch of the m closed on its stem.
+    function bowl(self, wide: float, y0: float, y1: float): Path {
+        let a = self.halfStem()
+        let h = self.halfBar()
+        let r = min(wide / 2.0 - a, (y1 - y0 - 2.0 * h) / 2.0 / self.contrast)
+        return self.loop([Vertex(a, y0 + h), Vertex(wide - a, y0 + h, r), Vertex(wide - a, y1 - h, r), Vertex(a, y1 - h)])
+    }
+
+    // Closed bowl without a straight side, for the small rounds.
+    function ring(self, wide: float, y0: float, y1: float): Path {
+        let h = self.contrast * self.stem
+        return oval(0.0, y0, wide, y1, handle).without(oval(self.stem, y0 + h, wide - self.stem, y1 - h, handle + 0.012))
+    }
+
+    // Opening of a round on its right: two of the logo's cuts, which meet the middle of the stroke at the heights top and low.
+    function mouth(self, wide: float, top: float, low: float): Path {
+        let x = wide - self.halfStem()
+        let n = (top - low) / (2.0 * Logo.slope)
+        return polygon([Vertex(x - n, (top + low) / 2.0), Vertex(x + 400.0, low - Logo.slope * 400.0), Vertex(x + 400.0, top + Logo.slope * 400.0)])
+    }
+
+    // Half-planes under and over the logo's cut through (x, y).
+    function under(self, x: float, y: float): Path {
+        return polygon([Vertex(-900.0, y + Logo.slope * (-900.0 - x)), Vertex(1900.0, y + Logo.slope * (1900.0 - x)), Vertex(1900.0, -3000.0), Vertex(-900.0, -3000.0)])
+    }
+
+    function over(self, x: float, y: float): Path {
+        return polygon([Vertex(-900.0, y + Logo.slope * (-900.0 - x)), Vertex(1900.0, y + Logo.slope * (1900.0 - x)), Vertex(1900.0, 3000.0), Vertex(-900.0, 3000.0)])
+    }
+
+    // Radius of an end whose outer corner stands at the distance d from the centre of its arc.
+    function flush(self, d: float): float { return d * Logo.slopeLength - self.halfStem() }
+
+    // Arch from (x0, crown) to the right, stopped by the logo's cut, square to its stroke.
+    function endRight(self, x: float, crown: float, r: float, x0: float): Path {
+        let arch = self.line([Vertex(x0, crown), Vertex(x, crown, r), Vertex(x, crown - 1.5 * r * self.contrast)])
+        let reach = r * self.contrast * Logo.slope / Logo.slopeLength
+        let cut = self.under(x - r * (1.0 - 1.0 / Logo.slopeLength), crown - r * self.contrast + reach)
+        return arch.without(rect(x - 0.75 * r, -900.0, 1900.0, 1900.0).within(cut))
+    }
+
+    function endLeft(self, x: float, crown: float, r: float, x0: float): Path {
+        return self.endRight(-x, crown, r, -x0).mirror(0.0)
+    }
+
+    // The same end under a bowl, on its left.
+    function endLow(self, x: float, low: float, r: float, x0: float): Path {
+        return self.endRight(-x, -low, r, -x0).turn(0.0, 0.0)
+    }
+
+    // Two v point to point: upright ends, the same shoulder, k the steepness of the crossing.
+    function crossing(self, wide: float, high: float, k: float, r: float): Path {
+        let a = self.halfStem()
+        let y = high / 2.0 - (wide / 2.0 - a) * k
+        return union([
+            self.line([Vertex(a, 0.0), Vertex(a, y, r), Vertex(wide - a, high - y, r), Vertex(wide - a, high)]),
+            self.line([Vertex(wide - a, 0.0), Vertex(wide - a, y, r), Vertex(a, high - y, r), Vertex(a, high)]),
+        ])
+    }
+
+    // Upright sides, an arch, then a point on the steep of the logo's cut: a v that is never a u.
+    function pointed(self, wide: float, high: float, r: float): Path {
+        let a = self.halfStem()
+        let y = (wide / 2.0 - a) / Logo.slope
+        let v = self.line([Vertex(a, high), Vertex(a, y, r), Vertex(wide / 2.0, 0.0), Vertex(wide - a, y, r), Vertex(wide - a, high)])
+        return v.within(rect(-50.0, 0.0, wide + 50.0, high))
+    }
+
+    // S made of four arcs on a level spine; both ends come back to the edge, stopped by the logo's cut.
+    function ess(self, wide: float, high: float, spine: float): Path {
+        let a = self.halfStem()
+        let h = self.halfBar()
+        let cx = wide / 2.0
+        let q = self.flush(cx)
+        let body = self.line([
+            Vertex(cx, high - h),
+            Vertex(a, high - h, Arc.largest),
+            Vertex(a, spine, Arc.largest),
+            Vertex(wide - a, spine, Arc.largest),
+            Vertex(wide - a, h, Arc.largest),
+            Vertex(cx, h),
+        ])
+        return union([body, self.endRight(cx + q, high - h, q, cx - 2.0), self.endLow(cx - q, h, q, cx + 2.0)])
+    }
+
+    function zed(self, wide: float, high: float): Path {
+        let b = 2.0 * self.halfBar()
+        return union([rect(0.0, high - b, wide, high).without(self.nibLeft(0.0, high - b, high)), rect(0.0, 0.0, wide, b), self.slant(0.0, b, wide, high - b)])
+    }
+
+    // Stem, and the right half of an arch over its mirror.
+    function kay(self, wide: float, high: float, top: float, waist: float): Path {
+        let a = self.halfStem()
+        let r = min(min(wide - 3.0 * a, (high - waist) / self.contrast), min(waist / self.contrast, self.span(0.5, 2.25)))
+        return union([
+            self.upright(0.0, top),
+            self.line([Vertex(a, waist), Vertex(wide - a, waist, r), Vertex(wide - a, high)]),
+            self.line([Vertex(a, waist), Vertex(wide - a, waist, r), Vertex(wide - a, 0.0)]),
+        ])
+    }
+
+    // The bar that crosses a letter from under its foot to over its top.
+    function slashed(self, path: Path, high: float, beyond: float): Path {
+        let box = path.bounds()
+        let inset = box.width() * 0.02
+        return union([path, self.thinned(0.72).diagonal(box.x0 + inset, -beyond * high - 10.0, box.x1 - inset, high + beyond * high + 10.0)])
+    }
 }

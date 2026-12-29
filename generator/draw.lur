@@ -1,8 +1,12 @@
 // draw.exe <Weight> [round] [slashed]: prints the signs in the .glyphs format of compare/dump.py.
 import { args, exit } from "std:os"
 import { hex4 } from "./helpers"
-import { drawn } from "./set"
-import { Choice, Sign, Weight, weightNamed } from "./signs"
+import { Vertex } from "./line"
+import { Path } from "./path"
+import { Pen } from "./pen"
+import { Choice, draw } from "./set"
+import { Box } from "./side"
+import { Bearings, Sign, Weight } from "./signs"
 import { lines } from "./text"
 
 function codePoints(chars: string): string {
@@ -12,13 +16,15 @@ function codePoints(chars: string): string {
 }
 
 let options = args()
-let weight = weightNamed(options.get(0) ?? "")
-if weight == nil {
-    print("usage: draw <Light|Regular|Medium|SemiBold|Bold> [round] [slashed]")
-    exit(2)
-} else {
-    for s in weight.drawn(Choice(roundA: options.contains("round"), slashedZero: options.contains("slashed"))) {
-        print("G " .. s.name .. " " .. s.left .. " " .. s.right .. " " .. s.advance .. " " .. codePoints(s.chars))
-        for row in s.path.lines() { print(row) }
-    }
+match Weight.get(options.get(0) ?? "") {
+    nil => {
+        print("usage: draw <Light|Regular|Medium|SemiBold|Bold> [round] [slashed]")
+        exit(2)
+    },
+    weight => { weight.draw(Choice(roundA: options.contains("round"), slashedZero: options.contains("slashed"))) },
+}
+for s in Sign {
+    if !s.isDrawn() { continue }
+    print("G " .. s.name .. " " .. s.left .. " " .. s.right .. " " .. s.advance .. " " .. codePoints(s.chars))
+    for row in s.path.lines() { print(row) }
 }

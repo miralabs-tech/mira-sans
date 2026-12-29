@@ -1,134 +1,65 @@
-// The signs of one weight, in the order of the font.
-import { max } from "std:math"
-import { capitals, foreignCapitals } from "./capitals"
-import { figures } from "./figures"
-import { hex4, roundEven } from "./helpers"
+// Draws the signs of one weight, in the order of the font.
+import { Accents } from "./accents"
+import { Capitals, ForeignCapitals } from "./capitals"
+import { Figures, SlashedFigures } from "./figures"
+import { roundEven } from "./helpers"
+import { Vertex } from "./line"
 import { Level } from "./logo"
-import { foreignLowercase, lowercase } from "./lowercase"
-import { Mark, draw, hangs } from "./marks"
-import { simplified, union, within } from "./ops"
-import { Box, Contour, Path, Side, bounds, centre, move, rect, scale, turn, width } from "./path"
-import { Pen, halfStem } from "./pen"
-import { dotWidth, highQuote } from "./punctuation"
-import { Bearings, Choice, Sign, Signs, Weight, advanceOf, bearings } from "./signs"
-import { symbols } from "./symbols"
+import { ForeignLowercase, Lowercase, RoundLowercase } from "./lowercase"
+import { Extent, Outline, Point } from "./outline"
+import { Path } from "./path"
+import { Pen } from "./pen"
+import { Punctuation } from "./punctuation"
+import { Box } from "./side"
+import { Alphabet, Bearings, Sign, Weight } from "./signs"
+import { Symbols } from "./symbols"
 
-// An accented letter, the letter it is made of, its mark.
-let accents = [
-    "ÀA` ÁA´ ÂAˆ ÃA˜ ÄA¨ ÅA˚ ÇC¸ ÈE` ÉE´ ÊEˆ ËE¨ ÌI` ÍI´ ÎIˆ ÏI¨ ÑN˜ ÒO` ÓO´ ÔOˆ ÕO˜ ÖO¨ ÙU` ÚU´ ÛUˆ",
-    "ÜU¨ ÝY´ àa` áa´ âaˆ ãa˜ äa¨ åa˚ çc¸ èe` ée´ êeˆ ëe¨ ìi` íi´ îiˆ ïi¨ ñn˜ òo` óo´ ôoˆ õo˜ öo¨ ùu`",
-    "úu´ ûuˆ üu¨ ýy´ ÿy¨ ĀA¯ āa¯ ĂA˘ ăa˘ ĄA˛ ąa˛ ĆC´ ćc´ ĈCˆ ĉcˆ ĊC˙ ċc˙ ČCˇ čcˇ ĎDˇ ďdˇ ĒE¯ ēe¯ ĔE˘",
-    "ĕe˘ ĖE˙ ėe˙ ĘE˛ ęe˛ ĚEˇ ěeˇ ĜGˆ ĝgˆ ĞG˘ ğg˘ ĠG˙ ġg˙ ĢG, ģg, ĤHˆ ĥhˆ ĨI˜ ĩi˜ ĪI¯ īi¯ ĬI˘ ĭi˘ ĮI˛",
-    "įi˛ İI˙ ĴJˆ ĵjˆ ĶK, ķk, ĹL´ ĺl´ ĻL, ļl, ĽLˇ ľlˇ ŃN´ ńn´ ŅN, ņn, ŇNˇ ňnˇ ŌO¯ ōo¯ ŎO˘ ŏo˘ ŐO˝ őo˝",
-    "ŔR´ ŕr´ ŖR, ŗr, ŘRˇ řrˇ ŚS´ śs´ ŜSˆ ŝsˆ ŞS¸ şs¸ ŠSˇ šsˇ ŢT¸ ţt¸ ŤTˇ ťtˇ ŨU˜ ũu˜ ŪU¯ ūu¯ ŬU˘ ŭu˘",
-    "ŮU˚ ůu˚ ŰU˝ űu˝ ŲU˛ ųu˛ ŴWˆ ŵwˆ ŶYˆ ŷyˆ ŸY¨ ŹZ´ źz´ ŻZ˙ żz˙ ŽZˇ žzˇ ȘS, șs, ȚT, țt, ỲY` ỳy` ẀW`",
-    "ẁw` ẂW´ ẃw´ ẄW¨ ẅw¨",
-]
+// The shapes a variant of the family chooses.
+export type Choice(roundA: bool, slashedZero: bool)
 
-export function drawn(w: Weight, choice: Choice): Array<Sign> {
-    let p = w.pen
-    let b = w.bearings()
-    let signs = Signs()
-    signs.lowercase(p, b, choice.roundA)
-    signs.capitals(p, b)
-    signs.figures(p, b, choice.slashedZero)
-    signs.foreignLowercase(p, b)
-    signs.foreignCapitals(p, b)
-    signs.symbols(p, b)
-    for accent in accents.join(" ").split(" ") { signs.accent(p, accent.charAt(0), accent.charAt(1), markOf(accent.charAt(2))) }
-    return signs.list
-}
+function blank(name: string, advance: int, chars: string) { new Sign(name, Path(), Outline(), 0.0, 0.0, advance, chars) }
 
-function markOf(char: string): Mark {
-    return match char {
-        "´" => Acute,
-        "`" => Grave,
-        "ˆ" => Circumflex,
-        "ˇ" => Caron,
-        "¨" => Dieresis,
-        "˙" => Dot,
-        "˜" => Tilde,
-        "˚" => Ring,
-        "¯" => Macron,
-        "˘" => Breve,
-        "˝" => Hungarumlaut,
-        "¸" => Cedilla,
-        "," => Comma,
-        _ => Ogonek,
+function spaceOf(b: Bearings): int { return roundEven(0.205 * 1000.0 + 0.35 * b.stem) }
+
+// What every font starts with: the missing sign, a frame, and the space.
+class First(): Pen, Alphabet {
+    function list(self, b: Bearings) {
+        let stem = int(self.stem)
+        let cap = int(Level.cap)
+        let frame = Outline([
+            [Point(540, 0, true), Point(540, cap, true), Point(60, cap, true), Point(60, 0, true)],
+            [Point(540 - stem, stem, true), Point(60 + stem, stem, true), Point(60 + stem, cap - stem, true), Point(540 - stem, cap - stem, true)],
+        ])
+        new Sign(".notdef", Path(), frame, 0.0, 0.0, 600, "")
+        blank("space", spaceOf(b), " \u{A0}")
     }
 }
 
-function accent(signs: Signs, p: Pen, char: string, base: string, mark: Mark) {
-    let bare = signs.get(base == "i" ? "dotlessi" : (base == "j" ? "dotlessj" : base))
-    let letter = mark.hangs() ? signs.get(base) : bare
-    let name = "uni" .. hex4(char.codeAt(0))
-    let advance = advanceOf(bare.path, bare.right)
-    if mark == Caron {
-        // A caron leans on the letters after it in its own way: the sign does not kern like its base.
-        if "dtlL".contains(base) {
-            let more = "dl".contains(base) ? 0.9 * p.dotWidth() : 0.0
-            signs.add(Sign(name, p.besideCaron(letter.path, base), letter.left, 0.55 * letter.right, roundEven(advance + more), char))
-        } else {
-            signs.add(Sign(name, p.marked(letter.path, base, mark), letter.left, letter.right, roundEven(advance), char))
-        }
-        return
-    }
-    signs.add(Sign(name, p.marked(letter.path, base, mark), letter.left, letter.right, roundEven(advance), char, base))
-    if base == "a" {
-        let other = signs.get("a.ss01")
-        signs.add(Sign(name .. ".ss01", p.marked(other.path, base, mark), other.left, other.right, other.advance, "", base))
+class Spaces: Alphabet {
+    function list(self, b: Bearings) {
+        let thin = roundEven(spaceOf(b) * 0.62)
+        blank("thinspace", thin, "\u{2009}")
+        blank("nnbsp", thin, "\u{202F}")
+        blank("figurespace", Sign.get("zero")?.advance ?? 0, "\u{2007}")
     }
 }
 
-// On a tall letter the caron becomes a quote at its side.
-function besideCaron(p: Pen, letter: Path, base: string): Path {
-    let box = letter.bounds()
-    let quote = p.highQuote()
-    let x = match base {
-        "L" => box.x1 - 0.32 * box.width(),
-        "t" => box.x1 - 0.10 * box.width(),
-        "l" => box.x0 + p.stem + 0.26 * p.stem + 14.0,
-        _ => box.x1 + 0.26 * p.stem + 14.0,
-    }
-    let y = base == "t" ? max(24.0, Level.x + 36.0 - quote.bounds().y0) : 24.0
-    return union([letter, quote.move(x - quote.bounds().x0, y)])
-}
-
-function marked(p: Pen, letter: Path, base: string, mark: Mark): Path {
-    let box = letter.bounds()
-    var x = base == "j" ? box.x1 - p.halfStem() : box.centre().x
-    var y = 0.0
-    var drawing = mark.draw(p)
-    if mark == Ogonek {
-        if "aAuUiI".contains(base) {
-            // It grows out of the stem on the right.
-            drawing = drawing.within(rect(-400.0, -400.0, 400.0, 0.0))
-            x = box.x1 - p.halfStem()
-        } else {
-            x = box.x1 - (base == "e" ? 0.42 : 0.30) * box.width()
-        }
-    } else if mark.hangs() {
-        if base == "g" {
-            // The g has no room below: its comma stands on its head.
-            drawing = drawing.turn(0.0, 0.0)
-            drawing = drawing.move(-drawing.bounds().centre().x, 0.0)
-            y = Level.x - 30.0
-        }
-    } else if base == "l" {
-        x = box.x0 + p.halfStem()
-        y = Level.ascender + 46.0
-    } else if base == "h" {
-        y = Level.ascender + 40.0
-    } else if base.toLower() != base {
-        drawing = drawing.scale(1.0, 0.90)
-        y = Level.cap + 52.0
-    } else {
-        y = Level.x + 84.0
-    }
-    let placed = drawing.move(x, y)
-    if mark.hangs() { return union([letter, placed]) }
-    // A mark above stands clear of its letter: both are clean, and so are the two together.
-    let out = placed.simplified()
-    for contour in letter { out.push(contour) }
-    return out
+// The signs of the weight before leave the class.
+export function draw(w: Weight, choice: Choice) {
+    for sign in Sign { sign.remove() }
+    let s = w.pen.stem
+    let c = w.pen.contrast
+    let n = w.pen.counter
+    let alphabets: Array<Alphabet> = [
+        First(stem: s, contrast: c, counter: n),
+        choice.roundA ? RoundLowercase(stem: s, contrast: c, counter: n) : Lowercase(stem: s, contrast: c, counter: n),
+        Capitals(stem: s, contrast: c, counter: n),
+        choice.slashedZero ? SlashedFigures(stem: s, contrast: c, counter: n) : Figures(stem: s, contrast: c, counter: n),
+        ForeignLowercase(stem: s, contrast: c, counter: n),
+        ForeignCapitals(stem: s, contrast: c, counter: n),
+        Symbols(stem: s, contrast: c, counter: n),
+        Accents(stem: s, contrast: c, counter: n),
+        Spaces(),
+    ]
+    for alphabet in alphabets { alphabet.list(w.bearings()) }
 }
