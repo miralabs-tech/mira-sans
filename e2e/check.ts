@@ -103,6 +103,9 @@ const audit = (page: Page) =>
       const label = `${e.tagName}.${e.className} "${(e.textContent ?? "").trim().slice(0, 24)}"`;
       const beyond = Math.round(box.right - document.documentElement.clientWidth);
       if ((beyond > 1 || box.left < -1) && !e.closest(".mark")) found.add(`leaves the screen by ${Math.max(beyond, Math.round(-box.left))} px: ${label}`);
+      const panel = e.matches("a, button, textarea, label:has(input)") && e.closest('.sheet, [data-mira~="arch"]');
+      const past = panel ? Math.round(box.right - panel.getBoundingClientRect().right) : 0;
+      if (past > 1) found.add(`leaves its panel by ${past} px: ${label}`);
       if (e.matches("a, button, input:not(label input), textarea, label:has(input)") && box.height < 43.5) found.add(`target of ${Math.round(box.height)} px: ${label}`);
       if (e.matches("a, button") && e.scrollWidth > e.clientWidth + 1 && style.display !== "inline") found.add(`cut label: ${label}`);
       const speaks = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
