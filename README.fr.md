@@ -35,11 +35,11 @@ Les deux familles ont cinq graisses (Light 300, Regular 400, Medium 500, SemiBol
 
 Elles penchent de 10°. Chaque trait garde son épaisseur et chaque coupe l'angle du logo, ce qu'une simple inclinaison perdrait. Le a est rond, et le f descend sous la ligne. `ss01` n'y change rien : `ss02` rend le a à deux étages.
 
-**Statut : 0.100.** Pas encore de police variable.
+**Statut : [0.200](https://github.com/miralabs-tech/miralabs-font/releases/tag/v0.200).** Le numéro monte à chaque changement de dessin. Pas encore de police variable.
 
 ## Les utiliser
 
-Téléchargez les fichiers des dossiers [`fonts/sans`](./fonts/sans) et [`fonts/mono`](./fonts/mono) : `.woff2` pour le web (environ 24 Ko chacun pour Sans, 18 Ko pour Mono), `.ttf` pour les installer. Le [site](https://miralabs-tech.github.io/miralabs-font/) montre les deux familles et [compose une variante](https://miralabs-tech.github.io/miralabs-font/composer/) de l'une ou de l'autre, avec vos formes et votre nom, dans le navigateur.
+Téléchargez une famille en ZIP depuis les [releases](https://github.com/miralabs-tech/miralabs-font/releases), ou ses fichiers dans les dossiers [`fonts/sans`](./fonts/sans) et [`fonts/mono`](./fonts/mono) : `.woff2` pour le web (environ 24 Ko chacun pour Sans, 18 Ko pour Mono), `.ttf` pour les installer. Le [site](https://miralabs-tech.github.io/miralabs-font/) montre les deux familles et [compose une variante](https://miralabs-tech.github.io/miralabs-font/composer/) de l'une ou de l'autre, avec vos formes et votre nom, dans le navigateur.
 
 ```css
 @font-face {

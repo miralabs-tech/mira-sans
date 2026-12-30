@@ -35,11 +35,11 @@ Both families have five weights (Light 300, Regular 400, Medium 500, SemiBold 60
 
 They lean by 10°. Each stroke keeps its thickness and each cut the angle of the logo, which a plain slant would lose. The a is round, and the f goes under the line. `ss01` changes nothing there: `ss02` brings back the double-storey a.
 
-**Status: 0.100.** No variable font yet.
+**Status: [0.200](https://github.com/miralabs-tech/miralabs-font/releases/tag/v0.200).** The number goes up each time a drawing changes. No variable font yet.
 
 ## Use it
 
-Download the files from [`fonts/sans`](./fonts/sans) and [`fonts/mono`](./fonts/mono): `.woff2` for the web (about 24 kB each for Sans, 18 kB for Mono), `.ttf` to install. The [site](https://miralabs-tech.github.io/miralabs-font/) shows both families and [composes a variant](https://miralabs-tech.github.io/miralabs-font/composer/) of either, with your shapes and your name, in the browser.
+Download a family as a ZIP from the [releases](https://github.com/miralabs-tech/miralabs-font/releases), or its files from [`fonts/sans`](./fonts/sans) and [`fonts/mono`](./fonts/mono): `.woff2` for the web (about 24 kB each for Sans, 18 kB for Mono), `.ttf` to install. The [site](https://miralabs-tech.github.io/miralabs-font/) shows both families and [composes a variant](https://miralabs-tech.github.io/miralabs-font/composer/) of either, with your shapes and your name, in the browser.
 
 ```css
 @font-face {
