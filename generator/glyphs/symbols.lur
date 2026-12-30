@@ -430,7 +430,7 @@ export class Symbols(): Pen, Alphabet {
             bowl,
             rect(x - t, -90.0, x, self.cap()),
             rect(x + white, -90.0, x + white + t, self.cap()),
-            rect(x - 5.0, self.cap() - 2.0 * self.halfBar(), x + white + 4.0, self.cap()),
+            rect(inside, self.cap() - 2.0 * self.halfBar(), x + white + t / 2.0, self.cap()),
         ])
     }
 

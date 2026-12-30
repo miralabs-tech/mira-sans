@@ -4,13 +4,15 @@
 //                              writes there the outlines the site shows on it
 //   check corners              stray corners and overlaps, five weights, accented letters included
 //   check cell                 the fixed-width family: its corners too, and every sign inside its cell
-//   check icons                icons/signs.json, which must be what the font draws now
+//   check icons                icons/signs.json, which must be what the font draws now, and the pieces of
+//                              its signs at every stroke
 //   check chars [chars.txt]    prints or writes every character of the font
 import * as fs from "std:fs"
 import * as os from "std:os"
 import { outOfCell } from "./checks/cell"
 import { strayCorners } from "./checks/corners"
 import { board, offGrid } from "./checks/grid"
+import { brokenSigns } from "./checks/icons"
 import { flatMap } from "./core/list"
 import { Pen } from "./design/pen"
 import { Bearings, Weight } from "./design/weight"
@@ -19,7 +21,7 @@ import { Path } from "./geometry/path"
 import { Box } from "./geometry/side"
 import { Choice, draw, drawMono } from "./glyphs/set"
 import { Sign } from "./glyphs/sign"
-import { signsFile } from "./icons/file"
+import { Strokes, signsFile } from "./icons/file"
 import { characters } from "./truetype/font"
 import { Extent, Outline, Point, outline } from "./truetype/outline"
 
@@ -114,7 +116,10 @@ class IconCheck(): Check {
     function run(self): bool {
         let isFresh = fs.readFile("icons/signs.json") == signsFile()
         print("icons/signs.json " .. (isFresh ? "is" : "is not") .. " what the font draws")
-        return isFresh
+        let broken = brokenSigns()
+        for fault in broken { print(fault) }
+        print(broken.length() .. " breaks in the icon signs, " .. Strokes.tried.length() .. " strokes checked")
+        return isFresh && broken.length() == 0
     }
 }
 

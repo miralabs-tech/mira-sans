@@ -98,6 +98,33 @@ export class Outline(strokes: Array<float> = [], drawings: Array<Path> = []) {
         return out .. "z"
     }
 
+    private function spot(self, contour: int, side: int, t: float, pick: function(Side): Vec2): Vec2 {
+        let x = self.follow(function(p: Path): float { return pick(p.contours[contour][side]).x })
+        let y = self.follow(function(p: Path): float { return pick(p.contours[contour][side]).y })
+        return Vec2(x.a + x.k * t, y.a + y.k * t)
+    }
+
+    // What the written numbers draw at one stroke, which is not always what the pen drew there.
+    function drawn(self, t: float): Path {
+        let out = Path()
+        for c, contour in self.drawings[0].contours.indexed() {
+            let sides: Contour = []
+            for i, side in contour.indexed() {
+                let a = self.spot(c, i, t, function(s: Side): Vec2 { return s.a })
+                let d = self.spot(c, i, t, function(s: Side): Vec2 { return s.d })
+                if side is Curve {
+                    let leaves = self.spot(c, i, t, function(s: Side): Vec2 { return s is Curve ? s.b : s.a })
+                    let arrives = self.spot(c, i, t, function(s: Side): Vec2 { return s is Curve ? s.c : s.d })
+                    sides.push(Curve(leaves, arrives, a: a, d: d))
+                } else {
+                    sides.push(Line(a: a, d: d))
+                }
+            }
+            out.contours.push(sides)
+        }
+        return out
+    }
+
     function path(self): string {
         var out = ""
         for c in 0..<self.drawings[0].contours.length() { out ..= self.contour(c) }

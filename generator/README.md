@@ -31,9 +31,9 @@ A `Pen` is a weight and the constructions every sign shares. An alphabet is a pe
 | `icons/` | the signs of the icons, the numbers that follow the stroke, their paths, the file |
 | `kerning/` | the white between two signs, and the pairs by the numbers of the signs |
 | `truetype/` | TrueType points, the bytes of a table, what every table is, the tables by family (`shapes`, `metrics`, `characters`, `names`, `layout`), the file written |
-| `checks/` | the grid, the corners and the cell, run by hand after a drawing changes |
+| `checks/` | the grid, the corners, the cell and the pieces of the icon signs, run by hand after a drawing changes |
 
-`check` alone runs the four checks. `check grid <board.json>` also writes the outlines the site lays on the logo's grid, `check corners` runs the second check only, `check cell` runs the third one only (the corners of the family for code, and every sign inside its cell), `check icons` runs the fourth one only (`icons/signs.json` is what the font draws now), and `check chars <chars.txt>` writes every character of the font.
+`check` alone runs the four checks. `check grid <board.json>` also writes the outlines the site lays on the logo's grid, `check corners` runs the second check only, `check cell` runs the third one only (the corners of the family for code, and every sign inside its cell), `check icons` runs the fourth one only (`icons/signs.json` is what the font draws now, and no sign of it comes apart at any stroke), and `check chars <chars.txt>` writes every character of the font.
 
 The two other programs, `draw` and `opscheck`, are run by `compare/all.sh` on the branch `vibe-proto`, which holds the font against its Python prototype.
 

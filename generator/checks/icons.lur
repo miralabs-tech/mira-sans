@@ -1,0 +1,49 @@
+// The signs of the icons in one piece at every stroke, as the file draws them: its numbers only come close to
+// the drawings, and parts that barely overlap may come apart.
+import { Logo } from "../design/logo"
+import { Path } from "../geometry/path"
+import { Box, Contour, Side } from "../geometry/side"
+import { IconOutline, Strokes, iconOutlines } from "../icons/file"
+import { Measure } from "../icons/measure"
+import { Outline, Place } from "../icons/outline"
+
+// A dot stands clear of its sign, the rings of the % of its bar.
+function wanted(char: string): int {
+    return match char {
+        "!" | "?" => 2,
+        "%" => 3,
+        _ => 1,
+    }
+}
+
+// Outer contours run clockwise. The written arcs may pass each other by a hair and leave a speck no one sees.
+function isPiece(contour: Contour): bool {
+    var area = 0.0
+    for s in contour { area += (s.a.x * s.d.y - s.a.y * s.d.x) / 2.0 }
+    return area < -0.001 * Logo.unit * Logo.unit
+}
+
+// Counted at the size of the font: in squares, a union would close the very gaps looked for.
+function pieces(p: Path): int {
+    var count = 0
+    for contour in p.scale(Logo.unit, Logo.unit).clean().contours {
+        if isPiece(contour) { count++ }
+    }
+    return count
+}
+
+function isWhole(char: string, count: int): bool {
+    // A thick stroke closes the white between the rings of the % and its bar.
+    return count == wanted(char) || char == "%" && count < wanted(char)
+}
+
+export function brokenSigns(): Array<string> {
+    let out: Array<string> = []
+    for sign in iconOutlines() {
+        for t in Strokes.tried {
+            let count = sign.outline.drawn(t).pieces()
+            if !isWhole(sign.char, count) { out.push(sign.char .. " in " .. count .. " with a stroke of " .. t) }
+        }
+    }
+    return out
+}
