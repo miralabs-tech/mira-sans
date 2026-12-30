@@ -1,6 +1,8 @@
 // The measures of the font and of every sign: head, hhea, hmtx and maxp.
 import * as math from "std:math"
+import { roundEven } from "../core/number"
 import { Pen } from "../design/pen"
+import { Slant } from "../design/slant"
 import { Bearings } from "../design/weight"
 import { Vertex } from "../geometry/line"
 import { Path } from "../geometry/path"
@@ -16,7 +18,7 @@ export class Head(loca: Loca): Table {
 
     function write(self, out: Writer) {
         let box = signsBox()
-        let bold = self.face.isBold() ? 1 : 0
+        let style = (self.face.isBold() ? 1 : 0) | (self.face.isItalic ? 2 : 0)
         let longOffsets = self.loca.isLong() ? 1 : 0
         // Version 0.100, in fractions of 65536.
         out.u32(0x00010000)
@@ -26,7 +28,7 @@ export class Head(loca: Loca): Table {
             .words([3, 1000])
             .u64(self.face.time)
             .u64(self.face.time)
-            .words([box.x0, box.y0, box.x1, box.y1, bold, 3, 2, longOffsets, 0])
+            .words([box.x0, box.y0, box.x1, box.y1, style, 3, 2, longOffsets, 0])
     }
 }
 
@@ -46,9 +48,16 @@ export class Hhea(): Table {
         }
         let box = signsBox()
         out.u32(0x00010000)
-            .words([Vertical.ascender, Vertical.descender, 0, widest, box.x0, right ?? 0, box.x1, 1])
-            .words([0, 0, 0, 0, 0, 0, 0, longMetrics()])
+            .words([Vertical.ascender, Vertical.descender, 0, widest, box.x0, right ?? 0, box.x1])
+            .words(caret(self.face.isItalic))
+            .words([0, 0, 0, 0, 0, longMetrics()])
     }
+}
+
+// The text cursor: how far it goes up, to the right, and where it stands on the line.
+function caret(isItalic: bool): Array<int> {
+    if !isItalic { return [1, 0, 0] }
+    return [1000, roundEven(1000.0 * Slant.run), -roundEven(Slant.run * Slant.still)]
 }
 
 export class Hmtx(): Table {

@@ -1,6 +1,7 @@
-// Builds the family: mirasans [--width fixed] [--name "Mira Sans Web"] [--a round] [--zero slashed]
-//                             [--weights Regular,Bold] [--finish <program>]
+// Builds the family: mirasans [--width fixed] [--style italic] [--name "Mira Sans Web"] [--a round|double]
+//                             [--zero slashed|open] [--weights Regular,Bold] [--finish <program>]
 // `--width fixed` gives the family for code, every sign in a cell of one width, its zero slashed.
+// `--style italic` gives the five italics, which go beside the upright files. Their a is round.
 // Fonts go to fonts/sans/ and fonts/mono/, a variant to variants/<Name>/. The finisher, in C, hints
 // each file and writes its WOFF2.
 import * as fs from "std:fs"
@@ -14,11 +15,13 @@ import { Box } from "./geometry/side"
 import { Choice, draw, drawMono } from "./glyphs/set"
 import { Sign } from "./glyphs/sign"
 import { writeFont } from "./truetype/font"
+import { OtherA } from "./truetype/table"
 
 class Family(
     isFixed: bool = false,
+    isItalic: bool = false,
     name?: string,
-    roundA: bool = false,
+    roundA?: bool,
     slashedZero?: bool,
     weights: Array<string> = [],
     finisher: string = "./finisher/build/finish",
@@ -47,6 +50,7 @@ class Family(
             if value == nil { return Err("a value is missing after " .. given[i]) }
             match given[i] {
                 "--width" if value == "fixed" => { self.isFixed = true },
+                "--style" if value == "italic" => { self.isItalic = true },
                 "--name" => { self.name = value },
                 "--a" if value == "round" || value == "double" => { self.roundA = value == "round" },
                 "--zero" if value == "slashed" || value == "open" => { self.slashedZero = value == "slashed" },
@@ -58,13 +62,19 @@ class Family(
         return self.checked()
     }
 
-    // The zero of the family for code is slashed, unless it is asked open.
+    // The family for code slashes its zero, and an italic rounds its a, unless asked otherwise.
     private function choice(self): Choice {
-        return Choice(self.roundA, self.slashedZero ?? self.isFixed)
+        return Choice(self.roundA ?? self.isItalic, self.slashedZero ?? self.isFixed, self.isItalic)
+    }
+
+    // A page that asks for ss01 wants the round a: an italic, which has it already, gives its other a in ss02.
+    private function otherA(self): OtherA {
+        if !self.choice().roundA { return OtherA("ss01", "Round a") }
+        return OtherA(self.isItalic ? "ss02" : "ss01", "Double-storey a")
     }
 
     private function checked(self): Result<Family, string> {
-        let isVariant = self.choice() != Choice(roundA: false, slashedZero: self.isFixed)
+        let isVariant = self.choice() != Choice(self.isItalic, self.isFixed, self.isItalic)
         if self.name == nil && isVariant {
             return Err("a variant needs a name of its own: --name \"Mira Sans Web\"")
         }
@@ -75,10 +85,9 @@ class Family(
     // Draws a weight, writes it and has it finished; gives the number of signs drawn.
     function build(self, w: Weight): Result<int, string> {
         if self.isFixed { w.drawMono(self.choice()) } else { w.draw(self.choice()) }
-        let file = self.slug() .. "-" .. w.name
+        let file = self.slug() .. "-" .. w.style(self.isItalic).split(" ").join("")
         let raw = "build/" .. file .. ".ttf"
-        let otherA = self.roundA ? "Double-storey a" : "Round a"
-        writeFont(raw, self.title(), w, otherA, self.isFixed)?
+        writeFont(raw, self.title(), w, self.otherA(), self.isFixed, self.isItalic)?
         let finish = run(self.finisher, [raw, self.folder() .. "/" .. file])
         if finish.exitCode() != 0 { return Err("finish: " .. finish.stderr()) }
         return Ok(Sign.where(function(s: Sign): bool { return s.isDrawn() }).length())
@@ -98,7 +107,7 @@ match Family().read(given) {
         fs.mkdir("build")
         for w in family.wanted() {
             match family.build(w) {
-                Ok(count) => print(w.name .. ": " .. count .. " signs"),
+                Ok(count) => print(w.style(family.isItalic) .. ": " .. count .. " signs"),
                 Err(why) => { stop(why, 1) },
             }
         }

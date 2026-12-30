@@ -5,6 +5,12 @@ import { Box } from "../geometry/side"
 import { Pen } from "./pen"
 
 export class Weight(@id name: string, value: int, bearing: float, pen: Pen) {
+    // The name of the style, where "Italic" stands for the italic of the Regular.
+    function style(self, isItalic: bool): string {
+        if !isItalic { return self.name }
+        return self.name == "Regular" ? "Italic" : self.name .. " Italic"
+    }
+
     function bearings(self): Bearings {
         let b = self.bearing
         return Bearings(

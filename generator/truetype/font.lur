@@ -16,7 +16,7 @@ import { Head, Hhea, Hmtx, Maxp } from "./metrics"
 import { Name, Post } from "./names"
 import { Extent, Outline, Point } from "./outline"
 import { Glyf, Loca } from "./shapes"
-import { Face, Kern, Table } from "./table"
+import { Face, Kern, OtherA, Table } from "./table"
 import { Writer } from "./writer"
 
 type Written(name: string, out: Writer)
@@ -37,15 +37,16 @@ export function writeFont(
     file: string,
     family: string,
     w: Weight,
-    otherA: string,
+    otherA: OtherA,
     isFixed: bool,
+    isItalic: bool,
 ): Result<int, string> {
     // Nothing moves in a cell.
-    let pairs = isFixed ? [] : kernPairs(w.bearing)
+    let pairs = isFixed ? [] : kernPairs(w.bearing, isItalic)
     if pairs == nil { return Err("a sign the kerning is measured by is missing") }
     // The font counts its seconds from 1904.
     let now = time.now() / 1000 + 2082844800
-    let face = Face(family, w, otherA, pairs.kerns(), now, isFixed)
+    let face = Face(family, w, otherA, pairs.kerns(), now, isFixed, isItalic)
     return Ok(fs.writeBytes(file, fontFile(face)?))
 }
 

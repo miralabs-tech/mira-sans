@@ -10,16 +10,19 @@ import { Writer } from "./writer"
 // Two glyph numbers brought together by a negative value.
 export type Kern(left: int, right: int, value: int)
 
+// The other a the font offers: the feature that brings it, and its name.
+export type OtherA(tag: string, name: string)
+
 // `kerns` is sorted.
-// `otherA` names the a that ss01 brings.
 // `isFixed` says that every sign is of one width.
 export type Face(
     family: string,
     weight: Weight,
-    otherA: string,
+    otherA: OtherA,
     kerns: Array<Kern>,
     time: int,
     isFixed: bool,
+    isItalic: bool,
 )
 
 // A table of the font. What cannot be written leaves its reason in the `fault` of the writer it is given.

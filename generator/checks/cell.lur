@@ -8,11 +8,11 @@ import { Extent, Outline, Point } from "../truetype/outline"
 // The white the ink leaves at least on each side of its cell.
 let margin = 8.0
 
-// What a sign does that its cell does not allow; nil when it stands well.
-export function outOfCell(sign: Sign): string? {
+// What a sign, whose ink is `path`, does that its cell does not allow; nil when it stands well.
+export function outOfCell(sign: Sign, path: Path): string? {
     if sign.advance != int(Cell.width) { return "advances by " .. sign.advance }
     if !sign.isDrawn() { return nil }
-    let box = sign.path.bounds()
+    let box = path.bounds()
     if box.x0 >= margin && box.x1 <= Cell.width - margin { return nil }
     return "goes from " .. int(box.x0) .. " to " .. int(box.x1)
 }

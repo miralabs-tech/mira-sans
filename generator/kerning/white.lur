@@ -2,6 +2,7 @@
 import * as math from "std:math"
 import { roundEven } from "../core/number"
 import { Level } from "../design/logo"
+import { upright } from "../design/slant"
 import { Path } from "../geometry/path"
 import { Box, Contour, Side, Tracer, at } from "../geometry/side"
 import { Sign } from "../glyphs/sign"
@@ -123,9 +124,11 @@ function inkAt(sides: Contour, y: float): Ink? {
     return ink
 }
 
-function measure(sign: Sign) {
+function measure(sign: Sign, isItalic: bool) {
     let sides: Contour = []
-    for contour in sign.path.contours {
+    // Two leaned signs stand as far from each other as upright.
+    let path = isItalic ? upright(sign.path) : sign.path
+    for contour in path.contours {
         for s in contour.flattened() { sides.push(s) }
     }
     let levels: Array<Ink?> = []
@@ -179,10 +182,10 @@ class Target(bearing: float, most: float, low: float, tall: float) {
 }
 
 // The pairs to bring together or apart; nil when a sign they are measured by is missing.
-export function kernPairs(bearing: float): Array<Pair>? {
+export function kernPairs(bearing: float, isItalic: bool): Array<Pair>? {
     for profile in Profile { profile.remove() }
-    for name in (lowercase .. capitals).split("") { measure(Sign.get(name)?) }
-    for name in punctuation { measure(Sign.get(name)?) }
+    for name in (lowercase .. capitals).split("") { measure(Sign.get(name)?, isItalic) }
+    for name in punctuation { measure(Sign.get(name)?, isItalic) }
 
     // No level counts for more than this.
     let most = 2.0 * bearing * 1.75

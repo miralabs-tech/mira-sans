@@ -7,7 +7,7 @@ import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Sign } from "../glyphs/sign"
 import { Name } from "./names"
-import { Face, Kern, Table } from "./table"
+import { Face, Kern, OtherA, Table } from "./table"
 import { Writer } from "./writer"
 
 // A feature with its one lookup, and the number of its name when it has one.
@@ -126,7 +126,8 @@ export class Gsub(): Layout {
     function kind(self): int { return 1 }
 
     function features(self, out: Writer): Array<Feature> {
-        return [Feature("ss01", singles(".ss01"), Name.firstOwn), Feature("zero", singles(".alt"))]
+        let otherA = Feature(self.face.otherA.tag, singles(".ss01"), Name.firstOwn)
+        return [otherA, Feature("zero", singles(".alt"))]
     }
 }
 

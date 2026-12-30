@@ -167,6 +167,12 @@ export class Pen(stem: float, contrast: float, counter: float, growth?: float) {
         ])
     }
 
+    // A letter whose stem, x from its left, goes on under the line and is cut there like the p.
+    function sunk(self, letter: Path, x: float): Path {
+        let tail = rect(x, Level.descender - 60.0, x + self.stem, Level.x)
+        return self.cutFoot([letter, tail].union(), x, x + self.stem, Level.descender)
+    }
+
     // The logo's detached piece: upright sides, both ends on the slope.
     function shard(self, w: float, high: float): Path {
         return polygon([

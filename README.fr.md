@@ -29,13 +29,17 @@ Les mêmes lettres, chacune dans une case de même largeur. Le m garde ses trois
 - **Des opérateurs sur un seul axe** : `=>`, `->` et `<=` s'alignent, même en petit.
 - **Deux options** : `ss01` pour le a rond, `zero` pour le zéro ouvert.
 
-Les deux familles ont cinq graisses (Light 300, Regular 400, Medium 500, SemiBold 600, Bold 700) et 344 caractères : le français au complet, les accents d'Europe de l'Ouest et du Centre, les monnaies, les flèches, les fractions.
+Les deux familles ont cinq graisses (Light 300, Regular 400, Medium 500, SemiBold 600, Bold 700), chacune avec son italique, et 344 caractères : le français au complet, les accents d'Europe de l'Ouest et du Centre, les monnaies, les flèches, les fractions.
 
-**Statut : 0.100.** Pas encore d'italique ni de police variable.
+## Les italiques
+
+Elles penchent de 10°. Chaque trait garde son épaisseur et chaque coupe l'angle du logo, ce qu'une simple inclinaison perdrait. Le a est rond, et le f descend sous la ligne. `ss01` n'y change rien : `ss02` rend le a à deux étages.
+
+**Statut : 0.100.** Pas encore de police variable.
 
 ## Les utiliser
 
-Téléchargez les fichiers des dossiers [`fonts/sans`](./fonts/sans) et [`fonts/mono`](./fonts/mono) : `.woff2` pour le web (24 Ko chacun pour Sans, 18 Ko pour Mono), `.ttf` pour les installer. Le [site](https://miralabs-tech.github.io/miralabs-font/) montre les deux familles et [compose une variante](https://miralabs-tech.github.io/miralabs-font/composer/) de l'une ou de l'autre, avec vos formes et votre nom, dans le navigateur.
+Téléchargez les fichiers des dossiers [`fonts/sans`](./fonts/sans) et [`fonts/mono`](./fonts/mono) : `.woff2` pour le web (environ 24 Ko chacun pour Sans, 18 Ko pour Mono), `.ttf` pour les installer. Le [site](https://miralabs-tech.github.io/miralabs-font/) montre les deux familles et [compose une variante](https://miralabs-tech.github.io/miralabs-font/composer/) de l'une ou de l'autre, avec vos formes et votre nom, dans le navigateur.
 
 ```css
 @font-face {
@@ -43,6 +47,13 @@ Téléchargez les fichiers des dossiers [`fonts/sans`](./fonts/sans) et [`fonts/
   font-weight: 400;
   font-display: swap;
   src: url("MiraSans-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Mira Sans";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("MiraSans-Italic.woff2") format("woff2");
 }
 @font-face {
   font-family: "Mira Mono";

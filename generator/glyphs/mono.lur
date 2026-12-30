@@ -316,9 +316,12 @@ export class Mono(): Pen, Alphabet {
         return rect(0.0, Level.x - 2.0 * self.halfBar(), self.barred(), Level.x)
     }
 
+    // The middle of the stem of the f and of the t.
+    function stemOfF(self): float { return 0.40 * (self.barred() + 12.0) }
+
     function f(self): Path {
         let wide = self.barred() + 12.0
-        let x = 0.40 * wide
+        let x = self.stemOfF()
         let h = self.halfBar()
         let hook = self.line([
             Vertex(x, 0.0),
@@ -331,7 +334,7 @@ export class Mono(): Pen, Alphabet {
 
     function t(self): Path {
         let wide = self.barred() + 12.0
-        let x = 0.40 * wide
+        let x = self.stemOfF()
         let h = self.halfBar()
         let top = 6.0 * Logo.unit
         let stem = self.line([
@@ -403,4 +406,9 @@ export class Mono(): Pen, Alphabet {
         let bar = self.flat(0.54).diagonal(0.13 * wide, 0.12 * Level.cap, 0.87 * wide, 0.88 * Level.cap)
         return [above, bar, below.move(wide - below.bounds().x1, 0.0)].union()
     }
+}
+
+// The signs of an italic: its f goes under the line.
+export class MonoItalic(): Mono {
+    function f(self): Path { return self.sunk(super.f(), self.stemOfF() - self.halfStem()) }
 }

@@ -1,12 +1,13 @@
 // The names of the font and of its signs: name and post.
 import { Pen } from "../design/pen"
+import { Slant } from "../design/slant"
 import { Bearings, Weight } from "../design/weight"
 import { Vertex } from "../geometry/line"
 import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Sign } from "../glyphs/sign"
 import { macNames } from "./data"
-import { Face, Table, lineWidth } from "./table"
+import { Face, OtherA, Table, lineWidth } from "./table"
 import { Writer } from "./writer"
 
 type Label(id: int, text: string)
@@ -28,7 +29,7 @@ export class Name(): Table {
             records.words([1, 0, 0, label.id, label.text.length(), strings.size()])
             strings.tag(label.text)
         }
-        labels.push(Label(Name.firstOwn, self.face.otherA))
+        labels.push(Label(Name.firstOwn, self.face.otherA.name))
         for label in labels {
             records.words([3, 1, 0x409, label.id, 2 * label.text.length(), strings.size()])
             strings.words(label.text.codes())
@@ -39,22 +40,24 @@ export class Name(): Table {
 
 function labelsOf(face: Face): Array<Label> {
     let family = face.family
-    let style = face.weight.name
+    let weight = face.weight.name
+    let style = face.weight.style(face.isItalic)
     let full = family .. " " .. style
-    // Old programs know four styles in a family: any other is a family of its own.
-    let plain = style == "Regular" || style == "Bold"
+    // Old programs know four styles in a family: any other weight is a family of its own.
+    let isPlain = weight == "Regular" || weight == "Bold"
+    let bare = face.isItalic ? "Italic" : "Regular"
     let copyright = "Copyright 2026 The Miralabs Font Project Authors "
         .. "(https://github.com/miralabs-tech/miralabs-font)"
     let license = "This Font Software is licensed under the SIL Open Font License, Version 1.1. "
         .. "This license is available with a FAQ at: https://openfontlicense.org"
     return [
         Label(0, copyright),
-        Label(1, plain ? family : full),
-        Label(2, plain ? style : "Regular"),
+        Label(1, isPlain ? family : family .. " " .. weight),
+        Label(2, isPlain ? style : bare),
         Label(3, "0.100;" .. full),
         Label(4, full),
         Label(5, "Version 0.100"),
-        Label(6, family.split(" ").join("") .. "-" .. style),
+        Label(6, family.split(" ").join("") .. "-" .. style.split(" ").join("")),
         Label(8, "miralabs-tech"),
         Label(11, "https://www.miralabs.tech"),
         Label(13, license),
@@ -68,8 +71,9 @@ export class Post(): Table {
     function name(self): string { return "post" }
 
     function write(self, out: Writer) {
+        // The angle counts to the left, in fractions of 65536.
         out.u32(0x00020000)
-            .u32(0)
+            .u32(self.face.isItalic ? -int(Slant.degrees * 65536.0) : 0)
             .words([-110, self.face.lineWidth()])
         out.u32(self.face.isFixed ? 1 : 0)
         for i in 0..<4 { out.u32(0) }
