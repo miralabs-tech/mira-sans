@@ -2,7 +2,7 @@
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { FONTS, type LetterA, type Style, WEIGHTS, type Zero } from "../src/font";
+import { fileOf, FONTS, italicOf, type LetterA, type Style, WEIGHTS, type Zero } from "../src/font";
 
 const site = join(import.meta.dir, "..");
 const main = resolve(Bun.argv[2] ?? join(site, "../mira-sans"));
@@ -52,8 +52,10 @@ try {
   const variants = Object.fromEntries(await Promise.all(FONTS.map(async (f) => [f.id, Object.fromEntries(await Promise.all(SHAPES.map((s) => variant(f, s, work))))])));
   const chars = (await Bun.file(join(work, "chars.txt")).text()).replace(/\r?\n$/, "");
   const board = await Bun.file(join(work, "board.json")).json();
-  const released = Object.fromEntries(await Promise.all(FONTS.map(async ({ id, file }) => [id, await sizesIn((style) => join(into, "released", `${file}-${style}`))])));
-  await Bun.write(join(into, "font.json"), JSON.stringify({ chars, released, variants, board }));
+  const sizesOf = async (named: (style: Style) => string) =>
+    Object.fromEntries(await Promise.all(FONTS.map(async ({ id, file }) => [id, await sizesIn((style) => join(into, "released", fileOf(file, named(style))))])));
+  const [released, italics] = await Promise.all([sizesOf((style) => style), sizesOf(italicOf)]);
+  await Bun.write(join(into, "font.json"), JSON.stringify({ chars, released, italics, variants, board }));
   console.log(`${FONTS.length} families, ${SHAPES.length} choices of shapes, ${WEIGHTS.length} weights, ${[...chars].length} characters`);
 } finally {
   await rm(work, { recursive: true, force: true });

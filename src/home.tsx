@@ -11,7 +11,7 @@ import { Board, RULES, type RuleId } from "./board";
 import { absent, codeOf, familiesOf, search } from "./chars";
 import { Code, QUALITIES, type QualityId } from "./code";
 import { Action, Checks, Choices, Icon, Toggle } from "./controls";
-import { font, FONTS, kilobytes, shapes, WEIGHTS } from "./font";
+import { fileOf, font, FONTS, italicOf, kilobytes, shapes, WEIGHTS } from "./font";
 import mark from "./mark.svg" with { type: "text" };
 import { useRows } from "./nav";
 import type { Marque, PageProps } from "./shell";
@@ -282,6 +282,9 @@ const Reading = ({ day }: { readonly day: string }) => (
             Mira Sans reprend ces mesures pour tout l’alphabet. Le n retourné donne le u, le m retourné donne le w. L’accent du é, le point du i et la
             cédille sont taillés dans l’éclat.
           </p>
+          <p>
+            Pour un mot à part, une vraie italique&nbsp;: <em>elle penche de dix degrés, son a est rond, son f descend sous la ligne, et ses coupes gardent l’angle du logo.</em>
+          </p>
           <p className="mira-small">
             Les chiffres ont tous la même largeur : 1&nbsp;204 et 8&nbsp;730 s’alignent dans une colonne. La virgule est le point, plus une corne.
             L’apostrophe est un coin, pour ne pas se confondre avec un accent dans «&nbsp;l’été&nbsp;».
@@ -320,7 +323,7 @@ const Files = ({ day, root }: { readonly day: string; readonly root: string }) =
     <div className="wrap block follow">
       <div className="head">
         <h2 className="mira-title-1">Deux familles, cinq graisses</h2>
-        <p className="mira-lead lead">Le TTF s’installe sur votre ordinateur, le WOFF2 se pose sur un site.</p>
+        <p className="mira-lead lead">Chaque graisse a son italique. Le TTF s’installe sur votre ordinateur, le WOFF2 se pose sur un site.</p>
       </div>
       <table className="files">
         <thead>
@@ -330,10 +333,10 @@ const Files = ({ day, root }: { readonly day: string; readonly root: string }) =
               Pour
             </th>
             <th scope="col" className="num">
-              Poids<span className="opt"> en WOFF2</span>
+              Droite
             </th>
             <th scope="col" className="num">
-              Fichiers
+              Italique
             </th>
           </tr>
         </thead>
@@ -350,20 +353,22 @@ const Files = ({ day, root }: { readonly day: string; readonly root: string }) =
                   {style}
                 </th>
                 <td className="opt">{uses[style]}</td>
-                <td className="num">{kilobytes(font.released[id][style].woff2)}</td>
-                <td className="num">
-                  {(["ttf", "woff2"] as const).map((ext) => (
-                    <a
-                      key={ext}
-                      data-part="link:root"
-                      href={`${root}fonts/${file}-${style}.${ext}`}
-                      download
-                      aria-label={`Télécharger ${name} ${style} en ${ext.toUpperCase()}`}
-                    >
-                      {ext.toUpperCase()}
-                    </a>
-                  ))}
-                </td>
+                {([[style, font.released], [italicOf(style), font.italics]] as const).map(([full, sizes]) => (
+                  <td key={full} className="num">
+                    {(["ttf", "woff2"] as const).map((ext) => (
+                      <a
+                        key={ext}
+                        data-part="link:root"
+                        href={`${root}fonts/${fileOf(file, full)}.${ext}`}
+                        download
+                        aria-label={`Télécharger ${name} ${full} en ${ext.toUpperCase()}`}
+                      >
+                        {ext.toUpperCase()}
+                      </a>
+                    ))}
+                    <span className="size">{kilobytes(sizes[id][style].woff2)}</span>
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
