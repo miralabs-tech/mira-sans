@@ -42,14 +42,14 @@ export class Lowercase(): Pen, Alphabet {
     }
 
     // The middle of a bar that lies on the x height.
-    private function shoulder(self): float { return Level.x - self.halfBar() }
+    private function shoulder(self): float { return self.xHeight() - self.halfBar() }
 
     function a(self): Path {
         let wide = self.span(2.0, 2.25)
         let a = self.halfStem()
         let h = self.halfBar()
         let crown = self.shoulder()
-        let y = 2.75 * Logo.unit - h
+        let y = self.edge(2.75) - h
         let q = self.flush(wide / 2.0)
         let stem = self.line([
             Vertex(wide / 2.0, crown),
@@ -63,7 +63,7 @@ export class Lowercase(): Pen, Alphabet {
             Vertex(a, h, Arc.largest),
             Vertex(wide - a, h),
         ])
-        return [stem, head, loop].union()
+        return self.joined([stem, head, loop])
     }
 
     function roundBowl(self): Path { return self.bowl(self.widthN(), 0.0, Level.x).mirror(self.widthN()) }

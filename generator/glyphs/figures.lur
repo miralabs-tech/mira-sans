@@ -1,6 +1,6 @@
 // The figures, all of one width.
 import { roundEven } from "../core/number"
-import { Level, Logo } from "../design/logo"
+import { Logo } from "../design/logo"
 import { Pen } from "../design/pen"
 import { Bearings } from "../design/weight"
 import { Arc, Vertex, polygon, rect } from "../geometry/line"
@@ -30,42 +30,42 @@ export class Figures(): Pen, Alphabet {
         let x = self.halfStem()
         let wide = self.widthN()
         let half = 0.78 * self.halfBar()
-        let left = 0.5 * Level.cap + Logo.slope * (x - wide / 2.0)
-        let right = 0.5 * Level.cap + Logo.slope * (wide - x - wide / 2.0)
+        let left = 0.5 * self.cap() + Logo.slope * (x - wide / 2.0)
+        let right = 0.5 * self.cap() + Logo.slope * (wide - x - wide / 2.0)
         let slash = polygon([
             Vertex(x, left - half),
             Vertex(wide - x, right - half),
             Vertex(wide - x, right + half),
             Vertex(x, left + half),
         ])
-        return [self.pill(wide, 0.0, Level.cap), slash].union()
+        return [self.pill(wide, 0.0, self.cap()), slash].union()
     }
 
-    function zero(self): Path { return self.pill(self.widthN(), 0.0, Level.cap) }
+    function zero(self): Path { return self.pill(self.widthN(), 0.0, self.cap()) }
 
     // The stem is cut like the bar of the i; the flag runs on the same cut.
     function one(self): Path {
         let x = 1.25 * self.square()
         let bar = 2.0 * self.halfBar()
-        let low = Level.cap - Logo.slope * (x + self.stem)
-        let high = Level.cap - Logo.slope * (x + self.stem - (x + 1.0))
+        let low = self.cap() - Logo.slope * (x + self.stem)
+        let high = self.cap() - Logo.slope * (x + self.stem - (x + 1.0))
         let flag = polygon([
             Vertex(0.0, low - bar),
             Vertex(x + 1.0, high - bar),
             Vertex(x + 1.0, high),
             Vertex(0.0, low),
         ])
-        return [self.upright(x, Level.cap), flag].union()
+        return self.joined([self.upright(x, self.cap()), flag])
     }
 
     function two(self): Path {
         let wide = self.widthN()
         let a = self.halfStem()
         let bar = 2.0 * self.halfBar()
-        let crown = Level.cap - self.halfBar()
+        let crown = self.cap() - self.halfBar()
         let cx = wide / 2.0
         let x = wide - a
-        let y = 3.75 * Logo.unit
+        let y = self.axis(3.75)
         let rise = y - bar
         // The diagonal lands on the corner of the bar: how far its centre stands from it.
         var foot = self.stem
@@ -80,17 +80,17 @@ export class Figures(): Pen, Alphabet {
             Vertex(x, y, 0.55 * (x - cx)),
             Vertex(foot - run, bar - rise),
         ])
-        return [
-            neck.within(rect(-50.0, bar, wide + 50.0, Level.cap + 50.0)),
+        return self.joined([
+            neck.within(rect(-50.0, bar, wide + 50.0, self.cap() + 50.0)),
             self.endLeft(cx - r, crown, r, cx + 2.0),
             rect(0.0, 0.0, wide, bar),
-        ].union()
+        ])
     }
 
     function three(self): Path {
         let wide = self.widthN()
         let h = self.halfBar()
-        let crown = Level.cap - h
+        let crown = self.cap() - h
         let cx = wide / 2.0
         let right = wide - self.halfStem()
         let upper = self.span(1.5, 2.25)
@@ -99,30 +99,30 @@ export class Figures(): Pen, Alphabet {
         let top = self.line([
             Vertex(cx - 1.0, crown),
             Vertex(upper, crown, Arc.largest),
-            Vertex(upper, Level.waist, Arc.largest),
-            Vertex(waist, Level.waist),
+            Vertex(upper, self.waist(), Arc.largest),
+            Vertex(waist, self.waist()),
         ])
         let bottom = self.line([
-            Vertex(waist, Level.waist),
-            Vertex(right, Level.waist, Arc.largest),
+            Vertex(waist, self.waist()),
+            Vertex(right, self.waist(), Arc.largest),
             Vertex(right, h, Arc.largest),
             Vertex(cx - 1.0, h),
         ])
         let head = self.endLeft(cx - q, crown, q, cx + 2.0)
         let tail = self.endLow(cx - q, h, q, cx + 2.0)
-        return [top, bottom, head, tail].union()
+        return self.joined([top, bottom, head, tail])
     }
 
     function four(self): Path {
-        let x = self.span(1.0, 2.0)
+        let x = self.span(2.0, 2.0) - self.stem
         let y = 1.25 * Logo.unit
         let bar = 2.0 * self.halfBar()
         let body = [
-            rect(x, 0.0, x + self.stem, Level.cap),
+            rect(x, 0.0, x + self.stem, self.cap()),
             rect(0.0, y, self.span(2.0, 2.75), y + bar),
-            self.slant(0.0, y + bar, x + self.stem, Level.cap),
+            self.slant(0.0, y + bar, x + self.stem, self.cap()),
         ].union()
-        return self.cutTop(body, 0.0, x + self.stem, Level.cap)
+        return self.cutTop(body, 0.0, x + self.stem, self.cap())
     }
 
     function five(self): Path {
@@ -131,25 +131,25 @@ export class Figures(): Pen, Alphabet {
         let cx = self.widthN() / 2.0
         let right = self.widthN() - a
         let top = self.span(2.0, 2.25)
-        let y = 4.0 * Logo.unit - h
+        let y = self.edge(4.0) - h
         let q = self.flush(cx)
-        let flag = rect(0.0, Level.cap - 2.0 * h, top, Level.cap)
-            .without(self.nibRight(top, Level.cap - 2.0 * h, Level.cap))
+        let flag = rect(0.0, self.cap() - 2.0 * h, top, self.cap())
+            .without(self.nibRight(top, self.cap() - 2.0 * h, self.cap()))
         let body = self.line([
-            Vertex(a, Level.cap),
+            Vertex(a, self.cap()),
             Vertex(a, y),
             Vertex(right, y, Arc.largest),
             Vertex(right, h, Arc.largest),
             Vertex(cx - 1.0, h),
         ])
-        return [flag, body, self.endLow(cx - q, h, q, cx + 2.0)].union()
+        return self.joined([flag, body, self.endLow(cx - q, h, q, cx + 2.0)])
     }
 
     function six(self): Path {
         let a = self.halfStem()
         let cx = self.widthN() / 2.0
-        let crown = Level.cap - self.halfBar()
-        let top = 4.0 * Logo.unit
+        let crown = self.cap() - self.halfBar()
+        let top = self.edge(4.0)
         let q = self.flush(cx)
         return [
             self.line([
@@ -164,19 +164,19 @@ export class Figures(): Pen, Alphabet {
 
     function seven(self): Path {
         let wide = self.span(2.0, 2.25)
-        let y = Level.cap - 2.0 * self.halfBar()
-        let bar = rect(0.0, y, wide, Level.cap).without(self.nibLeft(0.0, y, Level.cap))
+        let y = self.cap() - 2.0 * self.halfBar()
+        let bar = rect(0.0, y, wide, self.cap()).without(self.nibLeft(0.0, y, self.cap()))
         return [bar, self.slant(0.75 * self.square(), 0.0, wide, y)].union()
     }
 
     function eight(self): Path {
         let h = self.halfBar()
-        let upper = self.pill(self.span(2.0, 2.25), Level.waist - h, Level.cap)
+        let upper = self.pill(self.span(2.0, 2.25), self.waist() - h, self.cap())
             .move(0.125 * self.square(), 0.0)
-        return [upper, self.pill(self.widthN(), 0.0, Level.waist + h)].union()
+        return [upper, self.pill(self.widthN(), 0.0, self.waist() + h)].union()
     }
 
-    function nine(self): Path { return self.six().turn(self.widthN(), Level.cap) }
+    function nine(self): Path { return self.six().turn(self.widthN(), self.cap()) }
 }
 
 // A variant of the family whose zero is slashed: the two forms change places.

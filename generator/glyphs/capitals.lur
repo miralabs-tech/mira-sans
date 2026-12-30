@@ -1,6 +1,6 @@
 // The capital letters.
 import * as math from "std:math"
-import { Level, Logo } from "../design/logo"
+import { Logo } from "../design/logo"
 import { Pen } from "../design/pen"
 import { Bearings } from "../design/weight"
 import { Vertex, polygon, rect } from "../geometry/line"
@@ -18,7 +18,7 @@ export class Capitals(): Pen, Alphabet {
         self.f().letter("F", b.capStem, b.slant)
         self.g().letter("G", b.capRound, b.stem * 0.92)
         self.h().letter("H", b.capStem, b.capStem)
-        self.upright(0.0, Level.cap).letter("I", b.capStem, b.capStem)
+        self.upright(0.0, self.cap()).letter("I", b.capStem, b.capStem)
         self.j().letter("J", b.open, b.capStem)
         self.k().letter("K", b.capStem, b.stem * 0.90)
         self.l().letter("L", b.capStem, b.slant)
@@ -39,9 +39,9 @@ export class Capitals(): Pen, Alphabet {
     }
 
     // The middle of a bar that hangs from the cap height.
-    function crown(self): float { return Level.cap - self.halfBar() }
+    function crown(self): float { return self.cap() - self.halfBar() }
 
-    private function full(self): Path { return rect(0.0, 0.0, self.stem, Level.cap) }
+    private function full(self): Path { return rect(0.0, 0.0, self.stem, self.cap()) }
 
     // The inner bar of the E and the F, cut like the logo, around the height y.
     private function tongue(self, y: float): Path {
@@ -53,56 +53,56 @@ export class Capitals(): Pen, Alphabet {
     function a(self): Path {
         let wide = self.widthH()
         let a = self.halfStem()
-        let y = 2.0 * Logo.unit
-        return [self.n(), rect(a, y - self.halfBar(), wide - a, y + self.halfBar())].union()
+        let y = self.axis(2.0)
+        return self.joined([self.n(), rect(a, y - self.halfBar(), wide - a, y + self.halfBar())])
     }
 
     function b(self): Path {
-        return [
-            self.bowl(self.span(2.0, 2.5), Level.waist - self.halfBar(), Level.cap),
-            self.bowl(self.span(2.0, 2.75), 0.0, Level.waist + self.halfBar()),
-        ].union()
+        return self.joined([
+            self.bowl(self.span(2.0, 2.5), self.waist() - self.halfBar(), self.cap()),
+            self.bowl(self.span(2.0, 2.75), 0.0, self.waist() + self.halfBar()),
+        ])
     }
 
     function c(self): Path {
-        let mouth = self.mouth(self.widthH(), 4.5 * Logo.unit, 2.0 * Logo.unit)
-        return self.pill(self.widthH(), 0.0, Level.cap).without(mouth)
+        let mouth = self.mouth(self.widthH(), self.axis(4.5), self.axis(2.0))
+        return self.pill(self.widthH(), 0.0, self.cap()).without(mouth)
     }
 
-    function d(self): Path { return self.bowl(self.widthH(), 0.0, Level.cap) }
+    function d(self): Path { return self.bowl(self.widthH(), 0.0, self.cap()) }
 
     function e(self): Path {
         let wide = self.span(1.0, 3.0)
         let bar = 2.0 * self.halfBar()
-        return [
+        return self.joined([
             self.full(),
             rect(0.0, 0.0, wide, bar),
-            rect(0.0, Level.cap - bar, wide, Level.cap),
-            self.tongue(Level.waist),
-        ].union()
+            rect(0.0, self.cap() - bar, wide, self.cap()),
+            self.tongue(self.waist()),
+        ])
     }
 
     function f(self): Path {
-        let top = rect(0.0, Level.cap - 2.0 * self.halfBar(), self.span(1.0, 3.0), Level.cap)
-        return [self.full(), top, self.tongue(3.0 * Logo.unit)].union()
+        let top = rect(0.0, self.cap() - 2.0 * self.halfBar(), self.span(1.0, 3.0), self.cap())
+        return [self.full(), top, self.tongue(self.axis(3.0))].union()
     }
 
     function g(self): Path {
         let wide = self.widthCapO()
         let right = wide - self.halfStem()
-        let y = 3.25 * Logo.unit
-        let gap = rect(wide * 0.5, y, wide + 300.0, Level.cap).within(self.under(right, 4.5 * Logo.unit))
-        let round = self.pill(wide, 0.0, Level.cap).without(gap)
+        let y = self.edge(3.25)
+        let gap = rect(wide * 0.5, y, wide + 300.0, self.cap()).within(self.under(right, self.axis(4.5)))
+        let round = self.pill(wide, 0.0, self.cap()).without(gap)
         let spur = rect(self.span(1.0, 1.75), y - 2.0 * self.halfBar(), right, y)
-        return [round, spur].union()
+        return self.joined([round, spur])
     }
 
     function h(self): Path {
         let wide = self.widthH()
         return [
-            self.upright(0.0, Level.cap),
-            rect(wide - self.stem, 0.0, wide, Level.cap),
-            rect(self.halfStem(), Level.waist - self.halfBar(), wide, Level.waist + self.halfBar()),
+            self.upright(0.0, self.cap()),
+            rect(wide - self.stem, 0.0, wide, self.cap()),
+            rect(self.halfStem(), self.waist() - self.halfBar(), wide, self.waist() + self.halfBar()),
         ].union()
     }
 
@@ -112,18 +112,18 @@ export class Capitals(): Pen, Alphabet {
         let h = self.halfBar()
         let q = self.flush(wide / 2.0)
         let hook = self.line([
-            Vertex(wide - a, Level.cap),
+            Vertex(wide - a, self.cap()),
             Vertex(wide - a, h, wide / 2.0 - a),
             Vertex(wide / 2.0 - 2.0, h),
         ])
         return [hook, self.endLow(wide / 2.0 - q, h, q, wide / 2.0 + 2.0)].union()
     }
 
-    function k(self): Path { return self.kay(self.span(2.0, 2.75), Level.cap, Level.cap, Level.waist) }
+    function k(self): Path { return self.kay(self.span(2.0, 2.75), self.cap(), self.cap(), self.waist()) }
 
     function l(self): Path {
         let foot = rect(0.0, 0.0, self.span(1.0, 2.75), 2.0 * self.halfBar())
-        return [self.upright(0.0, Level.cap), foot].union()
+        return self.joined([self.upright(0.0, self.cap()), foot])
     }
 
     function m(self): Path {
@@ -157,10 +157,10 @@ export class Capitals(): Pen, Alphabet {
         ])
     }
 
-    function o(self): Path { return self.pill(self.widthCapO(), 0.0, Level.cap) }
+    function o(self): Path { return self.pill(self.widthCapO(), 0.0, self.cap()) }
 
     function p(self): Path {
-        let bowl = self.bowl(self.span(2.0, 2.75), 3.0 * Logo.unit - self.halfBar(), Level.cap)
+        let bowl = self.bowl(self.span(2.0, 2.75), self.axis(3.0) - self.halfBar(), self.cap())
         return [self.full(), bowl].union()
     }
 
@@ -169,7 +169,7 @@ export class Capitals(): Pen, Alphabet {
         let x = self.span(1.0, 1.75)
         let rise = Logo.slope * self.stem
         let low = -1.25 * Logo.unit
-        let top = 2.25 * Logo.unit - rise
+        let top = self.edge(2.25) - rise
         let shard = polygon([
             Vertex(x, low),
             Vertex(x + self.stem, low + rise),
@@ -183,49 +183,49 @@ export class Capitals(): Pen, Alphabet {
     function r(self): Path {
         let wide = self.span(2.0, 2.75)
         let a = self.halfStem()
-        let y = 3.0 * Logo.unit
+        let y = self.axis(3.0)
         let turn = math.min(self.span(0.5, 1.75), y / self.contrast)
         let leg = self.line([
             Vertex(a, y),
             Vertex(wide - a, y, turn),
             Vertex(wide - a, 0.0),
         ])
-        return [self.full(), self.bowl(wide, y - self.halfBar(), Level.cap), leg].union()
+        return self.joined([self.full(), self.bowl(wide, y - self.halfBar(), self.cap()), leg])
     }
 
-    function s(self): Path { return self.ess(self.span(2.0, 2.5), Level.cap, Level.waist) }
+    function s(self): Path { return self.ess(self.span(2.0, 2.5), self.cap(), self.waist()) }
 
     function t(self): Path {
         let wide = self.span(1.0, 4.0)
         let a = self.halfStem()
-        let y = Level.cap - 2.0 * self.halfBar()
-        let top = rect(0.0, y, wide, Level.cap).without(self.nibLeft(0.0, y, Level.cap))
-        return [top, rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, Level.cap)].union()
+        let y = self.cap() - 2.0 * self.halfBar()
+        let top = rect(0.0, y, wide, self.cap()).without(self.nibLeft(0.0, y, self.cap()))
+        return self.joined([top, rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, self.cap())])
     }
 
-    function u(self): Path { return self.n().turn(self.widthH(), Level.cap) }
+    function u(self): Path { return self.n().turn(self.widthH(), self.cap()) }
 
-    function v(self): Path { return self.pointed(self.widthH(), Level.cap, 360.0) }
+    function v(self): Path { return self.pointed(self.widthH(), self.cap(), 360.0) }
 
-    function w(self): Path { return self.m().turn(3.0 * self.stem + 2.0 * self.counter, Level.cap) }
+    function w(self): Path { return self.m().turn(3.0 * self.stem + 2.0 * self.counter, self.cap()) }
 
-    function x(self): Path { return self.crossing(self.widthH(), Level.cap, 1.25, 330.0) }
+    function x(self): Path { return self.crossing(self.widthH(), self.cap(), 1.25, 330.0) }
 
     function y(self): Path {
         let wide = self.widthH()
         let a = self.halfStem()
         let y = 2.5 * Logo.unit + self.halfBar()
-        let r = math.min(wide / 2.0 - a, (Level.cap - y) / self.contrast)
+        let r = math.min(wide / 2.0 - a, (self.cap() - y) / self.contrast)
         let fork = self.line([
-            Vertex(a, Level.cap),
+            Vertex(a, self.cap()),
             Vertex(a, y, r),
             Vertex(wide - a, y, r),
-            Vertex(wide - a, Level.cap),
+            Vertex(wide - a, self.cap()),
         ])
-        return [fork, rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, y)].union()
+        return self.joined([fork, rect(wide / 2.0 - a, 0.0, wide / 2.0 + a, y)])
     }
 
-    function z(self): Path { return self.zed(self.span(2.0, 2.5), Level.cap) }
+    function z(self): Path { return self.zed(self.span(2.0, 2.5), self.cap()) }
 }
 
 // The capitals other alphabets add: some are a letter of this one with a bar.
@@ -240,16 +240,16 @@ export class ForeignCapitals(): Capitals {
         self.l().put("Lslash", "Ł", b.slant, b.slant)
     }
 
-    function o(self): Path { return self.slashed(super.o(), Level.cap, 0.03) }
+    function o(self): Path { return self.slashed(super.o(), self.cap(), 0.03) }
 
     function d(self): Path {
-        let low = Level.waist - self.halfBar()
-        let bar = rect(0.0, low, self.span(1.0, 1.75), Level.waist + self.halfBar())
+        let low = self.waist() - self.halfBar()
+        let bar = rect(0.0, low, self.span(1.0, 1.75), self.waist() + self.halfBar())
         return [super.d().move(0.5 * self.square(), 0.0), bar].union()
     }
 
     function l(self): Path {
-        let y = 0.33 * Level.cap
+        let y = 0.33 * self.cap()
         let x = self.stem + 210.0
         let end = y + Logo.slope * x
         let bar = 1.8 * self.halfBar()
@@ -265,7 +265,7 @@ export class ForeignCapitals(): Capitals {
     function ae(self): Path {
         let wide = self.span(1.0, 3.0)
         let a = self.halfStem()
-        let y = 2.0 * Logo.unit
+        let y = self.axis(2.0)
         let arch = self.line([
             Vertex(a, 0.0),
             Vertex(a, self.crown(), wide / 2.0),
@@ -280,7 +280,7 @@ export class ForeignCapitals(): Capitals {
     }
 
     function thorn(self): Path {
-        let bowl = self.bowl(self.span(2.0, 2.75), 1.25 * Logo.unit, 5.25 * Logo.unit)
-        return [self.upright(0.0, Level.cap), bowl].union()
+        let bowl = self.bowl(self.span(2.0, 2.75), 1.25 * Logo.unit, self.edge(5.25))
+        return [self.upright(0.0, self.cap()), bowl].union()
     }
 }

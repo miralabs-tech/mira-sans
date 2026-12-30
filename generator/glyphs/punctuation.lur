@@ -97,8 +97,13 @@ export class Punctuation(): Pen {
 
     function exclamation(self): Path {
         let foot = self.dotFoot() + self.pieceHeight() + self.slit()
-        let bar = self.cutFoot(rect(0.0, -200.0, self.stem, Level.cap), 0.0, self.stem, foot)
-        return [self.piece().move(0.0, self.dotFoot()), bar].union()
+        let bar = self.cutFoot(rect(0.0, -200.0, self.stem, self.cap()), 0.0, self.stem, foot)
+        return self.joined([self.piece().move(0.0, self.dotFoot()), bar])
+    }
+
+    // The middle of the bar that ends the hook of the ?, over the cut of its stem.
+    function hookFoot(self, foot: float): float {
+        return math.max(3.0 * Logo.unit, foot + Logo.slope * self.stem + self.halfBar() + 26.0)
     }
 
     function question(self): Path {
@@ -107,9 +112,9 @@ export class Punctuation(): Pen {
         let h = self.halfBar()
         let cx = wide / 2.0
         let r = cx - a
-        let crown = Level.cap - h
+        let crown = self.cap() - h
         let foot = self.dotFoot() + self.pieceHeight() + self.slit()
-        let y = math.max(3.0 * Logo.unit, foot + Logo.slope * self.stem + h + 26.0)
+        let y = self.hookFoot(foot)
         let q = self.flush(cx)
         let hook = self.line([
             Vertex(cx, crown),
@@ -118,11 +123,11 @@ export class Punctuation(): Pen {
             Vertex(cx, y),
             Vertex(cx, -200.0),
         ])
-        return [
+        return self.joined([
             self.cutFoot(hook, cx - a, cx + a, foot),
             self.endLeft(cx - q, crown, q, cx + 2.0),
             self.piece().move(cx - a, self.dotFoot()),
-        ].union()
+        ])
     }
 
     // Between the upright tick and the acute: the left flank of the one, the slanted top of the other, and a
@@ -184,4 +189,12 @@ export class Punctuation(): Pen {
     function guillemets(self): Path {
         return [self.guillemet(), self.guillemet().move(0.165 * 720.0 + self.stem, 0.0)].union()
     }
+}
+
+// The font holds back the dot of its Bold. Alone in an icon, it follows the stroke.
+export class IconPunctuation(): Punctuation {
+    function pieceHeight(self): float { return self.stem + 17.0 }
+
+    // The hook makes room for its stem and the dot, which grow under it.
+    function hookFoot(self, foot: float): float { return self.axis(3.0) + self.grown() }
 }
