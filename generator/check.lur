@@ -76,8 +76,8 @@ class CornerCheck(isItalic: bool = false): Check {
     // The ink of a sign, an italic one put upright again.
     function ink(self, sign: Sign): Path { return self.isItalic ? upright(sign.path) : sign.path }
 
-    // The slant shortens a side a little, and leaves a slight corner where a turn has no room for it.
-    function limits(self): Limits { return self.isItalic ? Limits(nub: 13.0, kink: 4.0) : Limits() }
+    // The slant shortens a side a little, and leaves out the speck that hides a slight corner of the Bold r.
+    function limits(self): Limits { return self.isItalic ? Limits(nub: 13.0, kink: 2.7) : Limits() }
 
     function run(self): bool {
         for faults in Faults { faults.remove() }
