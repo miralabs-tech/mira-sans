@@ -59,6 +59,7 @@ code { font-family: "Mira Mono", monospace; }
 ## Comment elles sont faites
 
 - [`generator/`](./generator), en **LurLang**, compilé à l'avance : dessine chaque signe, réunit et découpe les formes, règle les espaces et le crénage, et écrit le fichier TrueType.
+- [`icons/signs.json`](./icons/signs.json), écrit par le générateur : les lettres et les signes que [miralabs-icones](https://github.com/miralabs-tech/miralabs-icones) reprend de la police, pour n'importe quelle épaisseur de trait.
 - [`finisher/`](./finisher), en **C23** : règle la netteté de chaque fichier avec ttfautohint, remet les opérateurs sur leur axe et écrit le WOFF2.
 
 [Le banc](./generator/BENCH.md) (en anglais) compare ce générateur au premier, un prototype en Python : ce qui est mieux à l'écran, ce qui est seulement plus rapide, ce qui est pareil.

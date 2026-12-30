@@ -1,9 +1,10 @@
 // Checks the drawings:
-//   check                      the grid, the corners and the cell; exit 1 when one finds something
+//   check                      the grid, the corners, the cell and the icons; exit 1 when one finds something
 //   check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file,
 //                              writes there the outlines the site shows on it
 //   check corners              stray corners and overlaps, five weights, accented letters included
 //   check cell                 the fixed-width family: its corners too, and every sign inside its cell
+//   check icons                icons/signs.json, which must be what the font draws now
 //   check chars [chars.txt]    prints or writes every character of the font
 import * as fs from "std:fs"
 import * as os from "std:os"
@@ -18,6 +19,7 @@ import { Path } from "./geometry/path"
 import { Box } from "./geometry/side"
 import { Choice, draw, drawMono } from "./glyphs/set"
 import { Sign } from "./glyphs/sign"
+import { signsFile } from "./icons/file"
 import { characters } from "./truetype/font"
 import { Extent, Outline, Point, outline } from "./truetype/outline"
 
@@ -108,6 +110,14 @@ class CellCheck(): CornerCheck {
     }
 }
 
+class IconCheck(): Check {
+    function run(self): bool {
+        let isFresh = fs.readFile("icons/signs.json") == signsFile()
+        print("icons/signs.json " .. (isFresh ? "is" : "is not") .. " what the font draws")
+        return isFresh
+    }
+}
+
 class CharacterList(file?: string): Check {
     function run(self): bool {
         Weight.get("Regular")?.draw(released)
@@ -125,15 +135,17 @@ match given.get(0) ?? "" {
         checks.push(GridCheck())
         checks.push(CornerCheck())
         checks.push(CellCheck())
+        checks.push(IconCheck())
     },
     "grid" => { checks.push(GridCheck(file)) },
     "corners" => { checks.push(CornerCheck()) },
     "cell" => { checks.push(CellCheck()) },
+    "icons" => { checks.push(IconCheck()) },
     "chars" => { checks.push(CharacterList(file)) },
     _ => {},
 }
 if checks.length() == 0 {
-    print("usage: check [grid [board.json] | corners | cell | chars [chars.txt]]")
+    print("usage: check [grid [board.json] | corners | cell | icons | chars [chars.txt]]")
     os.exit(2)
 }
 var sound = true

@@ -1,0 +1,6 @@
+// Writes icons/signs.json, the signs that miralabs-icones takes from the font.
+import * as fs from "std:fs"
+import { signsFile } from "./icons/file"
+
+fs.mkdir("icons")
+fs.writeFile("icons/signs.json", signsFile())

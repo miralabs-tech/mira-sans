@@ -1,0 +1,53 @@
+// icons/signs.json: the signs an icon set takes from the font, which it draws at any thickness of stroke.
+// Lengths are in squares, a square being the stem of the SemiBold; y goes downwards. A number written [a k]
+// is a + k times the stroke.
+//   width        between the centre lines of its outer sides
+//   head, foot   the centre lines its ink ends half a stroke past; 0 and 5.5 for a capital
+//   path         an SVG path, filled by the nonzero rule
+import * as math from "std:math"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Measure, at, rounded } from "./measure"
+import { Outline, Place, shape } from "./outline"
+import { IconSign, iconSigns } from "./signs"
+
+// From the thin capital that fills an icon to the bold dot in its triangle. An error counts by the stroke it
+// spoils, so the steps are even in proportion.
+let strokes = [0.42, 0.5, 0.6, 0.72, 0.84, 1.0, 1.2, 1.44, 1.7, 2.0, 2.4]
+let semiBold = 5
+
+function near(v: float): float { return rounded(v, 1000.0) }
+
+// The sign at every stroke that leaves it the points it has in the SemiBold: past these, its whites close.
+function outlineOf(boards: Array<Array<IconSign>>, i: int): Outline {
+    let model = boards[semiBold][i].drawing.shape()
+    let out = Outline()
+    for j, board in boards.indexed() {
+        let drawing = board[i].drawing
+        if drawing.shape() != model { continue }
+        out.strokes.push(strokes[j])
+        out.drawings.push(drawing)
+    }
+    return out
+}
+
+function line(char: string, outline: Outline): string {
+    let right = outline.follow(function(p: Path): float { return p.bounds().x1 })
+    let head = outline.follow(function(p: Path): float { return p.bounds().y0 })
+    let foot = outline.follow(function(p: Path): float { return p.bounds().y1 })
+    let fields = [
+        "\"width\": " .. near(right.at(1.0) - 0.5),
+        "\"head\": " .. near(head.a),
+        "\"foot\": " .. near(foot.a),
+        "\"path\": \"" .. outline.path() .. "\"",
+    ]
+    return "  \"" .. char .. "\": {" .. fields.join(", ") .. "}"
+}
+
+export function signsFile(): string {
+    let boards: Array<Array<IconSign>> = []
+    for t in strokes { boards.push(iconSigns(t)) }
+    let rows: Array<string> = []
+    for i, sign in boards[semiBold].indexed() { rows.push(line(sign.char, outlineOf(boards, i))) }
+    return "{\n" .. rows.join(",\n") .. "\n}\n"
+}

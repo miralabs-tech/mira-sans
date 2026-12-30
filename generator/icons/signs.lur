@@ -1,0 +1,104 @@
+// The signs an icon set takes from the font. In an icon the centre lines keep their place and the ink grows
+// by half a stroke on every side, so that a sign stays where it is at any thickness.
+import { Logo } from "../design/logo"
+import { Pen } from "../design/pen"
+import { Bearings } from "../design/weight"
+import { Vertex } from "../geometry/line"
+import { Path } from "../geometry/path"
+import { Box } from "../geometry/side"
+import { Capitals } from "../glyphs/capitals"
+import { Currency, IconCurrency } from "../glyphs/currency"
+import { Figures } from "../glyphs/figures"
+import { Lowercase } from "../glyphs/lowercase"
+import { Operators } from "../glyphs/operators"
+import { IconPunctuation, Punctuation } from "../glyphs/punctuation"
+import { Symbols } from "../glyphs/symbols"
+
+let counter = 2.5 * Logo.unit
+
+// The font gives some signs a finer pen, a share of a stem: the stroke of the icon is that pen.
+function finer(stroke: float, share: float): Symbols {
+    let growth = stroke - share * Logo.unit
+    return Symbols(stem: stroke / share, contrast: 1.0, counter: counter, growth: growth)
+}
+
+// In squares, y downwards from the centre line at the head of a capital, x from the one on the left.
+export type IconSign(char: string, drawing: Path)
+
+// The signs drawn with one stroke; the stem of the SemiBold is a square.
+class Board(stroke: float, signs: Array<IconSign> = []) {
+    function growth(self): float { return self.stroke - Logo.unit }
+
+    // `top` is where the ink of a capital ends.
+    function place(self, char: string, drawing: Path, top: float) {
+        let half = self.stroke / 2.0
+        let squares = 1.0 / Logo.unit
+        self.signs.push(IconSign(char, drawing.move(-half, half - top).scale(squares, -squares)))
+    }
+
+    function figures(self) {
+        let pen = Figures(stem: self.stroke, contrast: 1.0, counter: counter, growth: self.growth())
+        let top = pen.cap()
+        self.place("1", pen.one(), top)
+        self.place("2", pen.two(), top)
+        self.place("3", pen.three(), top)
+        self.place("4", pen.four(), top)
+        self.place("5", pen.five(), top)
+    }
+
+    function letters(self) {
+        let pen = Capitals(stem: self.stroke, contrast: 1.0, counter: counter, growth: self.growth())
+        let small = Lowercase(stem: self.stroke, contrast: 1.0, counter: counter, growth: self.growth())
+        let top = pen.cap()
+        self.place("A", pen.a(), top)
+        self.place("B", pen.b(), top)
+        self.place("E", pen.e(), top)
+        self.place("G", pen.g(), top)
+        self.place("L", pen.l(), top)
+        self.place("R", pen.r(), top)
+        self.place("S", pen.s(), top)
+        self.place("T", pen.t(), top)
+        self.place("U", pen.u(), top)
+        self.place("X", pen.x(), top)
+        self.place("Y", pen.y(), top)
+        self.place("Z", pen.z(), top)
+        self.place("a", small.a(), top)
+    }
+
+    function dotted(self) {
+        let pen = IconPunctuation(stem: self.stroke, contrast: 1.0, counter: counter, growth: self.growth())
+        // The dot goes a quarter of a stem lower: head and foot share it.
+        let top = pen.cap() - 0.125 * self.stroke
+        self.place("!", pen.exclamation(), top)
+        self.place("?", pen.question(), top)
+    }
+
+    function euro(self) {
+        let pen = IconCurrency(stem: self.stroke, contrast: 1.0, counter: counter, growth: self.growth())
+        self.place("€", pen.euro(), pen.cap())
+    }
+
+    // Their widths are those of the SemiBold, and grow as the ink does.
+    function finerSigns(self) {
+        let hash = finer(self.stroke, 0.84)
+        let wide = 560.0 + 0.4 * Logo.unit + hash.grown()
+        self.place("#", hash.hash(wide), hash.cap())
+        let percent = finer(self.stroke, 0.88)
+        let ring = 290.0 + 0.45 * Logo.unit + percent.grown()
+        self.place("%", percent.percent(ring, 126.0 - percent.grown()), percent.cap())
+        let pilcrow = finer(self.stroke, 0.86)
+        let stem = 300.0 + 0.2 * 0.86 * Logo.unit + pilcrow.grown()
+        self.place("¶", pilcrow.pilcrow(stem, 86.0 - pilcrow.grown()), pilcrow.cap())
+    }
+}
+
+// Every sign, `stroke` squares thick.
+export function iconSigns(stroke: float): Array<IconSign> {
+    let board = Board(stroke * Logo.unit)
+    board.figures()
+    board.letters()
+    board.dotted()
+    board.euro()
+    board.finerSigns()
+    return board.signs
+}

@@ -1,0 +1,39 @@
+// A number of a drawing that follows the thickness t of the stroke: a + k * t.
+import * as math from "std:math"
+import { roundEven } from "../core/number"
+
+export type Measure(a: float, k: float)
+
+export function at(m: Measure, t: float): float { return m.a + m.k * t }
+
+export function rounded(v: float, unit: float): float { return roundEven(v * unit) / unit + 0.0 }
+
+// "5.5" when the stroke does not move it, else "[5.5 0.5]".
+export function written(m: Measure): string {
+    let a = rounded(m.a, 10000.0)
+    let k = rounded(m.k, 10000.0)
+    return k == 0.0 ? a.toString() : "[" .. a .. " " .. k .. "]"
+}
+
+// The line closest to the values, an error counting in shares of the stroke it spoils. Three values decide of
+// it: the line passes over the outer two as far as under the middle one, and no three are further apart.
+export function closest(strokes: Array<float>, values: Array<float>): Measure {
+    let last = strokes.length() - 1
+    var best = Measure(values[0], 0.0)
+    var worst = -1.0
+    for i in 0..<last {
+        for j in (i + 1)..<strokes.length() {
+            let k = (values[j] - values[i]) / (strokes[j] - strokes[i])
+            let a = values[i] - k * strokes[i]
+            for m in (i + 1)..<j {
+                let through = (values[m] - a) / strokes[m]
+                let gap = (through - k).abs()
+                if gap > worst {
+                    worst = gap
+                    best = Measure(a, (k + through) / 2.0)
+                }
+            }
+        }
+    }
+    return best
+}
