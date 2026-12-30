@@ -3,7 +3,7 @@ import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { FONTS, WEIGHTS } from "../src/font";
+import { fileOf, FONTS, italicOf, WEIGHTS } from "../src/font";
 import type { Marque, Page } from "../src/shell";
 import { Site } from "../src/site";
 
@@ -20,7 +20,7 @@ const PAGES: readonly { readonly path: string; readonly page: Page; readonly mar
 const TEXTS: Readonly<Record<Page, { readonly title: string; readonly description: string }>> = {
   home: {
     title: "Mira Sans et Mira Mono, les polices de miralabs",
-    description: "Deux polices libres, tracées avec les règles du m de miralabs : Mira Sans pour lire, Mira Mono pour coder. Cinq graisses, le français au complet.",
+    description: "Deux polices libres, tracées avec les règles du m de miralabs : Mira Sans pour lire, Mira Mono pour coder. Cinq graisses et leurs italiques, le français au complet.",
   },
   compose: {
     title: "Composer une variante de Mira Sans ou de Mira Mono",
@@ -36,9 +36,11 @@ const PRELOADED: readonly string[] = ["Regular", "SemiBold"];
 function html({ page, marque, path }: (typeof PAGES)[number], script: string, style: string): string {
   const root = "../".repeat(path.split("/").length - 1) || "./";
   const { title, description } = TEXTS[page];
-  const file = (name: string, s: string) => `${root}fonts/${name}-${s}.woff2`;
+  const file = (name: string, s: string) => `${root}fonts/${fileOf(name, s)}.woff2`;
+  const face = (family: string, weight: number, slant: string, url: string) =>
+    `@font-face{font-family:"${family}";font-weight:${weight};font-style:${slant};font-display:swap;src:url("${url}") format("woff2")}`;
   const faces = FONTS.flatMap((f) =>
-    WEIGHTS.map((w) => `@font-face{font-family:"${f.name}";font-weight:${w.weight};font-display:swap;src:url("${file(f.file, w.style)}") format("woff2")}`),
+    WEIGHTS.flatMap((w) => [face(f.name, w.weight, "normal", file(f.file, w.style)), face(f.name, w.weight, "italic", file(f.file, italicOf(w.style)))]),
   );
   return `<!doctype html>
 <html lang="fr" data-theme="${marque}-nuit" data-page="${page}" data-marque="${marque}" data-root="${root}">

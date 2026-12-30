@@ -307,6 +307,20 @@ jobs.push(() =>
   }),
 );
 
+for (const path of ["", "games/"])
+  jobs.push(() =>
+    visit(path, async (page) => {
+      const slanted = page.locator(".reading em");
+      await slanted.scrollIntoViewIfNeeded();
+      await shot(page, `${path.replaceAll("/", "-") || "home-"}italic`);
+      const loaded = await page.evaluate(async () => {
+        await document.fonts.ready;
+        return [...document.fonts].filter((f) => f.style === "italic" && f.status === "loaded").map((f) => `${f.family.replaceAll('"', "")} ${f.weight}`);
+      });
+      expect(loaded.join() === "Mira Sans 400", `/${path} loads these italics: ${loaded.join(", ") || "none"}`);
+    }),
+  );
+
 jobs.push(() =>
   visit("composer/", async (page) => {
     const button = page.locator(".pack button");
@@ -377,7 +391,7 @@ jobs.push(() =>
       const links = await page.locator("a[href]").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
       const inside = [...new Set(links.filter((l) => l.startsWith(site)).map((l) => l.replace(/#.*/, "")))];
       const lost = (await Promise.all(inside.map(async (l) => ((await fetch(l)).ok ? "" : l)))).filter(Boolean);
-      expect(inside.length === 22 && lost.length === 0, `${inside.length} internal links, lost: ${lost.join(", ") || "none"}`);
+      expect(inside.length === 42 && lost.length === 0, `${inside.length} internal links, lost: ${lost.join(", ") || "none"}`);
     },
     { javaScriptEnabled: false },
   ),

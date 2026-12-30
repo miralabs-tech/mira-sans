@@ -9,6 +9,8 @@ type Files = Readonly<Record<Style, Readonly<Record<"woff2" | "ttf", number>>>>;
 export const font = data as unknown as {
   readonly chars: string;
   readonly released: Readonly<Record<FontId, Files>>;
+  /** Under the name of the upright weight. */
+  readonly italics: Readonly<Record<FontId, Files>>;
   readonly variants: Readonly<Record<FontId, Readonly<Record<`${LetterA}-${Zero}`, Files>>>>;
   readonly board: Readonly<Record<string, { readonly d: string; readonly w: number; readonly c: readonly (readonly [number, number, number])[] }>>;
 };
@@ -20,6 +22,11 @@ export const WEIGHTS: readonly { readonly style: Style; readonly weight: number 
   { style: "SemiBold", weight: 600 },
   { style: "Bold", weight: 700 },
 ];
+
+/** The italic of the Regular is called Italic alone. */
+export const italicOf = (style: Style): string => (style === "Regular" ? "Italic" : `${style} Italic`);
+
+export const fileOf = (file: string, style: string): string => `${file}-${style.replaceAll(" ", "")}`;
 
 export const FONTS: readonly { readonly id: FontId; readonly name: string; readonly file: string; readonly zero: Zero; readonly uses: Readonly<Record<Style, string>> }[] = [
   {
