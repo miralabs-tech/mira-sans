@@ -104,7 +104,7 @@ for (const key of ["sans", "mono"].flatMap((family) => ["double-open", "double-s
           const old = names(before.get("name") as Buffer);
           const now = names(after.get("name") as Buffer);
           expect(now.get(1)).toBe(plain ? family : `${family} ${style}`);
-          expect(now.get(3)).toBe(`0.100;${family} ${style}`);
+          expect(now.get(3)).toBe(`0.200;${family} ${style}`);
           expect(now.get(4)).toBe(`${family} ${style}`);
           expect(now.get(6)).toBe(`${slugOf(family)}-${style}`);
           expect(now.get(16)).toBe(family);
