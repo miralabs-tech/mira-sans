@@ -210,7 +210,9 @@ export class Symbols(): Pen, Alphabet {
         let under = operators.mathBar(18.0)
         [less, under].union().put("lessequal", "≤", math, math)
         [less.mirror(wide), under].union().put("greaterequal", "≥", math, math)
-        [operators.wave().move(0.0, 92.0), operators.wave().move(0.0, -92.0)]
+        // Over the Regular the waves part, or their steep ends touch.
+        let apart = 92.0 + 0.72 * (self.stem - 85.0).max(0.0)
+        [operators.wave().move(0.0, apart), operators.wave().move(0.0, -apart)]
             .union()
             .put("approxequal", "≈", math, math)
     }
