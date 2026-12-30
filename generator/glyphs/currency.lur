@@ -28,16 +28,19 @@ export class Currency(): Pen {
         return [letter, above, below].union()
     }
 
+    // How high a bar of the euro is.
+    function euroStroke(self): float { return math.min(1.55 * self.halfBar(), 76.0) }
+
     function euro(self): Path {
         let wide = self.widthN() + 0.12 * self.counter
-        let k = math.min(1.55 * self.halfBar(), 76.0)
-        let mouth = self.mouth(wide, 0.735 * Level.cap, 0.265 * Level.cap)
-        let round = self.pill(wide, 0.0, Level.cap).without(mouth)
-        return [
+        let k = self.euroStroke()
+        let mouth = self.mouth(wide, 0.735 * self.cap(), 0.265 * self.cap())
+        let round = self.pill(wide, 0.0, self.cap()).without(mouth)
+        return self.joined([
             round.move(58.0, 0.0),
-            euroBar(wide, k, 0.5 * Level.cap - 26.0 - k),
-            euroBar(wide, k, 0.5 * Level.cap + 26.0),
-        ].union()
+            euroBar(wide, k, 0.5 * self.cap() - 26.0 - k),
+            euroBar(wide, k, 0.5 * self.cap() + 26.0),
+        ])
     }
 
     function sterling(self): Path {
@@ -86,4 +89,9 @@ export class Currency(): Pen {
     private function lowercase(self): Lowercase {
         return Lowercase(stem: self.stem, contrast: self.contrast, counter: self.counter)
     }
+}
+
+// The bars follow the stroke of an icon past the height the font stops them at.
+export class IconCurrency(): Currency {
+    function euroStroke(self): float { return 76.0 / Logo.unit * self.stem }
 }

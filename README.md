@@ -59,6 +59,7 @@ code { font-family: "Mira Mono", monospace; }
 ## How it is made
 
 - [`generator/`](./generator), in **LurLang**, compiled ahead of time: draws every sign, joins and cuts the shapes, spaces and kerns them, and writes the TrueType file.
+- [`icons/signs.json`](./icons/signs.json), written by the generator: the letters and signs that [miralabs-icones](https://github.com/miralabs-tech/miralabs-icones) takes from the font, for any thickness of stroke.
 - [`finisher/`](./finisher), in **C23**: hints each file with ttfautohint, puts the operators back on their axis and writes the WOFF2.
 
 [The bench](./generator/BENCH.md) sets this generator against the first one, a prototype in Python: what is better on the screen, what is only faster, what is the same.

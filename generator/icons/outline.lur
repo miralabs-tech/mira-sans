@@ -1,0 +1,106 @@
+// The drawings of one sign at several strokes, written as one SVG path that holds for any stroke.
+import * as math from "std:math"
+import { Path } from "../geometry/path"
+import { Box, Contour, Side, at } from "../geometry/side"
+import { Measure, closest, written } from "./measure"
+
+// Where the normals of the two ends of a side cross, when it is an arc of a circle.
+function radius(s: Side.Curve): float? {
+    let u = s.b - s.a
+    let v = s.d - s.c
+    let cross = u.x * v.y - u.y * v.x
+    if cross.abs() < 0.000001 { return nil }
+    let i = u.dot(s.a)
+    let j = v.dot(s.d)
+    let centre = Vec2((i * v.y - j * u.y) / cross, (u.x * j - v.x * i) / cross)
+    let r = (s.a - centre).length()
+    let atEnd = ((s.d - centre).length() - r).abs()
+    let atMiddle = ((s.at(0.5) - centre).length() - r).abs()
+    return atEnd < 0.01 && atMiddle < 0.01 ? r : nil
+}
+
+function radiusOf(s: Side): float? { return s is Curve ? radius(s) : nil }
+
+// Seen with y downwards, as SVG does.
+function isClockwise(s: Side): bool {
+    if s is Curve {
+        let out = s.b - s.a
+        let across = s.d - s.a
+        return out.x * across.y - out.y * across.x > 0.0
+    }
+    return false
+}
+
+// A point whose two numbers are written.
+export type Place(x: string, y: string)
+
+function lineTo(here: Place, to: Place): string {
+    if to.x == here.x { return "V" .. to.y }
+    if to.y == here.y { return "H" .. to.x }
+    return "L" .. to.x .. " " .. to.y
+}
+
+// The kinds of its sides, contour by contour. Two drawings of one shape have the same points, in one order.
+export function shape(p: Path): string {
+    var out = ""
+    for contour in p.contours {
+        out ..= "M"
+        for s in contour { out ..= s is Curve ? "C" : "L" }
+    }
+    return out
+}
+
+// The same shape at every stroke, thinnest first.
+export class Outline(strokes: Array<float> = [], drawings: Array<Path> = []) {
+    // What `pick` reads in each drawing, as a number that follows the stroke.
+    function follow(self, pick: function(Path): float): Measure {
+        let values: Array<float> = []
+        for p in self.drawings { values.push(pick(p)) }
+        return closest(self.strokes, values)
+    }
+
+    private function placeOf(self, contour: int, side: int, pick: function(Side): Vec2): Place {
+        return Place(
+            self.follow(function(p: Path): float { return pick(p.contours[contour][side]).x }).written(),
+            self.follow(function(p: Path): float { return pick(p.contours[contour][side]).y }).written(),
+        )
+    }
+
+    // An arc of a circle at every stroke, or a cubic curve.
+    private function curve(self, contour: int, side: int): string {
+        for p in self.drawings {
+            if radiusOf(p.contours[contour][side]) == nil {
+                let b = self.placeOf(contour, side, function(s: Side): Vec2 { return s is Curve ? s.b : s.a })
+                let c = self.placeOf(contour, side, function(s: Side): Vec2 { return s is Curve ? s.c : s.d })
+                return "C" .. b.x .. " " .. b.y .. " " .. c.x .. " " .. c.y .. " "
+            }
+        }
+        let r = self.follow(function(p: Path): float {
+            return radiusOf(p.contours[contour][side]) ?? 0.0
+        }).written()
+        let sweep = isClockwise(self.drawings[0].contours[contour][side]) ? "1" : "0"
+        return "A" .. r .. " " .. r .. " 0 0 " .. sweep .. " "
+    }
+
+    private function contour(self, c: int): string {
+        let sides = self.drawings[0].contours[c]
+        var here = self.placeOf(c, 0, function(s: Side): Vec2 { return s.a })
+        var out = "M" .. here.x .. " " .. here.y
+        for i, s in sides.indexed() {
+            let to = self.placeOf(c, i, function(s: Side): Vec2 { return s.d })
+            if s is Curve {
+                out ..= self.curve(c, i) .. to.x .. " " .. to.y
+            } else if i < sides.length() - 1 {
+                out ..= here.lineTo(to)
+            }
+            here = to
+        }
+        return out .. "z"
+    }
+
+    function path(self): string {
+        var out = ""
+        for c in 0..<self.drawings[0].contours.length() { out ..= self.contour(c) }
+        return out
+    }
+}
