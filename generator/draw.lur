@@ -1,4 +1,4 @@
-// draw.exe <Weight> [round] [slashed]: prints the signs in the .glyphs format of compare/dump.py.
+// draw.exe <Weight> [round] [slashed] [italic]: prints the signs in the .glyphs format of compare/dump.py.
 import * as os from "std:os"
 import { map } from "./core/list"
 import { hex4 } from "./core/number"
@@ -17,10 +17,14 @@ function codePoints(chars: string): string {
 }
 
 let options: Array<string> = os.args()
-let choice = Choice(roundA: options.contains("round"), slashedZero: options.contains("slashed"))
+let choice = Choice(
+    roundA: options.contains("round"),
+    slashedZero: options.contains("slashed"),
+    isItalic: options.contains("italic"),
+)
 match Weight.get(options.get(0) ?? "") {
     nil => {
-        print("usage: draw <Light|Regular|Medium|SemiBold|Bold> [round] [slashed]")
+        print("usage: draw <Light|Regular|Medium|SemiBold|Bold> [round] [slashed] [italic]")
         os.exit(2)
     },
     weight => { weight.draw(choice) },

@@ -268,6 +268,18 @@ export class RoundLowercase(): Lowercase {
     function otherA(self): Path { return super.a() }
 }
 
+// The letters of an italic: the round a, and an f that goes under the line.
+export class ItalicLowercase(): RoundLowercase {
+    function f(self): Path { return self.sunk(super.f(), self.span(0.5, 0.5) - self.halfStem()) }
+}
+
+// A variant of the italic whose a has two storeys.
+export class TwoStoreyItalic(): ItalicLowercase {
+    function a(self): Path { return super.otherA() }
+
+    function otherA(self): Path { return super.a() }
+}
+
 // The letters other alphabets add: some are a letter of this one with a bar.
 export class ForeignLowercase(): Lowercase {
     function list(self, b: Bearings) {

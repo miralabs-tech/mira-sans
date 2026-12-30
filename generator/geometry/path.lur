@@ -48,6 +48,11 @@ export class Path(contours: Array<Contour> = []) {
         })
     }
 
+    // Leaned: `run` to the right for each unit over the height that stays in place.
+    function skew(self, run: float, still: float): Path {
+        return self.place(function(v: Vec2): Vec2 { return Vec2(v.x + run * (v.y - still), v.y) })
+    }
+
     // Its left edge at 0.
     function atLeft(self): Path { return self.move(-self.bounds().x0, 0.0) }
 

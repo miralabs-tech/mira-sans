@@ -66,7 +66,7 @@ export class Os2(): Coded {
 
     function write(self, out: Writer) {
         let characters = self.characters()
-        let selection = self.face.isBold() ? 0xA0 : 0xC0
+        let selection = selectionOf(self.face)
         out.words([4, averageWidth(), self.face.weight.value, 5, 0])
             .words([0, 0, 0, 0, 0, 0, 0, 0, self.face.lineWidth(), 300, 0])
         for v in panose(self.face) { out.u8(v) }
@@ -78,6 +78,12 @@ export class Os2(): Coded {
             .u32(0)
             .words([532, 728, 0, 32, 2])
     }
+}
+
+// The style in bits: italic 0x01, bold 0x20, neither of the two 0x40. 0x80 asks for the font's own line gap.
+function selectionOf(face: Face): int {
+    let style = (face.isItalic ? 0x01 : 0) | (face.isBold() ? 0x20 : 0)
+    return 0x80 | (style == 0 ? 0x40 : style)
 }
 
 // Terminals read there that every sign is of one width: a Latin text face, 9 for its proportion.

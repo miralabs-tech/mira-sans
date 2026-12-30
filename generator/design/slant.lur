@@ -1,0 +1,187 @@
+// The slant of the italics. Leaned as it is, a stroke would grow thicker one way and thinner the other, and
+// the logo's cut would turn. Here each edge moves so that its stroke keeps its thickness, and a cut keeps its
+// direction.
+import * as math from "std:math"
+import { turnTo } from "../geometry/angle"
+import { bent } from "../geometry/boolean"
+import { Meet, settle } from "../geometry/crossings"
+import { Path } from "../geometry/path"
+import { Box, Contour, Side, at, speed } from "../geometry/side"
+import { Level, Logo } from "./logo"
+
+function leftOf(v: Vec2): Vec2 { return Vec2(-v.y, v.x) }
+
+// The lines of the font a cut may stand on.
+let lines = [Level.descender, 0.0, Level.x, Level.cap, Level.ascender]
+
+function standsOnLine(v: Vec2): bool {
+    for y in lines {
+        if (v.y - y).abs() < 0.01 { return true }
+    }
+    return false
+}
+
+// The length under which a curve only rounds a corner.
+let smallTurn = 14.0
+
+function isShorter(s: Side, length: float): bool { return (s.d - s.a).length() < length }
+
+// A moved side, how it left and arrived before, and what its corners leave of it, from `start` to `end`.
+class Edge(
+    side: Side,
+    leaving: Vec2,
+    arriving: Vec2,
+    start: float = 0.0,
+    end: float = 1.0,
+    corner: Vec2 = Vec2(0.0, 0.0),
+) {
+    // Whether the next edge goes on in the same direction, or nearly.
+    function runsOn(self, next: Edge): bool { return turnTo(self.arriving, next.leaving).abs() < 0.05 }
+
+    // The corner where this edge meets the next: where the two cross, or halfway when they run on or never do.
+    function meet(self, next: Edge) {
+        let p = self.side
+        let q = next.side
+        self.end = 1.0
+        next.start = 0.0
+        next.corner = (p.d + q.a) / 2.0
+        if self.runsOn(next) { return }
+        let crossing = settle(p, q, Meet(1.0, 0.0), -40.0, 41.0)
+        if crossing == nil { return }
+        self.end = crossing.s
+        next.start = crossing.t
+        next.corner = q.at(crossing.t)
+    }
+}
+
+// A ring of edges, each corner put back. A short side can shrink to nothing: its neighbours meet instead.
+function closed(edges: Array<Edge>): Array<Edge> {
+    for i, edge in edges.indexed() { edge.meet(edges[(i + 1) % edges.length()]) }
+    let left: Array<Edge> = []
+    for edge in edges {
+        if edge.start < edge.end { left.push(edge) }
+    }
+    return left.length() == edges.length() ? edges : closed(left)
+}
+
+// The slant of what a pen of this stem draws.
+export class Slant(stem: float, contrast: float) {
+    let degrees = 10.0
+    // How far to the right a point goes for each unit up.
+    let run = (Slant.degrees * 3.141592653589793 / 180.0).tan()
+    // The height that stays in place: the middle of the small letters, so that they keep their whites.
+    let still = Level.x / 2.0
+
+    private function leaned(self, v: Vec2): Vec2 {
+        return Vec2(v.x + Slant.run * (v.y - Slant.still), v.y)
+    }
+
+    private function turned(self, v: Vec2): Vec2 { return Vec2(v.x + Slant.run * v.y, v.y) }
+
+    // The edge of the pen where its normal is n, from its centre.
+    private function rim(self, n: Vec2): Vec2 {
+        let a = self.stem / 2.0
+        let b = self.contrast * a
+        let size = Vec2(a * n.x, b * n.y).length()
+        return Vec2(a * a * n.x / size, b * b * n.y / size)
+    }
+
+    // What an edge that runs along v needs, once leaned, to stand half a stroke from its centre line again.
+    private function mend(self, v: Vec2): Vec2 {
+        return self.rim(leftOf(self.turned(v))) - self.turned(self.rim(leftOf(v)))
+    }
+
+    private function spot(self, s: Side, t: float): Vec2 {
+        return self.leaned(s.at(t)) + self.mend(s.speed(t))
+    }
+
+    // How fast the spot goes along the side.
+    private function pace(self, s: Side, t: float): Vec2 {
+        let h = 0.0001
+        return (self.spot(s, t + h) - self.spot(s, t - h)) / (2.0 * h)
+    }
+
+    // An edge the logo's cut left: along its slope, or square to it at the end of a bar.
+    private function isCut(self, s: Side): bool {
+        if s is Curve { return false }
+        let v = s.d - s.a
+        let near = 0.001 * v.length()
+        let isEnd = (v.x.abs() - Logo.slope * v.y.abs()).abs() < near && v.length() < 1.25 * self.stem
+        return isEnd || (v.y.abs() - Logo.slope * v.x.abs()).abs() < near
+    }
+
+    // A cut keeps its direction, around its end that stands on a line of the font, else around its middle.
+    private function cut(self, s: Side): Side {
+        let pivot = standsOnLine(s.a) ? s.a : standsOnLine(s.d) ? s.d : s.at(0.5)
+        let there = self.leaned(pivot)
+        return Line(a: there + s.a - pivot, d: there + s.d - pivot)
+    }
+
+    // The curve that leaves and arrives as the moved edge does, and goes through its middle.
+    private function curve(self, s: Side): Side {
+        let a = self.spot(s, 0.0)
+        let d = self.spot(s, 1.0)
+        let u = self.pace(s, 0.0)
+        let v = self.pace(s, 1.0)
+        let cross = u.x * v.y - u.y * v.x
+        if cross.abs() < 0.05 * u.length() * v.length() {
+            return Curve(a + u / 3.0, d - v / 3.0, a: a, d: d)
+        }
+        let bow = (self.spot(s, 0.5) * 2.0 - a - d) * (4.0 / 3.0)
+        let leaving = (bow.x * v.y - bow.y * v.x) / cross
+        let arriving = (bow.x * u.y - bow.y * u.x) / cross
+        return Curve(a + u * leaving, d - v * arriving, a: a, d: d)
+    }
+
+    private function moved(self, s: Side): Side {
+        if s is Curve { return self.curve(s) }
+        return self.isCut(s) ? self.cut(s) : Line(a: self.spot(s, 0.0), d: self.spot(s, 1.0))
+    }
+
+    // Whether a curve is wound so tight that the slant leaves it less than `least` of its length.
+    private function isTight(self, s: Side, least: float): bool {
+        if s is Line { return false }
+        for t in [0.0, 1.0] {
+            let v = self.turned(s.speed(t))
+            if self.pace(s, t).dot(v) < least * v.dot(v) { return true }
+        }
+        return false
+    }
+
+    // Whether a side is lost: a speck, which says nothing of the direction of its edge, a curve with no room
+    // left, or a part of a small turn that becomes a plain corner.
+    private function isLost(self, contour: Contour, i: int): bool {
+        let s = contour[i]
+        if isShorter(s, 0.5) || self.isTight(s, 0.0) { return true }
+        if s is Line || !isShorter(s, smallTurn) { return false }
+        for step in [-1, 0, 1] {
+            let near = contour[(i + step + contour.length()) % contour.length()]
+            if isShorter(near, smallTurn) && self.isTight(near, 0.35) { return true }
+        }
+        return false
+    }
+
+    private function contour(self, contour: Contour): Contour {
+        let edges: Array<Edge> = []
+        for i, s in contour.indexed() {
+            if self.isLost(contour, i) { continue }
+            edges.push(Edge(self.moved(s), s.speed(0.0), s.speed(1.0)))
+        }
+        let ring = closed(edges)
+        let out: Contour = []
+        for i, edge in ring.indexed() {
+            let next = ring[(i + 1) % ring.length()]
+            out.push(edge.side.bent(edge.start, edge.end, edge.corner, next.corner))
+        }
+        return out
+    }
+
+    function path(self, p: Path): Path {
+        let out = Path()
+        for contour in p.contours { out.contours.push(self.contour(contour)) }
+        return out.clean()
+    }
+}
+
+// A leaned outline put upright again, to measure it as the others are.
+export function upright(p: Path): Path { return p.skew(-Slant.run, Slant.still) }

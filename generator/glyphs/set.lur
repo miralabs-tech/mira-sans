@@ -4,24 +4,27 @@ import { roundEven } from "../core/number"
 import { Cell } from "../design/cell"
 import { Level } from "../design/logo"
 import { Pen } from "../design/pen"
+import { Slant } from "../design/slant"
 import { Bearings, Weight } from "../design/weight"
 import { Vertex } from "../geometry/line"
 import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
-import { Extent, Outline, Point } from "../truetype/outline"
+import { Extent, Outline, Point, outline } from "../truetype/outline"
 import { Accents, MonoAccents } from "./accents"
 import { Capitals, ForeignCapitals } from "./capitals"
 import { Currency } from "./currency"
 import { Figures, SlashedFigures } from "./figures"
-import { ForeignLowercase, Lowercase, RoundLowercase } from "./lowercase"
+import {
+    ForeignLowercase, ItalicLowercase, Lowercase, RoundLowercase, TwoStoreyItalic,
+} from "./lowercase"
 import { Operators } from "./operators"
 import { Punctuation } from "./punctuation"
-import { Mono } from "./mono"
+import { Mono, MonoItalic } from "./mono"
 import { Alphabet, Sign, centre } from "./sign"
 import { Symbols } from "./symbols"
 
 // The shapes a variant of the family chooses.
-export type Choice(roundA: bool, slashedZero: bool)
+export type Choice(roundA: bool, slashedZero: bool, isItalic: bool)
 
 function blank(name: string, advance: int, chars: string) {
     new Sign(name, Path(), Outline(), 0.0, 0.0, advance, chars)
@@ -62,6 +65,27 @@ class Spaces: Alphabet {
     }
 }
 
+function smallLetters(choice: Choice, s: float, c: float, n: float): Alphabet {
+    if choice.isItalic {
+        return choice.roundA
+            ? ItalicLowercase(stem: s, contrast: c, counter: n)
+            : TwoStoreyItalic(stem: s, contrast: c, counter: n)
+    }
+    return choice.roundA
+        ? RoundLowercase(stem: s, contrast: c, counter: n)
+        : Lowercase(stem: s, contrast: c, counter: n)
+}
+
+// Every sign drawn by a pen of this stem leans; its advance stays.
+function lean(stem: float, contrast: float) {
+    let slant = Slant(stem: stem, contrast: contrast)
+    for sign in Sign {
+        if !sign.isDrawn() { continue }
+        sign.path = slant.path(sign.path)
+        sign.outline = sign.path.outline()
+    }
+}
+
 // The signs of the weight before leave the class.
 export function draw(w: Weight, choice: Choice) {
     for sign in Sign { sign.remove() }
@@ -70,9 +94,7 @@ export function draw(w: Weight, choice: Choice) {
     let n = w.pen.counter
     let alphabets: Array<Alphabet> = [
         First(stem: s, contrast: c, counter: n),
-        choice.roundA
-            ? RoundLowercase(stem: s, contrast: c, counter: n)
-            : Lowercase(stem: s, contrast: c, counter: n),
+        smallLetters(choice, s, c, n),
         Capitals(stem: s, contrast: c, counter: n),
         choice.slashedZero
             ? SlashedFigures(stem: s, contrast: c, counter: n)
@@ -84,6 +106,7 @@ export function draw(w: Weight, choice: Choice) {
         Spaces(),
     ]
     for alphabet in alphabets { alphabet.list(w.bearings()) }
+    if choice.isItalic { lean(s, c) }
 }
 
 // The stem of a weight in the cell: over the Regular it grows more slowly, or the m would have no white left.
@@ -102,9 +125,7 @@ export function drawMono(w: Weight, choice: Choice) {
     let capital = 340.0 - 1.02 * s
     let alphabets: Array<Alphabet> = [
         First(stem: s, contrast: c, counter: small),
-        choice.roundA
-            ? RoundLowercase(stem: s, contrast: c, counter: small)
-            : Lowercase(stem: s, contrast: c, counter: small),
+        smallLetters(choice, s, c, small),
         Capitals(stem: s, contrast: c, counter: capital),
         choice.slashedZero
             ? SlashedFigures(stem: s, contrast: c, counter: small)
@@ -117,8 +138,13 @@ export function drawMono(w: Weight, choice: Choice) {
     for sign in Sign {
         if sign.isDrawn() { sign.centre(sign.path, 0.0) }
     }
-    Mono(stem: s, contrast: c, counter: small).list(b)
+    if choice.isItalic {
+        MonoItalic(stem: s, contrast: c, counter: small).list(b)
+    } else {
+        Mono(stem: s, contrast: c, counter: small).list(b)
+    }
     MonoAccents(stem: s, contrast: c, counter: small).list(b)
     Spaces().list(b)
     for sign in Sign { sign.advance = int(Cell.width) }
+    if choice.isItalic { lean(s, c) }
 }

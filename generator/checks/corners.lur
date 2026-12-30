@@ -13,8 +13,11 @@ function degrees(before: Side, after: Side): float {
 
 function tenths(v: float): float { return roundEven(v * 10.0) / 10.0 }
 
+// The length under which a side is a nub, and the degrees over which a corner is one.
+export class Limits(nub: float = 14.0, kink: float = 2.5)
+
 // A nub is a short side between two corners, a kink a corner too flat to be meant.
-export function strayCorners(p: Path): Array<string> {
+export function strayCorners(p: Path, limits: Limits): Array<string> {
     let out: Array<string> = []
     for contour in p.contours {
         let n = contour.length()
@@ -23,10 +26,10 @@ export function strayCorners(p: Path): Array<string> {
             let end = degrees(s, contour[(i + 1) % n])
             let length = (s.d - s.a).length()
             let place = " at " .. roundEven(s.d.x) .. "," .. roundEven(s.d.y)
-            let isShort = length > 0.5 && length < 14.0
+            let isShort = length > 0.5 && length < limits.nub
             let isNub = isShort && start.abs() > 6.0 && end.abs() > 6.0
             if isNub { out.push("nub of " .. tenths(length) .. place) }
-            let isKink = end.abs() > 2.5 && end.abs() < 14.0
+            let isKink = end.abs() > limits.kink && end.abs() < 14.0
             if isKink { out.push("kink of " .. tenths(end) .. place) }
         }
     }

@@ -29,13 +29,17 @@ The same letters, each in a cell of one width. The m keeps its three legs; i, l,
 - **Operators on one axis**: `=>`, `->` and `<=` line up, small sizes included.
 - **Two options**: `ss01` for the round a, `zero` for the open zero.
 
-Both families have five weights (Light 300, Regular 400, Medium 500, SemiBold 600, Bold 700) and 344 characters: French in full, Western and Central European accents, currency, arrows, fractions.
+Both families have five weights (Light 300, Regular 400, Medium 500, SemiBold 600, Bold 700), each with its italic, and 344 characters: French in full, Western and Central European accents, currency, arrows, fractions.
 
-**Status: 0.100.** No italic and no variable font yet.
+## Italics
+
+They lean by 10°. Each stroke keeps its thickness and each cut the angle of the logo, which a plain slant would lose. The a is round, and the f goes under the line. `ss01` changes nothing there: `ss02` brings back the double-storey a.
+
+**Status: 0.100.** No variable font yet.
 
 ## Use it
 
-Download the files from [`fonts/sans`](./fonts/sans) and [`fonts/mono`](./fonts/mono): `.woff2` for the web (24 kB each for Sans, 18 kB for Mono), `.ttf` to install. The [site](https://miralabs-tech.github.io/miralabs-font/) shows both families and [composes a variant](https://miralabs-tech.github.io/miralabs-font/composer/) of either, with your shapes and your name, in the browser.
+Download the files from [`fonts/sans`](./fonts/sans) and [`fonts/mono`](./fonts/mono): `.woff2` for the web (about 24 kB each for Sans, 18 kB for Mono), `.ttf` to install. The [site](https://miralabs-tech.github.io/miralabs-font/) shows both families and [composes a variant](https://miralabs-tech.github.io/miralabs-font/composer/) of either, with your shapes and your name, in the browser.
 
 ```css
 @font-face {
@@ -43,6 +47,13 @@ Download the files from [`fonts/sans`](./fonts/sans) and [`fonts/mono`](./fonts/
   font-weight: 400;
   font-display: swap;
   src: url("MiraSans-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Mira Sans";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("MiraSans-Italic.woff2") format("woff2");
 }
 @font-face {
   font-family: "Mira Mono";

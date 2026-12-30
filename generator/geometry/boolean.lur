@@ -127,7 +127,7 @@ function distance(a: Vec2, b: Vec2): float { return (a - b).length() }
 
 // The stretch t0..t1 of a side, its ends put exactly on a and d. The handles stay, so that the rest of the
 // curve does too; only a very short stretch takes them along, or its ends could pass over them.
-function bent(s: Side, t0: float, t1: float, a: Vec2, d: Vec2): Side {
+export function bent(s: Side, t0: float, t1: float, a: Vec2, d: Vec2): Side {
     if s is Curve {
         let part = s.stretch(t0, t1)
         if distance(a, d) >= 1.0 { return Curve(part.b, part.c, a: a, d: d) }

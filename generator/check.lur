@@ -2,19 +2,22 @@
 //   check                      the grid, the corners, the cell and the icons; exit 1 when one finds something
 //   check grid [board.json]    the letters and figures of the SemiBold on the logo's grid; with a file,
 //                              writes there the outlines the site shows on it
-//   check corners              stray corners and overlaps, five weights, accented letters included
-//   check cell                 the fixed-width family: its corners too, and every sign inside its cell
+//   check corners              stray corners and overlaps, five weights, accented letters included, then the
+//                              italics
+//   check cell                 the fixed-width family: its corners too, and every sign inside its cell, then
+//                              its italics
 //   check icons                icons/signs.json, which must be what the font draws now, and the pieces of
 //                              its signs at every stroke
 //   check chars [chars.txt]    prints or writes every character of the font
 import * as fs from "std:fs"
 import * as os from "std:os"
 import { outOfCell } from "./checks/cell"
-import { strayCorners } from "./checks/corners"
+import { Limits, strayCorners } from "./checks/corners"
 import { board, offGrid } from "./checks/grid"
 import { brokenSigns } from "./checks/icons"
 import { flatMap } from "./core/list"
 import { Pen } from "./design/pen"
+import { upright } from "./design/slant"
 import { Bearings, Weight } from "./design/weight"
 import { Vertex } from "./geometry/line"
 import { Path } from "./geometry/path"
@@ -25,8 +28,7 @@ import { Strokes, signsFile } from "./icons/file"
 import { characters } from "./truetype/font"
 import { Extent, Outline, Point, outline } from "./truetype/outline"
 
-let released = Choice(roundA: false, slashedZero: false)
-let releasedMono = Choice(roundA: false, slashedZero: true)
+let released = Choice(roundA: false, slashedZero: false, isItalic: false)
 
 // The drawn signs of some characters, in the order of these.
 function signsOf(chars: string): Array<Sign> {
@@ -66,10 +68,16 @@ class GridCheck(file?: string): Check {
 // The faults of a sign, in every weight.
 class Faults(@id name: string, first: string, count: int = 0)
 
-class CornerCheck(): Check {
-    function drawn(self, w: Weight) { w.draw(released) }
+class CornerCheck(isItalic: bool = false): Check {
+    function drawn(self, w: Weight) { w.draw(Choice(self.isItalic, false, self.isItalic)) }
 
     function family(self): string { return "glyphs with stray corners" }
+
+    // The ink of a sign, an italic one put upright again.
+    function ink(self, sign: Sign): Path { return self.isItalic ? upright(sign.path) : sign.path }
+
+    // The slant shortens a side a little, and leaves a slight corner where a turn has no room for it.
+    function limits(self): Limits { return self.isItalic ? Limits(nub: 13.0, kink: 4.0) : Limits() }
 
     function run(self): bool {
         for faults in Faults { faults.remove() }
@@ -82,13 +90,16 @@ class CornerCheck(): Check {
         for faults in Faults {
             print(faults.name .. "  " .. faults.first .. ", " .. faults.count .. " in all")
         }
-        let checked = Weight.count() .. " weights checked, accented letters included"
+        let checked = Weight.count() .. (self.isItalic ? " italics" : " weights") ..
+            " checked, accented letters included"
         print(Faults.count() .. " " .. self.family() .. ", " .. checked)
         return Faults.count() == 0
     }
 
     function look(self, sign: Sign, weight: string) {
-        for corner in sign.path.strayCorners() { self.note(sign.name, weight .. " " .. corner) }
+        for corner in self.ink(sign).strayCorners(self.limits()) {
+            self.note(sign.name, weight .. " " .. corner)
+        }
         // Nothing cleans a sign after it is drawn: an overlap or a reversed contour would go to the font.
         let cleaned = sign.path.clean().outline()
         if sign.outline != cleaned { self.note(sign.name, weight .. " not clean") }
@@ -101,13 +112,13 @@ class CornerCheck(): Check {
 }
 
 class CellCheck(): CornerCheck {
-    function drawn(self, w: Weight) { w.drawMono(releasedMono) }
+    function drawn(self, w: Weight) { w.drawMono(Choice(self.isItalic, true, self.isItalic)) }
 
     function family(self): string { return "fixed-width glyphs with stray corners or out of their cell" }
 
     function look(self, sign: Sign, weight: string) {
         super.look(sign, weight)
-        let fault = sign.outOfCell()
+        let fault = sign.outOfCell(self.ink(sign))
         if fault != nil { self.note(sign.name, weight .. " " .. fault) }
     }
 }
@@ -139,12 +150,20 @@ match given.get(0) ?? "" {
     "" => {
         checks.push(GridCheck())
         checks.push(CornerCheck())
+        checks.push(CornerCheck(isItalic: true))
         checks.push(CellCheck())
+        checks.push(CellCheck(isItalic: true))
         checks.push(IconCheck())
     },
     "grid" => { checks.push(GridCheck(file)) },
-    "corners" => { checks.push(CornerCheck()) },
-    "cell" => { checks.push(CellCheck()) },
+    "corners" => {
+        checks.push(CornerCheck())
+        checks.push(CornerCheck(isItalic: true))
+    },
+    "cell" => {
+        checks.push(CellCheck())
+        checks.push(CellCheck(isItalic: true))
+    },
     "icons" => { checks.push(IconCheck()) },
     "chars" => { checks.push(CharacterList(file)) },
     _ => {},
