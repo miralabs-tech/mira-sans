@@ -7,7 +7,7 @@ import { Path } from "../geometry/path"
 import { Box } from "../geometry/side"
 import { Sign } from "../glyphs/sign"
 import { macNames } from "./data"
-import { Face, OtherA, Table, lineWidth } from "./table"
+import { Face, OtherA, Table, Version, lineWidth } from "./table"
 import { Writer } from "./writer"
 
 type Label(id: int, text: string)
@@ -54,9 +54,9 @@ function labelsOf(face: Face): Array<Label> {
         Label(0, copyright),
         Label(1, isPlain ? family : family .. " " .. weight),
         Label(2, isPlain ? style : bare),
-        Label(3, "0.100;" .. full),
+        Label(3, Version.text .. ";" .. full),
         Label(4, full),
-        Label(5, "Version 0.100"),
+        Label(5, "Version " .. Version.text),
         Label(6, family.split(" ").join("") .. "-" .. style.split(" ").join("")),
         Label(8, "miralabs-tech"),
         Label(11, "https://www.miralabs.tech"),

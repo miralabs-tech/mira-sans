@@ -32,6 +32,12 @@ export class Table(face: Face) {
     function write(self, out: Writer)
 }
 
+// It goes up each time a drawing changes, so that a copy says which font it holds.
+export class Version {
+    let text = "0.200"
+    let number = 0.2
+}
+
 export class Vertical {
     let ascender = 960
     let descender = -240
